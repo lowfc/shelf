@@ -166,6 +166,7 @@ test.each(['desktop', 'phone'])('the %s Library keeps the album search and scrol
   })
   const albumList = () => w.get<HTMLElement>('[aria-label="Albums"]').element
   albumList().scrollTop = 370
+  expect(w.get('input[type=search]').attributes('placeholder')).toBe('Album, artist or track')
   const link = w.get(`${layout === 'phone' ? '.search-bar' : '.tb'} a[href="/library/playlists"]`)
   expect(link.text()).toBe('Playlists')
   await link.trigger('click')

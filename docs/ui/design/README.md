@@ -259,6 +259,7 @@ See the [Library guide](../../tags.md) for the checks, suggestions and actions e
 - The desktop Inbox uses the same row of panels (`.lib-main`) and the same `SearchField` above the state rotary as Library and Search, so each panel fits the window and scrolls by itself. On Library, Inbox, and Search, `SearchField` submits on Enter, resets and keeps focus on Clear, clears when emptied, keeps trailing spaces while typing, and keeps `?q=` in sync with the address. On Library and Inbox, Enter reloads immediately and Clear reloads the unfiltered list; on Search, Enter retries failed searches and Clear returns to the idle state.
 - The filter menu shows how many albums each entry holds. Its groups are Show, Issues, Guide, MusicBrainz, Sources, Release type and Folders, each shown when it has entries.
 - A phone confirm, such as the split warning, is a slot. A desktop confirm is a dialog.
+- Library search returns each album once. Search terms can match the album title, artist, folder, or any of its track titles, even across tracks. The placeholder reads “Album, artist or track” on desktop and phones. At 422px or less, the search row hides the shortcut key and limits the desktop filter width. At 341px or less, it also hides the search icon and uses smaller placeholder text. Typing and clearing a query keep the start of the text in place.
 
 ### Smart playlists
 

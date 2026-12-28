@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
       <slot name="caps" />
     </div>
     <div class="top pad">
-      <SearchField ref="searchEl" :model-value="library.query" label="Search the library" :placeholder="phone ? 'Album or artist' : 'Search'" @update:model-value="library.search($event)" @submit="submitSearch" @clear="clearSearch">
+      <SearchField ref="searchEl" :model-value="library.query" label="Search the library" placeholder="Album, artist or track" @update:model-value="library.search($event)" @submit="submitSearch" @clear="clearSearch">
         <template #after>
           <RouterLink v-if="phone" class="key tall playlists" to="/library/playlists">Playlists</RouterLink>
           <button v-else type="button" class="key srcbtn tall" :aria-expanded="menu" aria-haspopup="menu" :aria-label="`Filter: ${filterName}`" @click="menu = !menu"><span class="ell">{{ filterName }}</span><Icon name="chevron" /></button>
@@ -197,7 +197,9 @@ onBeforeUnmount(() => {
 .rs .rank { padding: 8px 14px; background: var(--win-2); border-block: 1px solid var(--ink); }
 .rs .list { container: albums / inline-size; }
 .rs .top .playlists { padding-inline: 10px; }
-.rs .top { position: relative; } .rs .top .srcbtn { max-width: 170px; }
+/* Keep the filter above sticky rows when the container creates a stacking context. */
+.rs .top { position: relative; z-index: 3; container: album-search / inline-size; }
+.rs .top .srcbtn { max-width: 170px; }
 .rs .filter-pop { top: 66px; left: 14px; right: 14px; max-height: min(520px, calc(100dvh - 180px)); overflow-y: auto; scrollbar-width: thin; }
 .rs .top-h { border-top: 0; } .rs .pick-all { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; }
 .rs .tb .srcbtn { flex: 0 1 auto; min-width: 0; }
@@ -216,13 +218,21 @@ onBeforeUnmount(() => {
 @container albums (max-width: 450px) {
   .rs #lib-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+@container album-search (max-width: 422px) {
+  .rs .top :deep(.slash) { display: none; }
+  .rs .top :deep(.field) { gap: 2px; padding-inline: 8px 2px; }
+  .rs .top .srcbtn { max-width: clamp(74px, 100% - 206px, 170px); padding-inline: 8px; gap: 4px; }
+}
+@container album-search (max-width: 341px) {
+  .rs .top :deep(.field > svg) { display: none; }
+  .rs .top :deep(.field input::placeholder) { font-size: 14px; }
+  .rs .top :deep(.search-bar) { gap: 6px; }
+  .rs .top .playlists { padding-inline: 6px; }
+}
 @container albums (max-width: 365px) {
   .rs .tb { padding-inline: 6px; gap: 6px; } .rs .tb > a { margin-right: auto; }
-  .rs .tb .stripes, .rs .top :deep(.slash) { display: none; }
+  .rs .tb .stripes { display: none; }
   .rs .tb :deep(.wbtn.txt) { padding-inline: 3px; letter-spacing: normal; }
-  .rs .top :deep(.field:has(button) > svg) { display: none; }
-  .rs .top :deep(.field) { gap: 2px; padding-inline: 8px 2px; }
-  .rs .top .srcbtn { max-width: 50%; padding-inline: 8px; gap: 4px; }
 }
 @media (max-width: 719px) { .rs .filter-pop { top: 6px; left: 8px; right: 8px; max-height: calc(100dvh - 180px); } }
 @media (max-width: 480px) { .rs .has-inbox .tb { gap: 6px; } .rs .has-inbox .tb .stripes { display: none; } .rs .has-inbox .tb #lib-t { margin-right: auto; } .rs .has-inbox .tb .srcbtn { gap: 5px; padding: 0 7px; } }

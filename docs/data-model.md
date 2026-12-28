@@ -69,7 +69,7 @@ A walk rebuilds `library_files` and `library_albums` from the music folder. File
 - A file is read again when its size or mtime changes, or when `rules` or `version` differ from the running ones. A file that can't be read keeps its `error` and no `album_id`.
 - `first_seen` is the file's mtime when the index first saw it. A later read keeps it, so "date added" doesn't move with a retag.
 - An album is one `(folder, nd_id)` pair. Each walk writes every album it found and deletes the rest, and an unchanged pair keeps its row ID. A walk that finds the same albums as the last one writes nothing.
-- `kinds` lists the issue kinds between commas, so the filter matches `,kind,`. `search` is the title, artist, and folder, Unicode case-folded with typographic quotes and dashes made plain. Queries fold stored values through `shelf_fold` and match up to 20 whitespace-separated terms literally.
+- `kinds` lists the issue kinds between commas, so the filter matches `,kind,`. `search` is the album title, artist, folder, and track titles, Unicode case-folded with typographic quotes and dashes made plain. Queries fold stored values through `shelf_fold` and match up to 20 whitespace-separated terms literally.
 - `library_state` stores the last Navidrome tag settings under `navidrome_config` and the highest removed top-level change ID under `history_trimmed_through`.
 
 ### Changes and history

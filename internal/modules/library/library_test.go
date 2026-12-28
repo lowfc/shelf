@@ -432,6 +432,44 @@ func TestKeysNavidromeReads(t *testing.T) {
 	}
 }
 
+func TestTrackTitleSearch(t *testing.T) {
+	r := newRig(t)
+	r.add("folk/Hejira/01.flac", "track.flac", blue("1", map[string][]string{"ALBUM": {"Hejira"}, "TITLE": {"Coyote"}}))
+	r.add("folk/Blue/01.flac", "track.flac", blue("1", map[string][]string{"TITLE": {"River"}}))
+	path := r.add("folk/Blue/02.flac", "track.flac", blue("2", map[string][]string{"TITLE": {"Café’s Song"}}))
+	r.walk()
+	for _, q := range []string{"CAFÉ'S", "blue song", "river song"} {
+		if got := r.albums("?q=" + url.QueryEscape(q)); got.Total != 1 || got.Albums[0].Title != "Blue" {
+			t.Errorf("%q: %+v", q, got)
+		}
+	}
+	// A startup walk rebuilds pre-upgrade search text from cached facts.
+	if _, err := r.m.store.db.W.Exec(`UPDATE library_albums SET search = 'blue' WHERE folder = 'folk/Blue'`); err != nil {
+		t.Fatal(err)
+	}
+	if r.albums("?q=song").Total != 0 {
+		t.Fatal("expected pre-upgrade search text to omit the track title")
+	}
+	r.m = r.module(nil)
+	if st := r.walk(); st.Read != 0 || r.albums("?q=song").Total != 1 {
+		t.Fatalf("search after restart: %+v", st)
+	}
+
+	if err := taglib.WriteTags(path, map[string][]string{"TITLE": {"Café’s Tune"}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(path, future, future); err != nil {
+		t.Fatal(err)
+	}
+	if st := r.walk(); st.Read != 1 {
+		t.Fatalf("read %d files after title change, want 1", st.Read)
+	}
+	if r.albums("?q=song").Total != 0 || r.albums("?q=tune").Total != 1 {
+		t.Error("search did not follow a track title change")
+	}
+}
+
 func TestListFiltersSortsAndSearches(t *testing.T) {
 	r := newRig(t)
 	r.add("qobuz/Blue/01.flac", "track.flac", blue("1", nil))

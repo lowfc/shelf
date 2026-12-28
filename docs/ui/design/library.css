@@ -15,6 +15,13 @@
   .rs .lib-split { display: none; }
 }
 
+.rs .lib-search { container: album-search / inline-size; }
+@container album-search (max-width: 422px) {
+  .rs .lib-search .field { gap: 2px; padding-inline: 8px 2px; }
+  .rs .lib-search kbd { display: none; }
+  .rs .lib-search .srcbtn { padding-inline: 8px; gap: 4px; }
+}
+
 /* Text on a title bar. Title bars stay dark in both themes, so they can't use --text-3. */
 .rs .tb .on-tb { color: var(--title-text); font-size: 13px; white-space: nowrap; }
 

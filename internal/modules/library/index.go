@@ -424,6 +424,7 @@ func albumsSum(albums []*album) [32]byte {
 		ids := make([]int64, len(a.Files))
 		for i, f := range a.Files {
 			ids[i] = f.ID
+			_ = enc.Encode(f.Facts.Title)
 		}
 		_ = enc.Encode([]any{a.Folder, a.AlbumID, a.Title, a.Artist, a.Year, a.Quality, a.LengthMS, a.Size,
 			a.Added, a.HasMBID, a.Issues, ids, a.Source, a.Types, a.Genres, a.CoverV})

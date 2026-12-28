@@ -220,7 +220,7 @@ func (s store) saveAlbums(ctx context.Context, albums []*album) error {
 					types = excluded.types, genres = excluded.genres, cover_v = excluded.cover_v, problems = excluded.problems
 				RETURNING id`,
 				a.Folder, a.AlbumID, a.Title, a.Artist, a.Year, len(a.Files), a.Quality, a.LengthMS, a.Size, db.At(a.Added),
-				a.HasMBID, problems > 0, string(issues), kinds, searchText(a.Title, a.Artist, a.Folder), a.Source.ID, string(src), types, string(genres), a.CoverV, problems)
+				a.HasMBID, problems > 0, string(issues), kinds, searchText(a), a.Source.ID, string(src), types, string(genres), a.CoverV, problems)
 			if err != nil {
 				return fmt.Errorf("library: save album %s: %w", a.Folder, err)
 			}
@@ -257,7 +257,13 @@ func cut(s string, n int) string {
 
 // searchText is what a search matches, folded, so a search for "guns n' roses"
 // finds a typographic apostrophe too.
-func searchText(parts ...string) string { return db.Fold(strings.Join(parts, "\n")) }
+func searchText(a *album) string {
+	parts := []string{a.Title, a.Artist, a.Folder}
+	for _, f := range a.Files {
+		parts = append(parts, f.Facts.Title)
+	}
+	return db.Fold(strings.Join(parts, "\n"))
+}
 
 func (s store) stateGet(ctx context.Context, q sqlx.QueryerContext, key string) (string, bool, error) {
 	var v string

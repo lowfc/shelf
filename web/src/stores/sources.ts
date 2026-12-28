@@ -15,7 +15,8 @@ export const useSources = defineStore('sources', () => {
   const clear = () => { loadSeq++; list.value = []; loaded.value = false }
   function applyEvent(e: SourceEvent) {
     const s = list.value.find((x) => x.id === e.id)
-    if (s) s.health = { ...s.health, ok: e.ok, message: e.message, detail: e.wrapper ?? s.health.detail }
+    // Wrapper events can arrive even when the source has no usable configuration.
+    if (s?.enabled) s.health = { ...s.health, ok: e.ok, message: e.message, detail: e.wrapper ?? s.health.detail }
   }
 
   const byId = (id: string) => list.value.find((s) => s.id === id)

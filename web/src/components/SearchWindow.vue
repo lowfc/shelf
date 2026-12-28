@@ -9,6 +9,7 @@ import { tapes } from '../lib/quality'
 import { useDownloads } from '../stores/downloads'
 import { typeWords, useSearch, type SourceResults } from '../stores/search'
 import { useSources } from '../stores/sources'
+import SetupLink from './SetupLink.vue'
 import Cover from './Cover.vue'
 import DownloadDeck from './DownloadDeck.vue'
 import Icon from './Icon.vue'
@@ -43,6 +44,7 @@ const srcWords = computed(() => !search.on.length ? 'No sources' : search.on.len
 const words = computed(() => typeWords[search.type]), shown = computed(() => `${search.items.length} of ${search.total} ${search.total === 1 ? words.value.one : words.value.many}`)
 const names = computed(() => search.on.map((s) => s.name).join(' and ')), hasResults = computed(() => search.items.length > 0)
 const answered = computed(() => search.results.filter((r) => !r.error && !r.loading)), waitingOn = computed(() => search.results.filter((r) => r.loading).map((r) => sources.name(r.id)).join(' and '))
+const setupSource = computed(() => sources.list.find((s) => !s.enabled && s.health.message && search.link?.error === s.health.message))
 const firstRun = computed(() => sources.noneReady && sources.list.length > 0 && !search.ran), othersOff = computed(() => sources.enabled.filter((s) => search.off.includes(s.id)))
 const limited = computed(() => search.failed.find((r) => r.rateLimited))
 watch(limited, (v) => { if (v) rateStart.value = Date.now() })
@@ -80,7 +82,10 @@ watch(() => props.cursor, () => void nextTick(() => resRoot.value?.querySelector
         </template>
       </SearchField>
       <div v-if="sourcesOpen" id="sources" class="rockers" role="group" aria-label="Sources to search">
-        <button v-for="s in sources.list" :key="s.id" type="button" class="rocker" role="switch" :aria-checked="s.enabled && !isOff(s)" :disabled="!s.enabled" @click="search.toggle(s.id)"><span class="rk" aria-hidden="true">ON<span class="rk-case"><span class="rk-paddle"></span></span>OFF</span><span class="rk-t"><span class="rk-name">{{ s.name }}</span><span class="rk-state"><span class="led" :class="sourceLamp(s, isOff(s))"></span>{{ sourceState(s, isOff(s)) }}</span></span></button>
+        <div v-for="s in sources.list" :key="s.id" class="source-choice">
+          <button type="button" class="rocker" role="switch" :aria-checked="s.enabled && !isOff(s)" :disabled="!s.enabled" @click="search.toggle(s.id)"><span class="rk" aria-hidden="true">ON<span class="rk-case"><span class="rk-paddle"></span></span>OFF</span><span class="rk-t"><span class="rk-name">{{ s.name }}</span><span class="rk-state"><span class="led" :class="sourceLamp(s, isOff(s))"></span>{{ sourceState(s, isOff(s)) }}</span></span></button>
+          <SetupLink v-if="!s.enabled" :part="s.id" :name="s.name" />
+        </div>
         <p v-if="!phone" class="t2 sm about">Shelf searches every enabled source and shows the results in one list.</p>
       </div>
     </div>
@@ -90,16 +95,17 @@ watch(() => props.cursor, () => void nextTick(() => resRoot.value?.querySelector
         <div class="lcd lcd-state"><div class="lcd-big">NO SOURCE READY</div><div class="lcd-l">SET UP QOBUZ OR APPLE MUSIC</div></div>
         <section v-for="s in sources.list" :key="s.id" class="panel col g10">
           <div class="smod-h"><span class="led" :class="sourceLamp(s)"></span><h2>{{ s.name }}</h2><span class="sub">{{ s.enabled ? s.health.message : 'Not set up' }}</span></div>
-          <p v-if="s.id === 'qobuz'" class="t2 sm">Put your Qobuz user auth token in <code class="mono">SHELF_QOBUZ_TOKEN</code> and restart Shelf.</p>
+          <SetupLink v-if="!s.enabled" :part="s.id" :name="s.name" />
+          <p v-else-if="s.id === 'qobuz'" class="t2 sm">Put your Qobuz user auth token in <code class="mono">SHELF_QOBUZ_TOKEN</code> and restart Shelf.</p>
           <template v-else-if="s.id === 'applemusic'"><p class="t2 sm">Sign the wrapper in with your Apple ID on Status.</p><RouterLink class="key sun block" to="/status?signin=1"><Icon name="user" />Sign in to Apple Music</RouterLink></template>
           <p v-else-if="s.health.message" class="t2 sm">{{ s.health.message }}</p>
         </section>
       </div>
-      <div v-else-if="search.noSources" class="empty"><h2>No sources on</h2><p>Turn on at least one source to search.</p></div>
+      <div v-else-if="search.noSources && !search.link" class="empty"><h2>No sources on</h2><p>Turn on at least one source to search.</p></div>
       <div v-else-if="search.link" class="pad">
         <div v-if="search.link.loading" class="lcd line g10 busy"><span class="led run blink"></span><span class="lcd-l">READING THE LINK</span></div>
         <ItemPanel v-else-if="search.link.item" :inline-item="search.link.item" @open="emit('open', $event)" @artist="emit('artist', $event)" />
-        <div v-else class="col g12"><div class="lcd lcd-state"><div class="lcd-big">UNKNOWN LINK</div><div class="lcd-l">NOT A LINK SHELF CAN READ</div></div><p class="t2 center">{{ search.link.error }}</p><button type="button" class="key block" @click="clear">Clear</button></div>
+        <div v-else class="col g12"><div v-if="setupSource" class="lcd lcd-state"><div class="lcd-big">NOT SET UP</div><div class="lcd-l">{{ setupSource.name.toUpperCase() }}</div></div><div v-else class="lcd lcd-state"><div class="lcd-big">UNKNOWN LINK</div><div class="lcd-l">NOT A LINK SHELF CAN READ</div></div><p class="t2 center">{{ search.link.error }}</p><SetupLink v-if="setupSource" :part="setupSource.id" :name="setupSource.name" /><button type="button" class="key block" @click="clear">Clear</button></div>
       </div>
       <div v-else-if="!search.ran" class="col g12 pad">
         <div class="empty"><h2>Search {{ names }}</h2><p>Type an album, an artist or a track, or paste a link from either app.</p></div>
@@ -159,6 +165,7 @@ watch(() => props.cursor, () => void nextTick(() => resRoot.value?.querySelector
 .rs .srcbtn .lamps { display: inline-flex; gap: 6px; margin-left: 2px; } .rs .srcbtn .chev { width: 16px; height: 16px; transition: transform .2s ease; } .rs .srcbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .rs .tb .srcbtn { flex: 0 1 auto; min-width: 0; }
 @media (max-width: 380px) { .rs .tb { gap: 6px; } .rs .tb .stripes { display: none; } .rs .tb h1 { margin-right: auto; } .rs .tb .srcbtn { gap: 5px; padding: 0 7px; } }
+.rs .source-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rs .rockers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 10px; background: var(--win-2); border: 1px solid var(--ink); border-radius: 6px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .35); }
 .rs .about { margin-left: auto; max-width: 320px; } .rs .res-wrap { container-type: inline-size; }
 .rs .g-res .ver, .rs .g-res .src { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

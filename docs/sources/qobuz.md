@@ -6,6 +6,10 @@ The `qobuz` module is an adapter over [qobuz-dl-go](https://github.com/tikhonp/q
 
 The module requires `SHELF_DOWNLOADS_ENABLED=true`. While downloads are off, Qobuz stays switched off, though a valid `SHELF_QOBUZ_DIR` still controls library folder attribution.
 
+1. Sign in at [play.qobuz.com](https://play.qobuz.com). In your browser’s developer tools, open the player’s local storage and copy your user auth token.
+2. Set `SHELF_QOBUZ_TOKEN` in Shelf’s environment. With the [example Compose file](../../compose.example.yaml), uncomment the token line and put the value in `.env` beside `compose.yaml`. Keep the token private.
+3. Restart Shelf. With Compose, run `docker compose up -d` to apply the environment changes. Open Status and check that Qobuz says “TOKEN WORKS”.
+
 | Variable | Maps to |
 | --- | --- |
 | `SHELF_QOBUZ_TOKEN` | the user auth token. Empty disables the module. |

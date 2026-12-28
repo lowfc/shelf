@@ -275,7 +275,8 @@ func TestSaveReviewMatchingAndCatchUp(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					deadline := testwait.Deadline(10 * time.Second)
+					// Retention walks a full history under the race detector on shared CI runners.
+					deadline := testwait.Deadline(30 * time.Second)
 					for {
 						var state string
 						_ = r.app.DB.R.Get(&state, "SELECT state FROM jobs WHERE id=?", enq.ID)

@@ -1142,3 +1142,61 @@ test('concurrent running downloads lay out Search and Downloads panels across ac
   expect(dlCss).toMatch(/\.page\s*>\s*\.dl-main\[data-v-test0\]:has\(\s*>\s*\.dl-decks\s*\)/)
   expect(dlCss).not.toMatch(/max-height:\s*(?:42%|36dvh)/)
 })
+
+test('Status separates setup from replacing a failing token', async () => {
+  const disabled = { enabled: false, health: { ok: false } }
+  stubApi(routes({
+    '/api/sources': [source('qobuz', 'Qobuz', disabled), source('applemusic', 'Apple Music', disabled)],
+    '/api/library/scan': { ...scan, enabled: false },
+  }))
+  const { wrapper } = await mountAt('/status')
+  for (const [name, section] of [['Qobuz', 'settings'], ['Apple Music', 'optional-downloads'], ['Navidrome', 'docker-compose'], ['Telegram', 'optional-downloads']] as const) {
+    const link = wrapper.get(`section[aria-label="${name}"] a`)
+    expect(link.text()).toBe(`Set up ${name}`)
+    const file = name === 'Qobuz' ? 'sources/qobuz' : 'deployment'
+    expect(link.attributes('href')).toBe(`https://github.com/tikhonp/shelf/blob/main/docs/${file}.md#${section}`)
+    expect(link.attributes('target')).toBe('_blank')
+    expect(link.attributes('rel')).toBe('noreferrer')
+  }
+  expect(wrapper.find('.replace').exists()).toBe(false)
+  useStatus().scan = null
+  useStatus().telegram = null
+  useSources().list[0]!.enabled = true
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('Set up Navidrome')
+  expect(wrapper.text()).not.toContain('Set up Telegram')
+  for (const name of ['Navidrome', 'Telegram']) {
+    expect(wrapper.get(`section[aria-label="${name}"]`).text()).not.toContain('NOT SET UP')
+  }
+  expect(wrapper.get('.replace').text()).toContain('Replace the token')
+  expect(wrapper.text()).not.toContain('Set up Qobuz')
+})
+
+test('setup is reachable on first run, beside disabled switches and after resolving a disabled source link', async () => {
+  let error = 'Apple Music is not set up in Shelf'
+  stubApi(routes({
+    '/api/sources': [source('applemusic', 'Apple Music', { enabled: false, health: { ok: false, message: error } }), source('qobuz', 'Qobuz', { enabled: false, health: { ok: false } })],
+    '/api/resolve': () => new Reply(422, { error }),
+  }))
+  const { wrapper, router } = await mountAt('/search')
+  expect(wrapper.get('.panel a').text()).toBe('Set up Apple Music')
+  expect(wrapper.text()).toContain('Set up Qobuz')
+  await wrapper.get('.srcbtn').trigger('click')
+  expect(wrapper.get('.rockers button').attributes('disabled')).toBeDefined()
+  expect(wrapper.get('.rockers a').text()).toBe('Set up Apple Music')
+  await wrapper.get('.srcbtn').trigger('click')
+  await router.push({ path: '/search', query: { q: 'https://music.apple.com/us/album/test/123' } })
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('UNKNOWN LINK')
+  expect(wrapper.text()).toContain('Apple Music is not set up in Shelf')
+  expect(wrapper.text()).toContain('Set up Apple Music')
+  expect(wrapper.get('.lcd-state .lcd-l').text()).toBe('APPLE MUSIC')
+  useSources().applyEvent({ id: 'applemusic', ok: false, message: 'The wrapper is signed out' })
+  await flushPromises()
+  expect(wrapper.text()).toContain('Set up Apple Music')
+  error = 'link not from a known source'
+  await router.push({ path: '/search', query: { q: 'https://example.com/unknown' } })
+  await flushPromises()
+  expect(wrapper.text()).toContain('UNKNOWN LINK')
+  expect(wrapper.text()).not.toContain('Set up Apple Music')
+})

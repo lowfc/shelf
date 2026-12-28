@@ -200,13 +200,17 @@ func TestItemsCarryStatus(t *testing.T) {
 	if r := decode[source.Item](t, rec); r.Ref.ID != "album-2" || r.Status == nil || r.Status.State != "queued" {
 		t.Fatalf("%+v", r)
 	}
+	rec = x.do(http.MethodPost, "/api/resolve", map[string]string{"url": "https://dark.test/album/1"})
+	var refusal struct{ Error string }
+	if rec.Code != http.StatusUnprocessableEntity || json.Unmarshal(rec.Body.Bytes(), &refusal) != nil || refusal.Error != "Dark Music is not set up in Shelf" {
+		t.Fatalf("disabled source: %d %s", rec.Code, rec.Body)
+	}
 	for _, tc := range []struct {
 		method, path string
 		body         any
 		want         int
 	}{
 		{http.MethodPost, "/api/resolve", map[string]string{"url": "https://example.com/x"}, http.StatusUnprocessableEntity},
-		{http.MethodPost, "/api/resolve", map[string]string{"url": "https://dark.test/album/1"}, http.StatusUnprocessableEntity},
 		{http.MethodPost, "/api/resolve", map[string]string{}, http.StatusBadRequest},
 		{http.MethodGet, "/api/items/fake/album/missing-1", nil, http.StatusNotFound},
 		{http.MethodGet, "/api/items/fake/song/1", nil, http.StatusNotFound},

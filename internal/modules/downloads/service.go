@@ -419,7 +419,10 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Download, error) {
 		limit = 50
 	}
 	return selectDownloads(ctx, s.db.R,
-		`SELECT `+columns+` FROM downloads WHERE `+strings.Join(where, " AND ")+` ORDER BY id DESC LIMIT ?`,
+		`SELECT `+columns+`, EXISTS (
+			SELECT 1 FROM downloaded_items i WHERE i.source = downloads.source
+			AND i.kind = downloads.kind AND i.item_id = downloads.item_id
+		) AS in_library FROM downloads WHERE `+strings.Join(where, " AND ")+` ORDER BY id DESC LIMIT ?`,
 		append(args, limit)...)
 }
 
@@ -512,6 +515,13 @@ func (s *Service) Retry(ctx context.Context, id int64, by string) (Download, err
 				ret = row
 			}
 		}
+		// Download all can add this release without a standalone history row.
+		var present bool
+		if err := tx.GetContext(ctx, &present, `SELECT EXISTS (SELECT 1 FROM downloaded_items WHERE source = ? AND kind = ? AND item_id = ?)`,
+			d.Ref.Source, d.Ref.Kind, d.Ref.ID); err != nil {
+			return err
+		}
+		ret.InLibrary = &present
 		return nil
 	}); err != nil {
 		return Download{}, err

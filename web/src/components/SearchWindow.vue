@@ -59,7 +59,7 @@ const searchRows = computed(() => search.items.map((it) => ({
   key: itemKey(it),
   canDownload: downloadable(it),
   tapes: tapes(it.quality),
-  status: stateText(downloads.liveStatus(it.ref, it.status)),
+  status: stateText(downloads.liveStatus(it.ref, it.status, it.ref)),
   sourceName: sources.name(it.ref.source),
   line: rowLine(it, !phone.value),
   coverSize: coverSize(it),

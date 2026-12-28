@@ -27,6 +27,7 @@ import (
 	"github.com/tikhonp/shelf/internal/platform/httpx"
 	"github.com/tikhonp/shelf/internal/platform/module"
 	"github.com/tikhonp/shelf/internal/platform/obs"
+	"github.com/tikhonp/shelf/internal/platform/testwait"
 	"go.senan.xyz/taglib"
 	"golang.org/x/crypto/argon2"
 )
@@ -88,7 +89,8 @@ func startServe(t *testing.T, c cli) (net.Addr, context.CancelFunc, <-chan int, 
 		return addr, cancel, done, &out
 	case code := <-done:
 		t.Fatalf("serve exited %d:\n%s", code, out.String())
-	case <-time.After(10 * time.Second):
+	// A fresh database runs every module's migrations before the server listens.
+	case <-time.After(testwait.For(30 * time.Second)):
 		t.Fatalf("serve did not start:\n%s", out.String())
 	}
 	return nil, nil, nil, nil

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 import type { Format, Item } from '../api/types'
 import { createAppRouter } from '../router'
+import { useDownloads } from '../stores/downloads'
 import { useSources } from '../stores/sources'
 import { download, item, Reply, source, stubApi } from '../testing/api'
 import ItemAction from './ItemAction.vue'
@@ -84,4 +85,48 @@ test('a row of a CD album downloads in CD and its menu leaves out Max', async ()
   const post = calls.find((c) => c.init?.method === 'POST')!
   expect(JSON.parse(post.init!.body as string)).toMatchObject({ format: 'qobuz:6' })
   w.unmount()
+})
+
+test.each(['wide', 'phone', 'narrow', 'track', 'panel', 'phone panel'] as const)('in-library %s confirms the selected format before queueing', async (layout) => {
+  const host = document.createElement('div')
+  host.className = 'rs'
+  document.body.append(host)
+  const album = item('qobuz', 'cd', { status: { state: 'in_library' }, quality: { bit_depth: 16, sample_rate: 44100 } })
+  const calls = stubApi({ '/api/downloads': new Reply(201, download(5, { item_id: 'cd', status: 'queued' })) })
+  if (layout === 'phone panel') vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+  const w = layout === 'panel' || layout === 'phone panel' ? mountFor(album) : mount(ItemAction, {
+    props: { layout, itemRef: album.ref, title: album.title, status: album.status, quality: album.quality },
+    global: { plugins: [pinia, createAppRouter(createMemoryHistory())] },
+  })
+  try {
+    const open = () => w.get(layout.endsWith('panel') ? 'button.sun' : '[aria-label*="again"]').trigger('click')
+    if (layout === 'panel') await w.findAll('[role="radio"]')[1]!.trigger('click')
+    if (layout === 'phone panel') await w.get('[aria-label="Choose format"]').trigger('click')
+    await open()
+    expect(w.find('[role="menu"]').exists()).toBe(false)
+    expect(host.textContent).toContain('may skip complete files')
+    expect(host.querySelectorAll('[role="radio"]')).toHaveLength(2)
+    host.querySelector<HTMLButtonElement>('.key:not(.sun)')!.click()
+    await flushPromises()
+    expect(host.querySelector('[role="dialog"]')).toBeNull()
+    expect(calls).toHaveLength(0)
+    await open()
+    const store = useDownloads()
+    store.items[4] = download(4, { item_id: 'cd', status: 'running' })
+    await flushPromises()
+    expect(host.querySelector('[role="dialog"]')).toBeNull()
+    store.items[4]!.status = layout.endsWith('panel') ? 'failed' : 'partial'
+    await flushPromises()
+    expect(host.querySelector('[role="dialog"]')).toBeNull()
+    await open()
+    if (layout !== 'panel') host.querySelectorAll<HTMLButtonElement>('[role="radio"]')[1]!.click()
+    await flushPromises()
+    expect(host.querySelector('[aria-checked="true"]')?.textContent).toContain('MP3')
+    host.querySelector<HTMLButtonElement>('.key.sun')!.click()
+    await flushPromises()
+    expect(calls).toHaveLength(1)
+    expect(JSON.parse(calls[0]!.init!.body as string)).toEqual({ ref: album.ref, format: 'qobuz:5', force: true })
+    expect(store.deskNotice).toMatchObject({ title: 'Queued', lamp: '' })
+    expect(w.get('a').attributes('href')).toBe('/downloads/5')
+  } finally { w.unmount(); host.remove() }
 })

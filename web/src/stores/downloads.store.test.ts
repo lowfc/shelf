@@ -161,6 +161,336 @@ test('what this page saw of a download beats what the search answered', async ()
   expect(s.liveStatus(ref('c'), { state: 'failed' })).toEqual({ state: 'failed' })
 })
 
+test.each(['failed', 'partial', 'canceled'] as const)('a %s repeat keeps a download completed while Search stayed open', async (status) => {
+  const s = useDownloads()
+  const ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  s.items[1] = download(1, { item_id: 'a', status: 'done' })
+  expect(s.liveStatus(ref)?.state).toBe('in_library')
+  stubApi({ '/api/downloads': new Reply(201, download(2, { item_id: 'a', status: 'running' })) })
+  await s.queue(ref, { force: true })
+  expect(s.liveStatus(ref)?.state).toBe('running')
+  s.items[2]!.status = status
+  expect(s.liveStatus(ref)?.state).toBe('in_library')
+})
+
+test.each(['done', 'skipped'] as const)('a deleted %s release has no library badge', (status) => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  s.items[1] = download(1, { item_id: 'a', status, in_library: false })
+  expect(s.liveStatus(ref)).toBeUndefined()
+})
+
+test.each(['failed', 'partial', 'canceled'] as const)('a %s older retry uses confirmed membership over a stale child failure', (status) => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const child = { state: 'failed' as const, download_id: 4 }
+  expect(s.liveStatus(ref, child)).toEqual(child)
+  s.items[1] = download(1, { item_id: 'a', status: 'failed' })
+  s.applyEvent(event(1))
+  s.items[1] = download(1, { item_id: 'a', status, in_library: true })
+  expect(s.liveStatus(ref, child)?.state).toBe('in_library')
+  s.items[1]!.in_library = false
+  expect(s.liveStatus(ref, child)?.state).toBe(status === 'canceled' ? undefined : status)
+})
+
+test('reconnect refreshes a finished retry outside the first history page', async () => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const child = { state: 'failed' as const, download_id: 4 }
+  s.liveStatus(ref, child)
+  stubApi(lists([download(1, { item_id: 'a', status: 'running' })]))
+  await s.load()
+  stubApi({
+    ...lists([], [download(70, { status: 'done' })], 70),
+    '/api/downloads/1': { ...download(1, { item_id: 'a', status: 'done', in_library: true }), tracks: [], children: [], provenance_path: '' },
+  })
+  await s.load()
+  expect(s.liveStatus(ref, child)?.state).toBe('in_library')
+  expect(s.history.map(d => d.id)).toEqual([70])
+  stubApi({
+    ...lists([], [download(70, { status: 'done' })], 70),
+    '/api/downloads/1': { ...download(1, { item_id: 'a', status: 'done', in_library: false }), tracks: [], children: [] },
+  })
+  await s.load()
+  expect(s.liveStatus(ref, child)).toBeUndefined()
+})
+
+test.each(['failed', 'canceled', 'done'] as const)('loading older %s history preserves a newer catalog result', (status) => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const child = { state: 'partial' as const, download_id: 60 }
+  expect(s.liveStatus(ref, child)).toEqual(child)
+  s.items[1] = download(1, { item_id: 'a', status, in_library: false })
+  expect(s.liveStatus(ref, child)).toEqual(child)
+})
+
+test('fresh catalog absence and same-ID partial supersede cached membership', () => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  s.items[1] = download(1, { item_id: 'a', status: 'done', in_library: true })
+  expect(s.liveStatus(ref, undefined, ref)).toBeUndefined()
+  const partial = { state: 'partial' as const, download_id: 1 }
+  expect(s.liveStatus(ref, partial)).toEqual(partial)
+  s.items[1]!.in_library = false
+  expect(s.liveStatus(ref, partial)).toEqual(partial)
+})
+
+test('a delayed queue response cannot overwrite a completed download', async () => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  let respond!: (v: unknown) => void
+  stubApi({
+    '/api/downloads/1': { ...download(1, { item_id: 'a', status: 'done', in_library: true }), tracks: [], children: [] },
+    '/api/downloads': () => new Promise(resolve => { respond = resolve }),
+  })
+  const queued = s.queue(ref, { force: true })
+  s.applyEvent(event(1, { status: 'done' }))
+  await flushPromises()
+  respond(download(1, { item_id: 'a', status: 'queued' }))
+  await queued
+  expect(s.items[1]?.status).toBe('done')
+})
+
+test('completion while reconnect waits for history supersedes the active list', async () => {
+  const s = useDownloads()
+  let respond!: (v: unknown) => void
+  stubApi({
+    ...lists([download(1, { status: 'running' })]),
+    '/api/downloads?status=done,': () => new Promise(resolve => { respond = resolve }),
+    '/api/downloads/1': { ...download(1, { status: 'done', in_library: true }), tracks: [], children: [] },
+  })
+  const reload = s.load()
+  await flushPromises()
+  s.applyEvent(event(1, { status: 'done' }))
+  await flushPromises()
+  respond(list([]))
+  await reload
+  expect(s.items[1]?.status).toBe('done')
+})
+
+test('a terminal event supersedes a delayed running response and announces once', async () => {
+  useSettings().notices = 'all'
+  let finish!: (v: unknown) => void
+  let reads = 0
+  stubApi({ '/api/downloads/1': () => ++reads === 1 ? new Promise(resolve => { finish = resolve }) :
+    { ...download(1, { status: 'done', title: 'Finished' }), tracks: [], children: [], provenance_path: '' } })
+  const s = useDownloads()
+  s.applyEvent(event(1))
+  s.applyEvent(event(1, { status: 'done' }))
+  await flushPromises()
+  finish(download(1, { status: 'running' }))
+  await flushPromises()
+  expect(reads).toBe(2)
+  expect(s.items[1]?.status).toBe('done')
+  expect(s.notice?.text).toBe('Finished')
+})
+
+test('a fresh partial catalog result supersedes the older completed release', () => {
+  const s = useDownloads()
+  s.items[1] = download(1, { item_id: 'a', status: 'done', in_library: true })
+  const ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const partial = { state: 'partial' as const, download_id: 2, tracks_unavailable: 1 }
+  expect(s.liveStatus(ref, partial)).toEqual(partial)
+  s.items[2] = download(2, { item_id: 'a', status: 'partial', tracks_unavailable: 1 })
+  expect(s.liveStatus(ref, partial)).toMatchObject(partial)
+  s.items[2]!.status = 'failed'
+  expect(s.liveStatus(ref, partial)?.state).toBe('failed')
+  for (const status of ['failed', 'partial', 'canceled', 'done'] as const) {
+    s.items[3] = download(3, { item_id: 'a', status })
+    expect(s.liveStatus(ref, partial)?.state).toBe(status === 'done' ? 'in_library' : status === 'canceled' ? undefined : status)
+  }
+})
+
+test('an ordinary download after replacement never inherits old library membership', () => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  s.items[1] = download(1, { item_id: 'a', status: 'done' })
+  s.items[2] = download(2, { item_id: 'a', status: 'partial' })
+  s.items[3] = download(3, { item_id: 'a', status: 'running' })
+  const panel = s.liveStatus(ref)
+  s.items[3]!.status = 'failed'
+  expect(s.liveStatus(ref, panel)?.state).toBe('failed')
+  s.items[3]!.status = 'canceled'
+  expect(s.liveStatus(ref, panel)).toBeUndefined()
+  expect(s.liveStatus(ref)).toBeUndefined()
+})
+
+test('an accepted ordinary request invalidates an old library badge after replacement', async () => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const old = { state: 'in_library' as const, download_id: 1 }
+  expect(s.liveStatus(ref, old)).toEqual(old)
+  s.items[2] = download(2, { item_id: 'a', status: 'partial' })
+  stubApi({ '/api/downloads': new Reply(201, download(3, { item_id: 'a', status: 'queued' })) })
+  await s.queue(ref)
+  s.items[3]!.status = 'failed'
+  expect(s.liveStatus(ref, old)?.state).toBe('failed')
+  expect(s.liveStatus(ref, { state: 'partial', download_id: 2 })?.state).toBe('failed')
+})
+
+test.each(['canceled', 'failed', 'partial'] as const)('a newer Download all result survives a %s standalone request', async (status) => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  stubApi({ '/api/downloads': new Reply(201, download(1, { item_id: 'a', status: 'queued' })) })
+  await s.queue(ref)
+  s.items[1]!.status = status
+  const child = { state: 'in_library' as const, download_id: 3 }
+  expect(s.liveStatus(ref, child)).toEqual(child)
+})
+
+test.each([true, false])('canceling an older retry keeps Download all membership with event first %s', async (eventFirst) => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const queued = download(1, { item_id: 'a', status: 'queued' })
+  stubApi({
+    '/api/downloads': new Reply(201, queued),
+    '/api/downloads/1/cancel': { ...queued, status: 'canceled' },
+    '/api/downloads/1/retry': { ...queued, in_library: true },
+  })
+  await s.queue(ref)
+  await s.cancel(1)
+  const child = { state: 'in_library' as const, download_id: 3 }
+  expect(s.liveStatus(ref, child)).toEqual(child)
+  const retry = s.retry(1)
+  if (eventFirst) s.applyEvent(event(1, { status: 'queued' }))
+  await retry
+  if (!eventFirst) s.applyEvent(event(1, { status: 'queued' }))
+  await s.cancel(1)
+  expect(s.liveStatus(ref, child)?.state).toBe('in_library')
+  expect(s.liveStatus(ref)?.state).toBe('in_library')
+})
+
+test('a retried child can restore library membership with an older ID', async () => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  stubApi({ '/api/downloads': new Reply(201, download(3, { item_id: 'a', status: 'queued' })) })
+  await s.queue(ref)
+  s.items[3]!.status = 'canceled'
+  const child = { state: 'in_library' as const, download_id: 2 }
+  expect(s.liveStatus(ref, child)).toEqual(child)
+  s.items[3] = { ...s.items[3]! }
+  expect(s.liveStatus(ref, child)).toEqual(child)
+})
+
+test.each([true, false])('a partial replacement uses current membership (%s)', async (present) => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const old = { state: 'in_library' as const, download_id: 1 }
+  expect(s.liveStatus(ref, old)).toEqual(old)
+  stubApi({ '/api/downloads': new Reply(201, download(2, { item_id: 'a', status: 'queued' })) })
+  await s.queue(ref, { force: true })
+  const partial = download(2, { item_id: 'a', status: 'partial' })
+  stubApi({
+    ...lists([], [partial]),
+    '/api/downloads/2': { ...partial, in_library: present, tracks: [], children: [], provenance_path: '' },
+    '/api/downloads/2/retry': { ...partial, status: 'queued' },
+    '/api/downloads/2/cancel': { ...partial, status: 'canceled' },
+  })
+  await s.loadDetail(2)
+  s.closeDetail(2)
+  expect(s.liveStatus(ref, old)?.state).toBe(present ? 'in_library' : 'partial')
+  await s.load()
+  expect(s.liveStatus(ref, old)?.state).toBe(present ? 'in_library' : 'partial')
+  await s.retry(2)
+  await s.cancel(2)
+  expect(s.liveStatus(ref, old)?.state).toBe(present ? 'in_library' : undefined)
+  expect(s.liveStatus(ref)?.state).toBe(present ? 'in_library' : undefined)
+})
+
+test.each([[true, true], [true, false], [false, true], [false, false]])('canceling an older retry preserves membership %s with event first %s', async (present, eventFirst) => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const old = { state: 'in_library' as const, download_id: 1 }
+  s.liveStatus(ref, old)
+  const failed = download(2, { item_id: 'a', status: 'failed' })
+  const replacement = download(3, { item_id: 'a', status: present ? 'done' : 'partial' })
+  stubApi({ '/api/downloads': new Reply(201, failed) })
+  await s.queue(ref, { force: !present })
+  stubApi({
+    ...lists([], [{ ...replacement, in_library: present ? undefined : false }, failed]),
+    '/api/downloads/2/retry': { ...failed, status: 'queued' },
+    '/api/downloads/2/cancel': { ...failed, status: 'canceled', finished_at: '2026-01-02T00:00:00Z' },
+  })
+  await s.load()
+  expect(s.liveStatus(ref, old)?.state).toBe(present ? 'in_library' : 'partial')
+  const retry = s.retry(2)
+  if (eventFirst) s.applyEvent(event(2, { status: 'queued' }))
+  await retry
+  if (!eventFirst) s.applyEvent(event(2, { status: 'queued' }))
+  await s.cancel(2)
+  expect(s.liveStatus(ref, old)?.state).toBe(present ? 'in_library' : undefined)
+  expect(s.liveStatus(ref)?.state).toBe(present ? 'in_library' : undefined)
+})
+
+test.each([true, false])('cancel after reloading an active older retry keeps membership (%s)', async (present) => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const active = download(1, { item_id: 'a', status: 'running', in_library: present })
+  const newer = download(2, { item_id: 'a', status: present ? 'done' : 'partial', finished_at: '2026-01-01T00:00:00Z' })
+  stubApi({
+    ...lists([active], [newer]),
+    '/api/downloads/1/cancel': download(1, { item_id: 'a', status: 'canceled', finished_at: '2026-01-02T00:00:00Z' }),
+  })
+  await s.load()
+  const running = s.liveStatus(ref)
+  expect(running?.state).toBe('running')
+  await s.cancel(1)
+  expect(s.liveStatus(ref, running)?.state).toBe(present ? 'in_library' : undefined)
+})
+
+test.each([true, false])('a cross-tab retry supersedes a newer Download all failure (cached %s)', async (cached) => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const child = { state: 'failed' as const, download_id: 3 }
+  if (cached) s.items[1] = download(1, { item_id: 'a', status: 'failed', finished_at: '2026-01-01T00:00:00Z' })
+  let status: DownloadStatus = 'queued'
+  stubApi({ '/api/downloads/1': () => ({ ...download(1, { item_id: 'a', status }), tracks: [], children: [], provenance_path: '' }) })
+  expect(s.liveStatus(ref, child)).toEqual(child)
+  s.applyEvent(event(1, { status: 'queued' }))
+  await flushPromises()
+  s.applyEvent(event(1))
+  expect(s.liveStatus(ref, child)?.state).toBe('running')
+  expect(s.items[1]?.finished_at).toBeNull()
+  status = 'done'
+  s.applyEvent(event(1, { status: 'done' }))
+  await flushPromises()
+  expect(s.liveStatus(ref, child)?.state).toBe('in_library')
+})
+
+test.each([true, false])('reconnect discovers a cross-tab retry (still active %s)', async (active) => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const child = { state: 'failed' as const, download_id: 3 }
+  const done = download(1, { item_id: 'a', status: 'done' })
+  expect(s.liveStatus(ref, child)).toEqual(child)
+  stubApi({
+    ...lists(active ? [{ ...done, status: 'running', in_library: false }] : [], active ? [] : [{ ...done, in_library: true }]),
+    '/api/downloads/1': { ...done, in_library: true, tracks: [], children: [], provenance_path: '' },
+  })
+  await s.load()
+  if (active) {
+    expect(s.liveStatus(ref, child)?.state).toBe('running')
+    s.applyEvent(event(1, { status: 'done' }))
+    await flushPromises()
+  }
+  expect(s.liveStatus(ref, child)?.state).toBe('in_library')
+  await s.loadDetail(1)
+  s.closeDetail(1)
+  expect(s.liveStatus(ref, child)?.state).toBe('in_library')
+})
+
+test('retrying an older download takes precedence over a later failure', async () => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  s.items[2] = download(2, { item_id: 'a', status: 'partial' })
+  s.items[3] = download(3, { item_id: 'a', status: 'failed', finished_at: '2026-01-01T10:00:00Z' })
+  const failed = s.liveStatus(ref)
+  stubApi({ '/api/downloads/2/retry': download(2, { item_id: 'a', status: 'queued' }) })
+  await s.retry(2)
+  expect(s.liveStatus(ref, failed)?.state).toBe('queued')
+  s.items[2]!.status = 'running'
+  expect(s.liveStatus(ref, failed)?.state).toBe('running')
+  s.items[2]!.status = 'done'
+  s.items[2]!.finished_at = '2026-01-01T10:01:00Z'
+  expect(s.liveStatus(ref, failed)?.state).toBe('in_library')
+  delete s.items[3]
+  expect(s.liveStatus(ref, failed)?.state).toBe('in_library')
+})
+
+test.each(['failed', 'canceled'] as const)('an album opened during a %s repeat remembers an imported item', async (status) => {
+  const ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  stubApi({ '/api/downloads': new Reply(201, download(2, { item_id: 'a', status: 'queued' })) })
+  const s = useDownloads()
+  await s.queue(ref, { force: true })
+  const queued = s.liveStatus(ref)
+  expect(queued?.state).toBe('queued')
+  s.items[2]!.status = status
+  expect(s.liveStatus(ref, queued)?.state).toBe('in_library')
+})
+
 test('a finished download reads as in the library', async () => {
   stubApi(lists([], [download(1, { item_id: 'a', status: 'done' }), download(2, { item_id: 'b', status: 'skipped' })]))
   const s = useDownloads()
@@ -472,6 +802,7 @@ test('a completion event after reconnect still reads and announces while an olde
           resolveOld = r
         })
       }
+      if (detailCalls === 2) return { ...download(42, { status: 'running' }), tracks: [], children: [] }
       return { ...download(42, { status: 'done', title: 'Fresh Album' }), tracks: [], children: [], provenance_path: '' }
     },
   })
@@ -488,7 +819,7 @@ test('a completion event after reconnect still reads and announces while an olde
   // A completion event in the new generation must still fetch and announce.
   s.applyEvent(event(42, { status: 'done' }))
   await flushPromises()
-  expect(detailCalls).toBe(2)
+  expect(detailCalls).toBe(3)
   expect(s.items[42]?.title).toBe('Fresh Album')
   expect(s.notice).toMatchObject({ title: 'Downloaded', text: 'Fresh Album' })
 
@@ -532,4 +863,198 @@ test('concurrent detect calls share one in-flight probe and stale loads cannot c
   expect(s.enabled).toBe(true)
   expect(s.items[2]?.title).toBe('Newer')
   expect(calls.filter((c) => c.url.startsWith('/api/downloads?status=queued'))).toHaveLength(2)
+})
+
+test.each(['done', 'running'] as const)('a queue response preserves %s loaded on reconnect', async status => {
+  const s = useDownloads()
+  let respond!: (v: unknown) => void
+  const row = download(1, { status, tracks_done: 3 })
+  stubApi({
+    ...lists(status === 'running' ? [row] : [], status === 'done' ? [row] : []),
+    '/api/downloads': () => new Promise(resolve => { respond = resolve }),
+  })
+  const post = s.queue({ source: 'qobuz', kind: 'album', id: 'a' }, { force: true })
+  await s.load()
+  respond(download(1, { status: 'queued' }))
+  await post
+  expect(s.items[1]).toMatchObject({ status, tracks_done: 3 })
+  expect(s.notice?.title).toBe(status === 'running' ? 'Queued' : undefined)
+})
+
+test('retry response preserves running progress', async () => {
+  const s = useDownloads()
+  s.items[1] = download(1, { status: 'failed' })
+  stubApi({ '/api/downloads/1/retry': download(1, { status: 'queued' }) })
+  const retry = s.retry(1)
+  s.applyEvent(event(1, { status: 'running', tracks_done: 2 }))
+  await retry
+  expect(s.items[1]).toMatchObject({ status: 'running', tracks_done: 2 })
+})
+
+test('history requested before a catalog result cannot erase library membership', async () => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const known = { state: 'in_library' as const }
+  stubApi(lists([], [download(1, { item_id: 'a', status: 'failed', in_library: false })]))
+  const loading = s.load()
+  s.liveStatus(ref, known)
+  await loading
+  expect(s.liveStatus(ref, known)).toEqual(known)
+})
+
+test.each(['running', 'done'] as const)('a %s event before the queue response survives a slow detail read', async status => {
+  const s = useDownloads()
+  let respond!: (v: unknown) => void
+  stubApi({
+    '/api/downloads': download(1, { status: 'queued' }),
+    '/api/downloads/1': () => new Promise(resolve => { respond = resolve }),
+  })
+  const post = s.queue({ source: 'qobuz', kind: 'album', id: 'album-1' }, { force: true })
+  s.applyEvent(event(1, { status, tracks_done: 3 }))
+  await post
+  expect(s.items[1]).toMatchObject({ status, tracks_done: 3 })
+  expect(s.deskNotice?.title).toBe(status === 'running' ? 'Queued' : undefined)
+  respond({ ...download(1, { status, tracks_done: 3 }), tracks: [], children: [] })
+  await flushPromises()
+  expect(s.items[1]).toMatchObject({ status, tracks_done: 3 })
+})
+
+test('an off-page reconnect read cannot replace a live retry', async () => {
+  const s = useDownloads()
+  let respond!: (v: unknown) => void
+  const canceled = download(1, { status: 'canceled', in_library: true })
+  stubApi({
+    ...lists([], [download(70, { status: 'done' })], 70),
+    '/api/downloads': download(1, { status: 'queued' }),
+    '/api/downloads/1/cancel': canceled,
+    '/api/downloads/1': () => new Promise(resolve => { respond = resolve }),
+  })
+  const ref = { source: 'qobuz', kind: 'album' as const, id: 'album-1' }
+  await s.queue(ref, { force: true })
+  await s.cancel(1)
+  const reload = s.load()
+  await flushPromises()
+  s.applyEvent(event(1, { status: 'queued' }))
+  s.applyEvent(event(1, { tracks_done: 2 }))
+  respond({ ...canceled, tracks: [], children: [] })
+  await reload
+  expect(s.liveStatus(ref)).toMatchObject({ state: 'running', tracks_done: 2 })
+})
+
+test.each(['running', 'done'] as const)('a delayed retry response respects %s from reconnect', async status => {
+  const s = useDownloads()
+  s.items[1] = download(1, { status: 'failed' })
+  let respond!: (v: unknown) => void
+  const row = download(1, { status, tracks_done: 3 })
+  stubApi({
+    ...lists(status === 'running' ? [row] : [], status === 'done' ? [row] : []),
+    '/api/downloads/1/retry': () => new Promise(resolve => { respond = resolve }),
+  })
+  const retry = s.retry(1)
+  await s.load()
+  respond(download(1, { status: 'queued' }))
+  await retry
+  expect(s.items[1]).toMatchObject({ status, tracks_done: 3 })
+})
+
+test('a later history page requested before a catalog result preserves current membership', async () => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'a' }
+  const known = { state: 'in_library' as const }
+  stubApi(lists([], [], 60))
+  await s.load()
+  stubApi(lists([], [download(1, { item_id: 'a', status: 'failed', in_library: false })]))
+  const loading = s.loadMore()
+  s.liveStatus(ref, known)
+  await loading
+  expect(s.items[1]?.status).toBe('failed')
+  expect(s.liveStatus(ref, known)).toEqual(known)
+})
+
+test('the first detail response can advance a queued event after the queue response', async () => {
+  const s = useDownloads()
+  let respond!: (v: unknown) => void
+  stubApi({
+    '/api/downloads': download(1, { status: 'queued' }),
+    '/api/downloads/1': () => new Promise(resolve => { respond = resolve }),
+  })
+  const post = s.queue({ source: 'qobuz', kind: 'album', id: 'album-1' }, { force: true })
+  s.applyEvent(event(1, { status: 'queued' }))
+  await post
+  respond({ ...download(1, { status: 'running', tracks_done: 3 }), tracks: [], children: [] })
+  await flushPromises()
+  expect(s.items[1]).toMatchObject({ status: 'running', tracks_done: 3 })
+})
+
+test.each(['running', 'canceled'] as const)('a retry after reconnect supersedes an unmatched %s event', async status => {
+  const s = useDownloads(), ref = { source: 'qobuz', kind: 'album' as const, id: 'album-1' }
+  const old = { ...download(1, { status: 'canceled', in_library: true }), tracks: [], children: [] }
+  const held: ((row: unknown) => void)[] = []
+  stubApi({
+    ...lists([], [download(70, { status: 'done' })], 70),
+    '/api/downloads/1': () => held.length < 2 ? new Promise(resolve => held.push(resolve))
+      : { ...download(1, { status: 'queued' }), tracks: [], children: [] },
+  })
+  s.applyEvent(event(1, { status }))
+  const reload = s.load()
+  await flushPromises()
+  expect(held).toHaveLength(2)
+  s.applyEvent(event(1, { status: 'queued' }))
+  s.applyEvent(event(1, { tracks_done: 2 }))
+  held[1]!(old)
+  await reload
+  held[0]!(old)
+  await flushPromises()
+  expect(s.liveStatus(ref)).toMatchObject({ state: 'running', tracks_done: 2 })
+})
+
+test('reconnect finds a completed off-page retry before its POST returns', async () => {
+  const s = useDownloads()
+  const page = lists([], [download(70, { status: 'done' })], 70)
+  stubApi({ ...page, '/api/downloads?status=failed': list([download(1, { status: 'failed' })]) })
+  await s.load()
+  expect(s.items[1]?.status).toBe('failed')
+  let respond!: (v: unknown) => void
+  stubApi({
+    ...page,
+    '/api/downloads/1/retry': () => new Promise(resolve => { respond = resolve }),
+    '/api/downloads/1': { ...download(1, { status: 'done', in_library: true }), tracks: [], children: [] },
+  })
+  const retry = s.retry(1)
+  await s.load()
+  respond(download(1, { status: 'queued' }))
+  await retry
+  expect(s.items[1]?.status).toBe('done')
+  expect(s.history.map(d => d.id)).toEqual([70])
+})
+
+test('a retry acknowledged during a reconnect rechecks the result after the POST', async () => {
+  const s = useDownloads()
+  s.items[1] = download(1, { status: 'failed' })
+  let respond!: (v: unknown) => void
+  let release!: (v: unknown) => void
+  stubApi({
+    ...lists([], [download(70, { status: 'done' })], 70),
+    '/api/downloads?status=queued,running': () => new Promise(resolve => { release = resolve }),
+    '/api/downloads/1/retry': () => new Promise(resolve => { respond = resolve }),
+    '/api/downloads/1': { ...download(1, { status: 'done', in_library: true }), tracks: [], children: [] },
+  })
+  const retry = s.retry(1)
+  const reload = s.load()
+  respond(download(1, { status: 'queued' }))
+  await retry
+  release(list([]))
+  await reload
+  expect(s.items[1]?.status).toBe('done')
+})
+
+test('a rejected retry does not keep an old history row on reconnect', async () => {
+  const s = useDownloads()
+  s.items[1] = download(1, { status: 'canceled' })
+  const calls = stubApi({
+    ...lists([], [download(70, { status: 'done' })], 70),
+    '/api/downloads/1/retry': new Reply(409, { error: 'Cannot retry' }),
+  })
+  await expect(s.retry(1)).rejects.toThrow()
+  await s.load()
+  expect(s.items[1]).toBeUndefined()
+  expect(calls.some(c => c.url === '/api/downloads/1')).toBe(false)
 })

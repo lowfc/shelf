@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Format, Item } from '../api/types'
 import { defaultFormat, releaseFormats, topFrequency } from '../lib/formats'
@@ -7,6 +7,7 @@ import { kindWord } from '../lib/format'
 import { percent, stateText, usePhone } from '../lib/async'
 import { useDownloads } from '../stores/downloads'
 import { useSources } from '../stores/sources'
+import DownloadAgain from './DownloadAgain.vue'
 import FormatKnob from './FormatKnob.vue'
 import FormatMenu from './FormatMenu.vue'
 import Icon from './Icon.vue'
@@ -15,23 +16,34 @@ const props = defineProps<{ item: Item }>()
 const phone = usePhone(), sources = useSources(), downloads = useDownloads()
 const source = computed(() => props.item.ref.source)
 const formats = computed(() => releaseFormats(sources.formats(source.value), props.item.ref.kind, props.item.quality))
+const asking = ref(false)
 const picked = ref(''), menu = ref(false), busy = ref(false)
 const chosen = computed({
   get: () => (formats.value.find((f) => f.id === picked.value) ?? defaultFormat(formats.value))?.id ?? '',
   set: (id: string) => { picked.value = id },
 })
 const format = computed(() => formats.value.find((f) => f.id === chosen.value))
-const live = computed(() => downloads.liveStatus(props.item.ref, props.item.status))
+const live = computed(() => downloads.liveStatus(props.item.ref, props.item.status, props.item.ref))
 const statusLine = computed(() => stateText(live.value))
 const active = computed(() => live.value?.state === 'queued' || live.value?.state === 'running')
 const inLibrary = computed(() => live.value?.state === 'in_library')
-const action = computed(() => (inLibrary.value ? 'Fetch missing' : `Download ${kindWord(props.item.ref.kind).toLowerCase()}`))
+const action = computed(() => (inLibrary.value ? 'Download again' : `Download ${kindWord(props.item.ref.kind).toLowerCase()}`))
 const top = computed(() => topFrequency(format.value, props.item.quality.sample_rate))
 const xOf = (hz: number) => 81.5 * Math.log10(hz / 20)
 const eqEdge = computed(() => Math.min(296, xOf(top.value ?? 20000)))
 const eqLimit = xOf(20000)
 
-async function go() {
+watch([inLibrary, () => props.item.ref], () => { asking.value = false })
+
+function start() {
+  menu.value = false
+  if (inLibrary.value) asking.value = true
+  else void go()
+}
+
+async function go(f?: Format) {
+  asking.value = false
+  if (f) chosen.value = f.id
   busy.value = true
   await downloads.queue(props.item.ref, { format: chosen.value || undefined, force: inLibrary.value, title: props.item.title, cover: props.item.cover_url })
   busy.value = false
@@ -41,6 +53,7 @@ const pick = (f: Format) => { chosen.value = f.id; menu.value = false }
 
 <template>
   <div class="col g8">
+    <DownloadAgain v-if="asking && inLibrary" :title="item.title" :formats="formats" :initial="chosen" @close="asking = false" @confirm="go" />
     <span v-if="statusLine" class="st"><span class="led" :class="statusLine.led"></span>{{ statusLine.text }}</span>
     <RouterLink v-if="active" class="key block" :class="{ lg: phone }" :to="`/downloads/${live?.download_id}`">
       {{ live?.state === 'running' ? `Downloading ${percent(live)}%` : 'Queued' }}
@@ -48,7 +61,7 @@ const pick = (f: Format) => { chosen.value = f.id; menu.value = false }
     <template v-else-if="phone">
       <div class="menu-at">
         <div class="split block">
-          <button type="button" class="key sun lg" :disabled="busy" @click="go"><Icon name="download" />{{ action }}</button>
+          <button type="button" class="key sun lg" :disabled="busy" @click="start"><Icon name="download" />{{ action }}</button>
           <button type="button" class="key sun lg icon" aria-label="Choose format" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu"><Icon name="chevron" /></button>
         </div>
         <FormatMenu v-if="menu" :formats="formats" :source="sources.name(source)" :chosen="chosen" @pick="pick" @close="menu = false" />
@@ -56,7 +69,7 @@ const pick = (f: Format) => { chosen.value = f.id; menu.value = false }
       <p class="t3 sm center">Format: {{ format?.label }}<template v-if="item.ref.kind === 'playlist'">. Tracks below this format download at their highest available quality.</template></p>
     </template>
     <template v-else>
-      <button type="button" class="key sun start" :disabled="busy" @click="go"><Icon name="download" />{{ action }} · {{ format?.label }}</button>
+      <button type="button" class="key sun start" :disabled="busy" @click="start"><Icon name="download" />{{ action }} · {{ format?.label }}</button>
       <div v-if="formats.length" class="panel line g14 wrap">
         <FormatKnob v-model="chosen" :formats="formats" />
         <div v-if="item.ref.kind === 'album' && top" class="eq" role="img" :aria-label="`${format?.label}, reaches ${(top / 1000).toFixed(1)} kHz`">

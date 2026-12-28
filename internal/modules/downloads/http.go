@@ -15,6 +15,7 @@ import (
 )
 
 type downloadJSON struct {
+	InLibrary         *bool      `json:"in_library,omitempty"`
 	Author            string     `json:"author"`
 	AuthorID          *string    `json:"author_id"`
 	ID                int64      `json:"id"`
@@ -63,7 +64,7 @@ func optTime(t time.Time) *time.Time {
 
 func toJSON(d Download) downloadJSON {
 	j := downloadJSON{
-		Author: d.authorName(), AuthorID: d.AuthorID, ID: d.ID,
+		InLibrary: d.InLibrary, Author: d.authorName(), AuthorID: d.AuthorID, ID: d.ID,
 		Source: d.Ref.Source, Kind: string(d.Ref.Kind), ItemID: d.Ref.ID, URL: d.URL, Format: d.Format,
 		Title: d.Title, Artist: d.Artist, CoverURL: d.CoverURL, Status: d.Status, Error: d.Error,
 		TracksTotal: d.TracksTotal, TracksDone: d.TracksDone, TracksFailed: d.TracksFailed,
@@ -198,7 +199,14 @@ func (m *Module) get(c *echo.Context) error {
 	if err != nil {
 		return apiError(err)
 	}
-	return c.JSON(http.StatusOK, detailToJSON(det))
+	out := detailToJSON(det)
+	// Details replace the list row in Search, including its current membership.
+	present, err := m.svc.IsDownloaded(c.Request().Context(), det.Ref)
+	if err != nil {
+		return err
+	}
+	out.InLibrary = &present
+	return c.JSON(http.StatusOK, out)
 }
 
 func (m *Module) cancel(c *echo.Context) error {
@@ -214,6 +222,11 @@ func (m *Module) cancel(c *echo.Context) error {
 	if err != nil {
 		return apiError(err)
 	}
+	present, err := m.svc.IsDownloaded(ctx, d.Ref)
+	if err != nil {
+		return err
+	}
+	d.InLibrary = &present
 	return c.JSON(http.StatusOK, toJSON(d))
 }
 

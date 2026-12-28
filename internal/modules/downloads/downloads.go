@@ -132,6 +132,7 @@ type OriginRef struct {
 
 // Download is one request to fetch an item.
 type Download struct {
+	InLibrary                                                *bool
 	AuthorID                                                 *string
 	Author                                                   string
 	ID, ParentID, JobID                                      int64
@@ -230,6 +231,7 @@ type row struct {
 	ItemID            string        `db:"item_id"`
 	URL               string        `db:"url"`
 	Format            string        `db:"format"`
+	InLibrary         *bool         `db:"in_library"`
 	Force             bool          `db:"force"`
 	Title             string        `db:"title"`
 	Artist            string        `db:"artist"`
@@ -261,7 +263,7 @@ func (r row) download() Download {
 	d := Download{
 		AuthorID: r.AuthorID, Author: r.Author, ID: r.ID, ParentID: r.ParentID.Int64, JobID: r.JobID.Int64,
 		Ref: source.Ref{Source: r.Source, Kind: source.Kind(r.Kind), ID: r.ItemID}, URL: r.URL, Format: r.Format,
-		Force: r.Force, Title: r.Title, Artist: r.Artist, CoverURL: r.CoverURL, Status: Status(r.Status), Error: r.Error,
+		InLibrary: r.InLibrary, Force: r.Force, Title: r.Title, Artist: r.Artist, CoverURL: r.CoverURL, Status: Status(r.Status), Error: r.Error,
 		TracksTotal: r.TracksTotal, TracksDone: r.TracksDone, TracksFailed: r.TracksFailed, TracksUnavailable: r.TracksUnavailable,
 		Bytes: r.Bytes, Folder: r.Folder, Origin: r.Origin, Notified: r.Notified,
 		CreatedAt: r.CreatedAt.Time, StartedAt: r.StartedAt.Time, FinishedAt: r.FinishedAt.Time,

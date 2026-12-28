@@ -189,9 +189,45 @@ func TestStatusesAndDisabled(t *testing.T) {
 		got[album("album-6-fail")].DownloadID != failed.ID || got[album("album-6-fail")].TracksDone != 2 || len(got) != 3 {
 		t.Fatalf("%+v %v", got, err)
 	}
-	_ = r.svc.Cancel(bg, again.ID, "web")
+	var page listJSON
+	rec := r.do(http.MethodGet, "/api/downloads?status=done", nil)
+	if json.Unmarshal(rec.Body.Bytes(), &page) != nil || len(page.Downloads) != 1 || page.Downloads[0].InLibrary == nil || !*page.Downloads[0].InLibrary {
+		t.Fatalf("completed history membership: %s", rec.Body.String())
+	}
+	rec = r.do(http.MethodGet, "/api/downloads?status=partial", nil)
+	if json.Unmarshal(rec.Body.Bytes(), &page) != nil || len(page.Downloads) != 1 || page.Downloads[0].InLibrary == nil || *page.Downloads[0].InLibrary {
+		t.Fatalf("partial history membership: %s", rec.Body.String())
+	}
+	var complete detailJSON
+	rec = r.do(http.MethodGet, "/api/downloads/"+strconv.FormatInt(done.ID, 10), nil)
+	if json.Unmarshal(rec.Body.Bytes(), &complete) != nil || complete.InLibrary == nil || !*complete.InLibrary {
+		t.Fatalf("completed membership: %s", rec.Body.String())
+	}
+	var detail detailJSON
+	rec = r.do(http.MethodGet, "/api/downloads/"+strconv.FormatInt(failed.ID, 10), nil)
+	if json.Unmarshal(rec.Body.Bytes(), &detail) != nil || detail.InLibrary == nil || *detail.InLibrary {
+		t.Fatalf("partial membership: %s", rec.Body.String())
+	}
+	rec = r.do(http.MethodGet, "/api/downloads?status=queued,running", nil)
+	if json.Unmarshal(rec.Body.Bytes(), &page) != nil || len(page.Downloads) != 2 || page.Downloads[0].ID != again.ID ||
+		page.Downloads[0].InLibrary == nil || !*page.Downloads[0].InLibrary || page.Downloads[1].InLibrary == nil || *page.Downloads[1].InLibrary {
+		t.Fatalf("active membership: %s", rec.Body.String())
+	}
+	var canceled downloadJSON
+	rec = r.do(http.MethodPost, "/api/downloads/"+strconv.FormatInt(again.ID, 10)+"/cancel", nil)
+	if json.Unmarshal(rec.Body.Bytes(), &canceled) != nil || canceled.InLibrary == nil || !*canceled.InLibrary {
+		t.Fatalf("cancel membership: %s", rec.Body.String())
+	}
 	if got, _ := r.svc.Statuses(bg, []source.Ref{album("album-1")}); got[album("album-1")] != (source.Status{State: "in_library", DownloadID: done.ID}) {
 		t.Fatalf("after cancel: %+v", got)
+	}
+
+	for id, present := range map[int64]bool{again.ID: true, failed.ID: false} {
+		var retry downloadJSON
+		rec := r.do(http.MethodPost, "/api/downloads/"+strconv.FormatInt(id, 10)+"/retry", nil)
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &retry) != nil || retry.InLibrary == nil || *retry.InLibrary != present {
+			t.Fatalf("retry membership: %s", rec.Body.String())
+		}
 	}
 
 	// Disabled downloads settle leftover queued, resuming fetch, and unexpanded artist jobs as failed.

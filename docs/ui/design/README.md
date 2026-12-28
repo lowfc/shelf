@@ -132,7 +132,7 @@ The interface uses blue-grey panels, ivory buttons, red and blue knobs, lamps an
 - The phone comes first for search and download. The desktop uses the same parts with more room.
 - Night is the default theme. Day is a switch, and the app keeps the choice in `localStorage`.
 - Each element shows one thing. A compact view of a download shows the cover, a display with tracks done and the current track, and one lamp per track. Only the detail view adds a picture, the disc being cut.
-- Notifications never cover content. On the phone a notification such as Queued takes its own slot between the window and the tab bar, and the window gets shorter. On the desktop a result or a refusal takes the top of the side column, and Queued shows only in the row and the queue.
+- Notifications never cover content. On the phone a notification such as Queued takes its own slot between the window and the tab bar, and the window gets shorter. On the desktop a result or a refusal takes the top of the side column, and Queued shows in the row and the queue. Download again also shows a queue notice in the side column.
 - Search covers every source by default and puts the results in one list, with the source named in plain text on each row.
 
 ## Root classes

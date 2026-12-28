@@ -43,12 +43,12 @@ const facts = computed(() => {
 })
 const sectionFacts = computed(() => (item.value?.sections ?? []).filter((s) => s.items.length).map((s) => `${s.items.length} ${s.title.toLowerCase()}`).join(' · '))
 const meta = computed(() => item.value ? [['Label', item.value.label], ['Release date', releaseDate(item.value.release_date)], ['Genre', item.value.genre], ['UPC', item.value.upc], ['Quality', words(item.value.quality)]].filter((m): m is [string, string] => !!m[1]) : [])
-const statusOf = (it: Item) => stateText(downloads.liveStatus(it.ref, it.status))
+const statusOf = (it: Item) => stateText(downloads.liveStatus(it.ref, it.status, it.ref))
 const findArtist = () => { if (props.inlineItem && item.value?.artist) emit('artist', item.value.artist); else void router.push({ path: '/search', query: { q: item.value?.artist, type: 'artist' } }) }
 const trackRef = (t: Track): Ref => ({ source: item.value!.ref.source, kind: 'track', id: t.id })
 const allFormats = computed(() => (item.value ? menuFormats(sources.formats(item.value.ref.source)) : []))
 const allLabel = computed(() => allFormats.value.find((f) => f.id === chosenFmt.value)?.label ?? '')
-const counts = computed(() => releaseCounts(item.value?.sections ?? [], (it) => downloads.liveStatus(it.ref, it.status)?.state === 'in_library'))
+const counts = computed(() => releaseCounts(item.value?.sections ?? [], (it) => downloads.liveStatus(it.ref, it.status, it.ref)?.state === 'in_library'))
 const after = computed(() => (downloads.queued.length ? `after the ${downloads.queued.length} already queued` : ''))
 async function confirmAll() {
   const it = item.value; if (!it) return
@@ -76,7 +76,7 @@ async function confirmAll() {
         <span role="cell" class="two"><span class="line g8 trk-name" :class="{ t3: t.unavailable }"><span class="ell">{{ t.title }}</span><span v-if="t.version" class="ver">{{ t.version }}</span><span v-if="t.explicit" class="e" title="Explicit">E</span></span><span v-if="item.ref.kind === 'playlist' && t.artist" class="sub ell">{{ t.artist }}</span></span>
         <span role="cell" class="t2 num r sm">{{ duration(t.duration) }}</span>
         <span role="cell"><span v-if="t.unavailable" class="st"><span class="led off"></span>Unavailable</span><span v-else-if="tapes(t.quality).length" class="stks"><span v-for="tp in tapes(t.quality)" :key="tp.text" class="stk" :class="tp.cls">{{ tp.text }}</span></span></span>
-        <span role="cell"><ItemAction v-if="!t.unavailable" :item-ref="trackRef(t)" :title="t.title" :quality="t.quality" :status="t.status" :cover="item.cover_url" layout="track" /></span>
+        <span role="cell"><ItemAction v-if="!t.unavailable" :item-ref="trackRef(t)" :catalog="t" :title="t.title" :quality="t.quality" :status="t.status" :cover="item.cover_url" layout="track" /></span>
       </div>
     </div>
   </div>
@@ -152,7 +152,7 @@ async function confirmAll() {
                   </span>
                   <span role="cell" class="t2 num r sm">{{ duration(t.duration) }}</span>
                   <span v-if="!phone" role="cell"><span v-if="t.unavailable" class="st"><span class="led off"></span>Unavailable</span><span v-else-if="tapes(t.quality).length" class="stks"><span v-for="tp in tapes(t.quality)" :key="tp.text" class="stk" :class="tp.cls">{{ tp.text }}</span></span></span>
-                  <span role="cell"><ItemAction v-if="!t.unavailable" :item-ref="trackRef(t)" :title="t.title" :quality="t.quality" :status="t.status" :cover="item.cover_url" :layout="phone ? 'narrow' : 'track'" /></span>
+                  <span role="cell"><ItemAction v-if="!t.unavailable" :item-ref="trackRef(t)" :catalog="t" :title="t.title" :quality="t.quality" :status="t.status" :cover="item.cover_url" :layout="phone ? 'narrow' : 'track'" /></span>
                 </div>
               </div>
             </section>

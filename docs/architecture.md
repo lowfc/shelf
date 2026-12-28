@@ -187,9 +187,13 @@ The platform serves `GET /api/events` as server-sent events for the hub's eight 
 | `suggestions` | `{"album"}`, when a fingerprint job has found something to ask for |
 | `inbox` | `{"proposal", "state", "pending"}`, when a proposal changes in the Inbox, or `{"memory":true}` when the proposed rule count may have changed |
 
+Search uses the current catalog result until a download changes. A live update takes precedence over an older queue or history response. If progress arrives before the queue response, the UI keeps that progress and still confirms the request. A completed download keeps its result instead of showing a queued notice. Events can arrive before the first full download row. The UI keeps their progress until it can associate the download with its item. A retry keeps its ID, so a delayed response for the previous attempt cannot replace live progress. On reconnect, the UI checks downloads it saw running and retries it requested, even if their IDs fall below the first history page. A new retry event supersedes any pending read from the previous attempt. This keeps a retry visible in Search without changing history pagination.
+
 Streams send `Cache-Control: no-store`, `X-Accel-Buffering: no` and a keepalive comment every 15 seconds, and end when serve stops. A client that reconnects reloads the lists, so the stream needs no replay. The per-download log stream, `GET /api/downloads/{id}/log`, sends the latest job's lines as `line` events with `time`, `level`, `step` and `text`, and the line's row ID as the event ID. It resumes after `Last-Event-ID`, or after `?after=` on a fresh connection. When the job has ended and every line is sent, it sends a `done` event with the job's `state`, and the client closes the stream, or `EventSource` would reconnect.
 
 ## HTTP API
+
+Download list rows, the top-level download in a detail response, and cancel and retry responses include `in_library`. It reports current membership for that item, independent of how the download ended. A completed release may have been deleted, and a failed repeat may leave the original release in place. The initial `POST /api/downloads` response, nested child rows and events can omit this field.
 
 Most routes use JSON. Errors return a 4xx or 5xx status and an `error` message. See [accounts](auth.md) and [agents](agents.md) for their routes and access rules.
 

@@ -24,6 +24,7 @@ export interface Health { ok: boolean; message?: string; detail?: unknown }
 export interface Source { id: string; name: string; enabled: boolean; capabilities: { links: boolean; search: Kind[]; resolve: boolean; download: boolean }; formats: Format[]; health: Health }
 
 export interface Download {
+  in_library?: boolean
   author?: string; author_id?: string | null; id: number; parent_id: number | null; source: string; kind: Kind; item_id: string
   url: string; format: string; title: string; artist: string; cover_url: string; status: DownloadStatus; error: string
   tracks_total: number; tracks_done: number; tracks_failed: number; tracks_unavailable: number; bytes: number

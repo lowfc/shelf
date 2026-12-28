@@ -56,6 +56,8 @@ Each proposal targets one album and stores structured operations, an explanation
 
 ### Selection, conflicts, and safety
 
+Inbox marks both pending proposals with **Conflict** when they suggest different values for the same tag field or custom key (including a field and the keys it writes) on a shared track. The Fields tab links to each conflicting proposal and counts only the tracks where values differ. Following a link keeps your Inbox filters. The comparison uses saved revisions across all pages and filters. Older revisions without recorded keys use the default key for each field. A warning does not block review. It clears when either operation is decided or withdrawn.
+
 - **Held fields.** Pending fields whose values the files already hold are hidden from counts. Accept marks them accepted when their dependencies are selected; if every pending field is already held, the UI prompts you to decline them instead.
 - **Dependencies.** Switching a field on or off switches dependent fields with it and explains what moved. Shelf rejects subsets that break dependencies or library rules. Artwork is one logical operation covering folder and embedded art.
 - **Live updates.** When a new revision changes the previewed writes, Accept waits until you acknowledge the updated diff in Files and reconfirm warnings. Unsaved value drafts keep their original target and block silent rebasing onto a retargeted operation. Dropped drafts stay visible to copy or dismiss.

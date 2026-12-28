@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, effectScope, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, type EffectScope } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { Op, TagOp } from '../api/agents'
 import { count } from '../lib/format'
 import { beforeCover, coverSrc, decidedLine, decisionClass, decisionWord, fieldGroup, isLong, opLabel, opName, trackLabel, wasLine } from '../lib/inbox'
 import { fieldNote, inboxNotes } from '../lib/notes'
-import { held, retryable, selectable, useInbox } from '../stores/inbox'
+import { filtersToQuery, held, retryable, selectable, useInbox } from '../stores/inbox'
 import InboxArtwork from './InboxArtwork.vue'
 import Icon from './Icon.vue'
 import InboxCoverDialog from './InboxCoverDialog.vue'
@@ -19,6 +20,7 @@ const eligible = computed(() => props.ops.filter((o) => d.value && selectable(d.
 const on = computed(() => eligible.value.filter((id) => inbox.selected.includes(id)).length)
 const decisions = computed(() => d.value?.ops.filter((x) => props.ops.some((o) => o.id === x.id)) ?? [])
 const summary = computed(() => [
+  props.folded && props.ops.some((op) => d.value?.tag_conflicts?.[op.id]?.length) ? 'Conflict' : '',
   eligible.value.length ? `${on.value} of ${eligible.value.length} on` : '',
   decisions.value.some((o) => retryable(d.value, o)) ? 'Retry available' : '',
   ...(['accepted', 'declined'] as const).map((s) => { const n = decisions.value.filter((o) => o.decision === s && !retryable(d.value, o)).length; return n ? `${n} ${s}` : '' }),
@@ -159,6 +161,9 @@ const rows = computed(() => props.ops.map((op) => rowView(op.id).value))
           <InboxArtwork side="Before" :url="beforeCover(d, r.pending, r.acc, r.picked ? inbox.preview : null)" :label="r.label" @inspect="openArt" />
           <InboxArtwork side="After" :url="coverSrc(r.op.image ?? '')" :label="r.label" @inspect="openArt" />
         </div>
+        <p v-for="peer in d.tag_conflicts?.[r.op.id]" :key="peer.proposal" class="ib-peer sm">
+          <span class="pill partial">Conflict</span> <RouterLink class="link" :to="{ path: `/inbox/${peer.proposal}`, query: filtersToQuery(inbox.filters) }">Proposal {{ peer.proposal }}</RouterLink> suggests a different value for {{ count(peer.tracks, 'track') }}.
+        </p>
         <div v-if="open[r.op.id]" class="ib-op-val col g8">
           <p v-if="r.conflict" class="bad-text sm" role="alert">Your draft for {{ r.conflict.originalLabel }} no longer matches this field ({{ r.conflict.reason }}).<template v-if="r.conflict.text"> Draft: <span class="mono">{{ r.conflict.text }}</span>.</template> <button type="button" class="link sm" @click="inbox.discard(r.conflict.opId)">Discard {{ r.conflict.originalLabel }} draft</button></p>
           <p v-if="r.linked.length" class="t2 sm">Goes with <template v-for="(other, i) in r.linked" :key="other.id">{{ i ? ', ' : '' }}<button v-if="r.crossLinks.includes(other)" type="button" class="link sm" @click="emit('reveal', other.id)">{{ opLabel(other) }}</button><template v-else>{{ opLabel(other) }}</template></template>.</p>
@@ -203,6 +208,7 @@ const rows = computed(() => props.ops.map((op) => rowView(op.id).value))
 .ib-cable-sh { stroke: var(--ink); opacity: .5; } .ib-cable-ring { fill: var(--ink); stroke: var(--line); }
 path.ib-cable-c { stroke: var(--red); pointer-events: visibleStroke; cursor: help; }
 rect.ib-cable-c { fill: var(--red); stroke: var(--ink); pointer-events: auto; cursor: help; }
+.rs .ib-peer { padding-bottom: 10px; overflow-wrap: anywhere; }
 .rs .ib-op { container-type: inline-size; padding: 0 14px; border-bottom: 1px solid var(--line); scroll-margin-top: calc(var(--ib-tabs-height, 59px) + 48px); }
 .rs .ib-op.edited { box-shadow: inset 3px 0 0 var(--sun); } .rs .ib-op.off .ib-op-summary { color: var(--text-2); }
 .rs .ib-op-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px 12px; align-items: center; min-height: 63px; }

@@ -1398,3 +1398,136 @@ func TestInboxPendingRules(t *testing.T) {
 	want(t, r.call(t, "POST", "/api/inbox/memory/reset", map[string]any{"layers": []string{"rule"}}, false), 200)
 	check(0)
 }
+
+func TestInboxTagConflicts(t *testing.T) {
+	t.Run("accept", func(t *testing.T) { checkInboxTagConflicts(t, true) })
+	t.Run("decline", func(t *testing.T) { checkInboxTagConflicts(t, false) })
+}
+
+func checkInboxTagConflicts(t *testing.T, accept bool) {
+	r := rig(t, true, nil)
+	first := create(t, r)
+	events, stop := r.app.Hub.Subscribe(Topic)
+	defer stop()
+	res := r.call(t, "POST", "/api/agent/v1/proposals", map[string]any{
+		"run_id": r.run, "album_id": 1, "title": "Other choice", "reason": "Test", "base": []BaseTrack{{TrackID: 1, Revision: "r1"}},
+		"ops": []Op{{ID: "alternative", Type: "tag", TagKey: "genre", Tracks: []OpTrack{{TrackID: 1, Values: []string{"Electronic"}}}}},
+	}, true)
+	want(t, res, 201)
+	var second struct{ ID int64 }
+	if err := json.Unmarshal(res.Body.Bytes(), &second); err != nil {
+		t.Fatal(err)
+	}
+	check := func(id int64, op string, peer int64) {
+		t.Helper()
+		res := r.call(t, "GET", "/api/inbox/proposals/"+itoa(id), nil, false)
+		want(t, res, 200)
+		var d struct {
+			Conflicts map[string][]tagConflict `json:"tag_conflicts"`
+		}
+		if err := json.Unmarshal(res.Body.Bytes(), &d); err != nil {
+			t.Fatal(err)
+		}
+		if peer == 0 && len(d.Conflicts) == 0 {
+			return
+		}
+		if len(d.Conflicts) != 1 || len(d.Conflicts[op]) != 1 || d.Conflicts[op][0] != (tagConflict{peer, 1}) {
+			t.Fatalf("unexpected conflicts: %v", d.Conflicts)
+		}
+	}
+	select {
+	case e := <-events:
+		peers := e.Data.(map[string]any)["peers"].([]int64)
+		if len(peers) != 1 || peers[0] != first {
+			t.Fatalf("peers: %v", peers)
+		}
+	default:
+		t.Fatal("missing proposal event")
+	}
+	for _, path := range []string{"/api/agent/v1/proposals", "/api/agent/v1/proposals/" + itoa(first)} {
+		agent := r.call(t, "GET", path, nil, true)
+		want(t, agent, 200)
+		if strings.Contains(agent.Body.String(), "conflicts") {
+			t.Fatal("human warnings leaked into agent response")
+		}
+	}
+	check(first, "genre", second.ID)
+	check(second.ID, "alternative", first)
+	res = r.call(t, "GET", "/api/inbox/proposals?q=Specific&limit=1", nil, false)
+	want(t, res, 200)
+	if !strings.Contains(res.Body.String(), `"has_conflicts":true`) {
+		t.Fatal(res.Body.String())
+	}
+	if accept {
+		pv := preview(t, r, first, []string{"genre"})
+		want(t, r.call(t, "POST", "/api/inbox/proposals/"+itoa(first)+"/accept", map[string]any{"revision": 1, "ops": []string{"genre"}, "digest": pv.Digest, "request_id": "accept-conflict"}, false), 202)
+	} else {
+		want(t, r.call(t, "POST", "/api/inbox/proposals/"+itoa(first)+"/decline", map[string]any{"revision": 1, "ops": []string{"genre"}}, false), 201)
+	}
+	check(second.ID, "alternative", 0)
+}
+
+func TestInboxConflictCountsOnlyDifferentSharedTracks(t *testing.T) {
+	r := rig(t, true, nil)
+	base := []BaseTrack{{TrackID: 1, Revision: "r1"}}
+	for _, id := range []int64{2, 3} {
+		r.lib.album.Tracks = append(r.lib.album.Tracks, libraryport.Track{ID: id, Path: "music/album/" + itoa(id) + ".flac", Revision: "r1"})
+		base = append(base, BaseTrack{TrackID: id, Revision: "r1"})
+	}
+	propose := func(key string, tracks ...OpTrack) int64 {
+		t.Helper()
+		res := r.call(t, "POST", "/api/agent/v1/proposals", map[string]any{
+			"run_id": r.run, "album_id": 1, "title": "Custom mood", "reason": "Test", "base": base,
+			"ops": []Op{{ID: "custom", Type: "tag", TagKey: key, Tracks: tracks}},
+		}, true)
+		want(t, res, 201)
+		var p struct{ ID int64 }
+		if err := json.Unmarshal(res.Body.Bytes(), &p); err != nil {
+			t.Fatal(err)
+		}
+		return p.ID
+	}
+	same := OpTrack{TrackID: 1, Values: []string{"Warm"}}
+	first := propose("MOOD", same, OpTrack{TrackID: 2, Values: []string{"Bright"}})
+	second := propose("mood", same, OpTrack{TrackID: 2, Values: []string{"Quiet"}}, OpTrack{TrackID: 3, Values: []string{"Cool"}})
+	check := func(n int) {
+		t.Helper()
+		got, err := r.m.tagConflicts(t.Context(), map[int64]bool{first: true})
+		if err != nil || len(got[first]["custom"]) != n || (n > 0 && got[first]["custom"][0] != (tagConflict{second, 1})) {
+			t.Fatalf("conflicts %v, error %v", got, err)
+		}
+	}
+	check(1)
+	want(t, r.call(t, "POST", "/api/agent/v1/proposals/"+itoa(second)+"/withdraw", map[string]any{"run_id": r.run, "revision": 1, "reason": "done"}, true), 200)
+	check(0)
+}
+
+func TestConflictUsesExistingFieldKeysOncePerTrack(t *testing.T) {
+	r := rig(t, true, nil)
+	r.lib.album.Tracks[0].Tags = []libraryport.Tag{{Key: "WRITER", Fields: []string{"composer"}}, {Key: "COMPOSER", Fields: []string{"composer"}}}
+	propose := func(ops ...Op) int64 {
+		t.Helper()
+		res := r.call(t, "POST", "/api/agent/v1/proposals", map[string]any{
+			"run_id": r.run, "album_id": 1, "title": "Composer", "reason": "Test", "base": []BaseTrack{{TrackID: 1, Revision: "r1"}}, "ops": ops,
+		}, true)
+		want(t, res, 201)
+		var p struct{ ID int64 }
+		if err := json.Unmarshal(res.Body.Bytes(), &p); err != nil {
+			t.Fatal(err)
+		}
+		return p.ID
+	}
+	tracks := func(v string) []OpTrack { return []OpTrack{{TrackID: 1, Values: []string{v}}} }
+	first := propose(Op{ID: "field", Type: "tag", Field: "composer", Tracks: tracks("One")})
+	second := propose(Op{ID: "writer", Type: "tag", TagKey: "WRITER", Tracks: tracks("Two")}, Op{ID: "composer", Type: "tag", TagKey: "COMPOSER", Tracks: tracks("Three")})
+	got, err := r.m.tagConflicts(t.Context(), map[int64]bool{first: true, second: true})
+	if err != nil || !slices.Equal(got[first]["field"], []tagConflict{{second, 1}}) || !slices.Equal(got[second]["writer"], []tagConflict{{first, 1}}) {
+		t.Fatalf("conflicts %v, error %v", got, err)
+	}
+	r.lib.album.Tracks[0].Tags = nil
+	third := propose(Op{ID: "legacy", Type: "tag", Field: "composer", Tracks: tracks("Four")})
+	got, err = r.m.tagConflicts(t.Context(), map[int64]bool{first: true, third: true})
+	if err != nil || !slices.Contains(got[first]["field"], tagConflict{third, 1}) || !slices.Contains(got[third]["legacy"], tagConflict{first, 1}) {
+		t.Fatalf("different aliases: %v, error %v", got, err)
+	}
+}

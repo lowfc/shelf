@@ -9,7 +9,7 @@ import { matchKey } from '../lib/keys'
 import { inboxNotes, reviewNote } from '../lib/notes'
 import { fieldLabel } from '../lib/tags'
 import { useHelp } from '../stores/help'
-import { held, ordered, selectable, useInbox } from '../stores/inbox'
+import { filtersToQuery, held, ordered, selectable, useInbox } from '../stores/inbox'
 import Cover from './Cover.vue'
 import Icon from './Icon.vue'
 import InboxAcceptance from './InboxAcceptance.vue'
@@ -169,6 +169,13 @@ const replyKey = (e: KeyboardEvent) => { if (matchKey(e, { key: 'Enter', mod: tr
         <p v-if="cascadeText" class="t2 sm pad ib-moved" role="status">{{ cascadeText }}</p>
         <InboxGroup v-for="group in groups" :key="group.id" v-bind="group" :phone="phone" :folded="!!folded[group.id]" @fold="folded[group.id] = !folded[group.id]" @reveal="reveal" />
         <p v-if="hidden" class="t2 sm pad ib-held">{{ hidden === 1 ? '1 field the files already hold is hidden' : `${hidden} fields the files already hold are hidden` }}. <template v-if="eligible.length">Accept marks {{ hidden === 1 ? 'it' : 'them' }} accepted too.</template><template v-else>Nothing left to write; decline {{ hidden === 1 ? 'it' : 'them' }} to close the proposal without writing.</template></p>
+        <template v-for="op in d.current.ops" :key="op.id">
+          <template v-if="held(d, op.id)">
+            <p v-for="peer in d.tag_conflicts?.[op.id]" :key="peer.proposal" class="sm pad ib-peer">
+              <span class="pill partial">Conflict</span> <RouterLink class="link" :to="{ path: `/inbox/${peer.proposal}`, query: filtersToQuery(inbox.filters) }">Proposal {{ peer.proposal }}</RouterLink> suggests a different value for {{ name(op.id) }} on {{ count(peer.tracks, 'track') }}.
+            </p>
+          </template>
+        </template>
         <p v-if="superseded.length" class="t2 sm pad ib-superseded">Earlier fields no longer in this revision include {{ superseded.map((o) => name(o.id)).join(', ') }}.</p>
       </div>
       <div v-show="tab === 'brief'" id="panel-brief" role="tabpanel" aria-labelledby="tab-brief">
@@ -224,6 +231,7 @@ const replyKey = (e: KeyboardEvent) => { if (matchKey(e, { key: 'Enter', mod: tr
 </template>
 
 <style scoped>
+.rs .ib-peer { overflow-wrap: anywhere; }
 .rs .pad { padding: 12px 14px; } .rs .ib-body { scrollbar-width: thin; }
 .rs .ib-head { display: flex; align-items: flex-start; gap: 14px; } .rs .ib-head > .col { min-width: 0; }
 .rs .ib-title { font-size: 19px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }

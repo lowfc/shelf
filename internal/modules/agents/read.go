@@ -230,6 +230,15 @@ func (m *Module) detail(ctx context.Context, id int64, base string, live bool) (
 			"base": headBase, "ops": headOps, "preview": r.preview()},
 		"ops": ops, "summary": counts, "acceptances": acceptances, "events": es, "updated_at": stamp(p.UpdatedAt),
 	}
+	if live && p.state() == "pending" {
+		conflicts, err := m.tagConflicts(ctx, map[int64]bool{id: true})
+		if err != nil {
+			return nil, err
+		}
+		if len(conflicts[id]) > 0 {
+			out["tag_conflicts"] = conflicts[id]
+		}
+	}
 	if live {
 		stale, noop := map[string]bool{}, map[string]bool{}
 		var pv, refusal any
@@ -585,6 +594,18 @@ func (m *Module) listProposals(c *echo.Context) error {
 	if lib != nil && len(coverLookupIDs) > 0 {
 		coverVs, _ = lib.AlbumCovers(ctx, coverLookupIDs)
 	}
+	wanted := map[int64]bool{}
+	if current(c).ID == 0 {
+		for _, row := range rows {
+			if row.state() == "pending" {
+				wanted[row.ID] = true
+			}
+		}
+	}
+	conflicts, err := m.tagConflicts(ctx, wanted)
+	if err != nil {
+		return err
+	}
 	ps := make([]map[string]any, len(rows))
 	for i, row := range rows {
 		kinds := []string{}
@@ -604,6 +625,9 @@ func (m *Module) listProposals(c *echo.Context) error {
 			"title": row.RevTitle, "album": albumObj, "connection": map[string]any{"id": row.ConnectionID, "name": row.ConnName},
 			"kinds": kinds, "fields": fields, "confidence": nullableInt(row.RevConfidence.Int64, row.RevConfidence.Valid),
 			"summary": countsByProp[row.ID], "updated_at": stamp(row.UpdatedAt), "stale": false,
+		}
+		if len(conflicts[row.ID]) > 0 {
+			ps[i]["has_conflicts"] = true
 		}
 	}
 	return c.JSON(200, map[string]any{"proposals": ps, "next": next})

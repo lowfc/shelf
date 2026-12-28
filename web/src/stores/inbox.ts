@@ -110,7 +110,7 @@ export const useInbox = defineStore('inbox', () => {
 
   const filters = reactive<Filters>({ state: 'pending', album: null, kind: '', connection: null, q: '' })
   const proposals = ref<ProposalSummary[]>([]), next = ref<number | null>(null), listLoading = ref(false), listError = ref('')
-  let listSeq = 0, listLoaded = false, loadedPages = 0, failedListOp: 'load' | 'more' | 'refresh' | null = null
+  let listDirty = false, listSeq = 0, listLoaded = false, loadedPages = 0, failedListOp: 'load' | 'more' | 'refresh' | null = null
 
   function listPath(before?: number) {
     const p = new URLSearchParams({ state: filters.state, limit: '50' })
@@ -125,7 +125,7 @@ export const useInbox = defineStore('inbox', () => {
   async function fetchList(mode: 'load' | 'more' | 'refresh') {
     if (mode === 'more' && (next.value === null || listLoading.value || failedListOp === 'refresh')) return
     const seq = mode === 'more' ? listSeq : ++listSeq
-    if (mode === 'load') refreshRunner.cancel()
+    if (mode === 'load') { listDirty = false; refreshRunner.cancel() }
     failedListOp = null; listLoading.value = true; if (mode !== 'refresh') listError.value = ''
     try {
       if (mode === 'more') {
@@ -143,7 +143,12 @@ export const useInbox = defineStore('inbox', () => {
         if (seq === listSeq) { proposals.value = items; next.value = cursor; listLoaded = true; loadedPages = fetched; listError.value = '' }
       }
     } catch (err) { if (seq === listSeq) { failedListOp = mode; listError.value = errorText(err) } }
-    finally { if (seq === listSeq) listLoading.value = false }
+    finally {
+      if (seq === listSeq) {
+        listLoading.value = false
+        if (listDirty) { listDirty = false; void refreshList(true) }
+      }
+    }
   }
 
   const loadList = () => fetchList('load'), moreList = () => fetchList('more')
@@ -164,7 +169,7 @@ export const useInbox = defineStore('inbox', () => {
   const selection = ref<PreviewAnswer | null>(null), selectionKey = ref(''), reviewRequired = ref(false)
   const lastAccepted = ref<AcceptAnswer | null>(null), previewing = ref(false), confirm = ref<string[]>([])
   const cascade = ref<Cascade | null>(null), error = ref(''), notice = ref(''), busy = ref(false), headSeen = ref(0)
-  let reviewSeq = 0, savingReview: number | null = null, detailSeq = 0, previewSeq = 0, recoveringKey = ''
+  let refreshVersion = 0, reviewSeq = 0, savingReview: number | null = null, detailSeq = 0, previewSeq = 0, recoveringKey = ''
   let reviewedDigests = new Map<string, string>(), lastDigest: string | null = null, revisionChanged = false, selectionChanged = false
   let attempt: { key: string; id: string } | null = null
 
@@ -181,7 +186,11 @@ export const useInbox = defineStore('inbox', () => {
       if (seq === detailSeq) { detailMissing.value = err instanceof ApiError && err.status === 404; detailError.value = detailMissing.value ? 'This proposal is no longer available.' : errorText(err) }
     } finally { if (seq === detailSeq) { detailLoading.value = false; detailRefreshing.value = false } }
   }, () => detailId.value !== null)
-  const loadDetail = (coalesce = false) => detailId.value === null ? Promise.resolve() : detailRunner.run(coalesce ? 'coalesce' : 'replace', detailId.value)
+  function loadDetail(coalesce = false) {
+    if (detailId.value === null) return Promise.resolve()
+    refreshVersion++
+    return detailRunner.run(coalesce ? 'coalesce' : 'replace', detailId.value)
+  }
 
   function reset() {
     ++reviewSeq; clearSelection(false); reviewRequired.value = false; detailRunner.cancel(); recoveringKey = ''; reviewedDigests = new Map(); lastDigest = null; revisionChanged = false; selectionChanged = false; attempt = null
@@ -330,7 +339,7 @@ export const useInbox = defineStore('inbox', () => {
 
   async function saveValues(): Promise<boolean> {
     const d = detail.value, ops = revisionOps(); if (!d || !ops.length || draftConflicts.value.length) return false
-    const seq = reviewSeq; savingReview = seq
+    const seq = reviewSeq, version = refreshVersion; savingReview = seq
     const parentRevision = headSeen.value || d.head, savedRevision = parentRevision + 1
     const submittedById = new Map(ops.map((op) => [op.id, op])), submittedTargets = new Map(ops.map((op) => [op.id, drafts.value[op.id]?.target]))
     const sent = Object.fromEntries(ops.map((op) => [op.id, JSON.stringify(drafts.value[op.id])]))
@@ -348,7 +357,8 @@ export const useInbox = defineStore('inbox', () => {
         } else remaining[id] = draft
       }
       drafts.value = remaining; headSeen.value = savedRevision; notice.value = `Saved as revision ${savedRevision}. Nothing in the library changed.`
-      if (!isStaleDetail(answer, detail.value)) { ++detailSeq; take(answer, answer.head === savedRevision) }
+      if (!isStaleDetail(answer, detail.value)) { ++detailSeq; detailRefreshing.value = false; take(answer, answer.head === savedRevision) }
+      if (version !== refreshVersion) void loadDetail()
       return true
     } catch (err) {
       if (seq !== reviewSeq) return false
@@ -449,12 +459,22 @@ export const useInbox = defineStore('inbox', () => {
   }
   const clearAlbum = () => { activeAlbum = null; byAlbum.value = {} }
   const refreshAlbums = () => { if (activeAlbum !== null) void loadAlbum(activeAlbum) }
-  const applyHub = (e: { proposal?: number; memory?: boolean }) => { void detect(true); if (e.memory) return; if (listLoaded) void refreshList(true); if (e.proposal != null && e.proposal === detailId.value) void loadDetail(true); refreshAlbums() }
+  function refreshViews(e: { proposal?: number; memory?: boolean; peers?: number[] | null }) {
+    if (e.memory) return
+    if (listLoaded) void refreshList(true)
+    else if (listLoading.value) listDirty = true
+    const id = detailId.value
+    if (id !== null && (e.proposal === id || (e.peers?.includes(id) ?? true))) {
+      void loadDetail(true)
+    }
+    refreshAlbums()
+  }
+  const applyHub = (e: Parameters<typeof refreshViews>[0]) => { void detect(true); refreshViews(e) }
   function applyLibraryChange(c: LibraryChange) {
     const d = detail.value; if ((c.state !== 'done' && c.state !== 'partial') || !d || detailId.value === null) return
     if (c.run || (c.album_id > 0 && (c.album_id === d.album.current_id || c.album_id === d.album.id)) || (!!c.folder && c.folder === d.album.folder)) void loadDetail(true)
   }
-  async function reload() { await detect(true); if (!enabled.value) return; if (listLoaded) void refreshList(true); if (detailId.value !== null) void loadDetail(true); refreshAlbums() }
+  async function reload() { await detect(true); if (enabled.value) refreshViews({}) }
 
   return {
     enabled, info, waiting, ruleNotice, detecting, detectError, detect, reload,

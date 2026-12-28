@@ -214,7 +214,15 @@ func (m *Module) publish(proposal int64) {
 		Withdrawn *string `db:"withdrawn_at"`
 	}
 	_ = m.db.R.Get(&p, `SELECT pending, withdrawn_at FROM agents_proposals WHERE id = ?`, proposal)
-	m.hub.Publish(Topic, map[string]any{"proposal": proposal, "state": proposalState(p.Pending, p.Withdrawn != nil), "pending": p.Pending})
+	// Targets retain earlier paths so dropping a track also clears its peers' warnings.
+	peers := []int64{}
+	if err := m.db.R.Select(&peers, `SELECT DISTINCT b.proposal_id FROM agents_targets a
+ JOIN agents_targets b ON a.path=b.path AND a.proposal_id!=b.proposal_id
+ JOIN agents_proposals p ON p.id=b.proposal_id
+ WHERE a.proposal_id=? AND p.pending>0 AND p.withdrawn_at IS NULL`, proposal); err != nil {
+		peers = nil
+	}
+	m.hub.Publish(Topic, map[string]any{"proposal": proposal, "peers": peers, "state": proposalState(p.Pending, p.Withdrawn != nil), "pending": p.Pending})
 }
 
 func (m *Module) dailyBudgets() map[string]int64 {

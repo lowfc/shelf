@@ -541,10 +541,15 @@ test('on the phone no name carries a note, and the ? cap opens the page note abo
 
 test('fields the files already hold are hidden, stay on, and count nowhere', async () => {
   const d = detail()
+  d.tag_conflicts = { albumartists: [{ proposal: 8, tracks: 1 }] }
   d.live = { preview: sameOnSix(), op_stale: { releasedate: true }, op_unchanged: { albumartists: true }, refusal: null }
   const w = await openDetail({ '/api/inbox/proposals/4': d })
   expect(w.findAll('.ib-op').map((e) => e.attributes('data-op'))).toEqual(['originaldate', 'releasedate'])
   expect(w.find('.ib-op[data-op="releasedate"]').findAll('.pill').map((p) => p.text())).toEqual(['Changed since proposed'])
+  useInbox().filters.connection = 7
+  await flushPromises()
+  expect(w.get('.ib-peer a').attributes('href')).toContain('/inbox/8?agent=7')
+  expect(w.get('.ib-peer a').text()).toBe('Proposal 8')
   expect(w.find('.ib-held').text()).toBe('1 field the files already hold is hidden. Accept marks it accepted too.')
   const inbox = useInbox()
   expect([...inbox.selected].sort()).toEqual(['albumartists', 'originaldate', 'releasedate'])
@@ -1329,6 +1334,41 @@ test('InboxDiff disambiguates duplicate basenames, expands long values, and incl
   expect(rows[0]!.findAll('.ib-val-text')[1]!.classes()).toContain('expanded')
   expect(w.findAll('[aria-label="Folder artwork"] .ib-cover .sm').map((s) => s.text())).toEqual(['Disc 1/cover.jpg', 'Disc 2/cover.jpg'])
   expect(w.findAll('[aria-label="Embedded artwork"] .ib-cover .sm').map((s) => s.text())).toEqual(['Disc 1/01.flac', 'Disc 2/01.flac'])
+})
+
+test('Inbox flags conflicts and refreshes the open field when the other proposal changes', async () => {
+  let d = detail()
+  d.tag_conflicts = { releasedate: [{ proposal: 9, tracks: 2 }] }
+  stubApi({
+    '/api/inbox': { pending: 2 },
+    '/api/inbox/proposals': { proposals: [summary({ id: 4, has_conflicts: true })], next: null },
+    '/api/inbox/proposals/4': () => d,
+    '/api/inbox/proposals/4/preview': { preview: sameOnSix(), refusal: null, missing: [] },
+  })
+  const router = createAppRouter(createMemoryHistory())
+  await router.push('/inbox/4')
+  const inbox = useInbox()
+  await inbox.loadList()
+  await inbox.open(4)
+  const global = { plugins: [router] }
+  const rows = mount(InboxList, { global })
+  const fields = mount(InboxDetail, { global })
+  onTestFinished(() => { rows.unmount(); fields.unmount() })
+  await flushPromises()
+  expect(rows.get('.ib-row').text()).toContain('Conflict')
+  expect(fields.get('.ib-peer').text()).toContain('2 tracks')
+  Object.assign(inbox.filters, { kind: 'tag', q: 'genre' })
+  await flushPromises()
+  expect(fields.get('.ib-peer a').attributes('href')).toContain('/inbox/9?kind=tag&q=genre')
+  const fold = fields.get('.ib-peer').element.closest('.ib-group')!.querySelector('button.ib-fold')!
+  fold.dispatchEvent(new MouseEvent('click'))
+  await flushPromises()
+  expect(fold.textContent).toContain('Conflict')
+  d = detail()
+  inbox.applyHub({ proposal: 9, peers: [4] })
+  await flushPromises()
+  expect(inbox.detail?.tag_conflicts).toBeUndefined()
+  expect(fields.find('.ib-peer').exists()).toBe(false)
 })
 
 test('InboxList omits dead stale text, puts ScrollMore inside ul.ib-rows, and offers Retry on list errors', async () => {

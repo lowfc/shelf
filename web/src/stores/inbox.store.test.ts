@@ -974,3 +974,63 @@ test('loadList superseding an in-flight refreshList does not stall later coalesc
   await store.refreshList(true)
   expect(listCalls).toBe(4)
 })
+
+test('peer updates during opening queue a refresh and unrelated events leave the preview alone', async () => {
+  const first = deferred<ProposalDetail>()
+  let reads = 0
+  stubApi({
+    '/api/inbox': { pending: 2 },
+    '/api/inbox/proposals/1/preview': { preview: preview(), refusal: null, missing: [] },
+    '/api/inbox/proposals/1': () => ++reads === 1 ? first.promise : { ...detail(), tag_conflicts: { genre: [{ proposal: 2, tracks: 1 }] } },
+  })
+  const store = useInbox()
+  const opening = store.open(1)
+  store.applyHub({ proposal: 2, peers: [1] })
+  first.resolve(detail())
+  await opening
+  await flushPromises()
+  expect(store.detail?.tag_conflicts?.genre).toHaveLength(1)
+  store.applyHub({ proposal: 3, peers: [] })
+  await flushPromises()
+  expect(reads).toBe(2)
+  expect(store.canAccept).toBe(true)
+})
+
+test.each([1, 2, null])('saving during a refresh for %s releases Accept and ignores the older detail', async (proposal) => {
+  const late = deferred<ProposalDetail>(), saved = deferred<ProposalDetail>()
+  let reads = 0
+  const { store } = await opened({
+    '/api/inbox': { pending: 2 },
+    '/api/inbox/proposals/1': () => ++reads === 1 ? detail() : reads === 2 ? late.promise : { ...detail(), head: 2, tag_conflicts: { genre: [{ proposal: 2, tracks: 1 }] } },
+    '/api/inbox/proposals/1/revisions': () => saved.promise,
+  })
+  store.setValues('genre', [1], ['Saved'])
+  const saving = store.saveValues()
+  if (proposal === null) await store.reload()
+  else store.applyHub({ proposal, peers: [1] })
+  expect(store.detailRefreshing).toBe(true)
+  saved.resolve({ ...detail(), head: 2 })
+  expect(await saving).toBe(true)
+  late.resolve(detail())
+  await flushPromises()
+  expect(store.detail?.head).toBe(2)
+  expect(store.detail?.tag_conflicts?.genre).toHaveLength(1)
+  expect(store.canAccept).toBe(true)
+})
+
+test.each([false, true])('updates during the initial list request refresh the returned rows (reconnect %s)', async (reconnect) => {
+  const first = deferred<unknown>()
+  let reads = 0
+  stubApi({
+    '/api/inbox': { pending: 2 },
+    '/api/inbox/proposals': () => ++reads === 1 ? first.promise : { proposals: [{ id: 1, has_conflicts: true }], next: null },
+  })
+  const store = useInbox()
+  const loading = store.loadList()
+  if (reconnect) await store.reload()
+  else store.applyHub({ proposal: 2, peers: [1] })
+  first.resolve({ proposals: [{ id: 1 }], next: null })
+  await loading
+  await flushPromises()
+  expect(store.proposals[0]?.has_conflicts).toBe(true)
+})

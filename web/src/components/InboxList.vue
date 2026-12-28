@@ -120,7 +120,7 @@ defineExpose({ focusRow, focusSearch: () => searchEl.value?.focus(), step, openR
         <RouterLink class="two plain" :data-proposal-id="p.id" :to="{ path: `/inbox/${p.id}`, query }" :aria-current="selected === p.id ? 'page' : undefined">
           <span class="ttl"><span class="ell">{{ p.album.title }}</span></span><span class="sub ell">{{ second(p) }}</span><span class="sub ell t3">{{ p.connection.name }} · {{ finishedAt(p.updated_at, now) }}</span>
         </RouterLink>
-        <span class="col g4 r"><span v-if="p.confidence != null" class="lcd ib-sure num" :aria-label="`Confidence ${p.confidence}%`"><LibTip title="Confidence" :note="inboxNotes.confidence">{{ p.confidence }}%</LibTip></span><span v-if="pill(p)" class="pill" :class="stateClass(p.state, p.changes_requested)">{{ stateWord(p) }}</span></span>
+        <span class="col g4 r"><span v-if="p.has_conflicts" class="pill partial">Conflict</span><span v-if="p.confidence != null" class="lcd ib-sure num" :aria-label="`Confidence ${p.confidence}%`"><LibTip title="Confidence" :note="inboxNotes.confidence">{{ p.confidence }}%</LibTip></span><span v-if="pill(p)" class="pill" :class="stateClass(p.state, p.changes_requested)">{{ stateWord(p) }}</span></span>
       </li>
       <li v-if="inbox.next !== null" class="ib-more"><ScrollMore :load="inbox.moreList" :count="inbox.proposals.length" :busy="inbox.listLoading || !!inbox.listError" /></li>
     </ul>
@@ -128,6 +128,7 @@ defineExpose({ focusRow, focusSearch: () => searchEl.value?.focus(), step, openR
 </template>
 
 <style scoped>
+.rs .ib-row > .r { align-items: flex-end; }
 .rs .pad, .rs .ib-more { flex: none; padding: 14px; }
 .rs .ib-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--ink); }
 .rs .ib-rows { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: thin; }

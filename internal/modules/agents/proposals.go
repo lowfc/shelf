@@ -401,7 +401,7 @@ func insertRevision(ctx context.Context, tx *sqlx.Tx, id int64, rev int, kind st
 		title, reason, uncertainties, confidence, evidence, base, ops, preview, op_digests, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, rev, kind, nz(conn), nz(run), authorID, author, t.Title, t.Reason, t.Uncertainties, conf,
-		mustJSON(t.Evidence), mustJSON(p.base), mustJSON(p.ops), mustJSON(p.preview), mustJSON(p.digests), now)
+		mustJSON(t.Evidence), mustJSON(p.conflictBase()), mustJSON(p.ops), mustJSON(p.preview), mustJSON(p.digests), now)
 	return err
 }
 

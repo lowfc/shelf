@@ -13,6 +13,7 @@ export interface ProposalAlbum { id: number; folder: string; title: string; arti
 export interface DecisionCounts { pending: number; accepted: number; declined: number; superseded: number }
 export interface OpName { id: string; type: 'tag' | 'cover'; field?: string; tag_key?: string; action?: 'replace' | 'remove'; image?: string }
 export interface ProposalSummary {
+  has_conflicts?: boolean
   id: number; state: ProposalState; changes_requested: boolean; title: string; album: ProposalAlbum
   connection: { id: number; name: string }; kinds: string[]; fields?: OpName[]; confidence?: number | null
   summary: DecisionCounts; updated_at: string; stale: boolean
@@ -34,6 +35,7 @@ export interface Outcome { state?: OutcomeState; reason?: string; error?: string
 export interface Acceptance { id: number; revision: number; ops: string[]; change_id: number; author: string; created_at: string; outcome: Outcome; preview?: Preview; via_save?: boolean }
 export interface ProposalEvent { id: number; acceptance_id?: number | null; kind: string; actor_kind: 'user' | 'agent' | 'system'; actor: string; at: string; body?: string; data?: Record<string, unknown> }
 export interface ProposalDetail {
+  tag_conflicts?: Record<string, { proposal: number; tracks: number }[]>
   id: number; url: string; state: ProposalState; changes_requested: boolean; connection: { id: number; name: string }
   run_id: number; album: ProposalAlbum; group: string; follow_up_of: number | null; head: number; revisions: RevisionInfo[]
   current: { title: string; reason: string; uncertainties: string; confidence: number | null; evidence: Evidence[]; base: { track_id: number; path?: string; revision: string }[]; ops: Op[]; preview: Preview }

@@ -30,7 +30,7 @@ const isOn = (to: string) => route.path.startsWith(to) || (to === '/library' && 
 function lampFor(to: string): string {
   if (to === '/downloads') return downloads.busy ? 'downloads in progress' : ''
   if (to === '/status') return status.attention.join(', ')
-  const waiting = inbox.info?.pending ? `${inbox.info.pending} ${inbox.info.pending === 1 ? 'proposal' : 'proposals'} to review` : ''
+  const waiting = inbox.waiting
   return to === '/library' ? [bulk.working ? 'bulk run in progress' : '', upload.active ? 'upload in progress' : '', phone.value ? waiting : ''].filter(Boolean).join(', ') : to === '/inbox' ? waiting : ''
 }
 const section = computed(() => tabs.value.find((t) => isOn(t.to))?.to), current = computed(() => downloads.running[0])

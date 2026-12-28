@@ -42,7 +42,7 @@ export const useEvents = defineStore('events', () => {
     on<ScanEvent>('scan', (e) => useStatus().applyScan(e))
     on<LibraryIndex>('library', (e) => { if (useLibrary().applyIndex(e)) void useEditor().follow(); useUpload().onIndexEvent(e) })
     on<LibraryChange>('change', (c) => { useEditor().applyChange(c); useHistory().applyChange(c); useInbox().applyLibraryChange(c) })
-    on<{ proposal?: number }>('inbox', (e) => useInbox().applyHub(e))
+    on<{ proposal?: number; memory?: boolean }>('inbox', (e) => useInbox().applyHub(e))
     on<RunProgress>('run', (e) => useBulk().applyRun(e))
     on<{ album: number }>('suggestions', (e) => useEditor().suggestionsChanged(e.album))
     on<SourceEvent>('source', (e) => { useSources().applyEvent(e); useStatus().applyWrapper(e.wrapper) })

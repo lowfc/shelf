@@ -7,6 +7,7 @@ import type { Preview, ProposalDetail, ProposalSummary } from '../api/agents'
 import App from '../App.vue'
 import { setAuthHandling } from '../api/client'
 import { createAppRouter } from '../router'
+import { useMemory } from '../stores/memory'
 import { useInbox } from '../stores/inbox'
 import { FakeEventSource, list, Reply, source, stubApi } from '../testing/api'
 import InboxDetail from './InboxDetail.vue'
@@ -227,7 +228,7 @@ test('on the phone the dock keeps four tabs and the Library title bar opens the 
   stubApi({
     '/api/downloads': list([]), '/api/sources': [source('qobuz', 'Qobuz')], '/api/library/scan': { enabled: false }, '/api/telegram': { enabled: false },
     '/api/library/albums': { albums: [], next: null }, '/api/library/filters': { albums: 0, issues: 0, no_mbid: 0, no_source: 0, kinds: [], folders: [], sources: [], types: [] }, '/api/library/index': { albums: 0, tracks: 0 },
-    '/api/inbox': { pending: 2, changes_requested: 0, connections: 1, accounts: 'none', can_create_connections: false },
+    '/api/inbox': { pending: 2, pending_rules: 1, changes_requested: 0, connections: 1, accounts: 'none', can_create_connections: false },
   })
   const pinia = createPinia(); setActivePinia(pinia)
   const router = createAppRouter(createMemoryHistory()); await router.push('/library')
@@ -236,8 +237,62 @@ test('on the phone the dock keeps four tabs and the Library title bar opens the 
   expect(w.findAll('.dock a').map((a) => a.text().split(',')[0])).toEqual(['Library', 'Search', 'Downloads', 'Status'])
   const cap = w.find('a.inbox-cap')
   expect(cap.attributes('href')).toBe('/inbox')
-  expect(cap.text()).toContain('2 to review')
-  expect(w.find('.dock a').text()).toContain('2 proposals to review')
+  expect(cap.text()).toContain('2 proposals to review, 1 Memory rule to confirm')
+  expect(w.find('.dock a').text()).toContain('2 proposals to review, 1 Memory rule to confirm')
+  w.unmount()
+})
+
+test('retrying Inbox detection preserves the proposed rules link', async () => {
+  let failed = true
+  const calls = stubApi({
+    '/api/inbox': () => failed ? new Reply(503, { error: 'Unavailable' }) : { pending: 0, pending_rules: 1 },
+    '/api/inbox/memory': { memory: [], next: null },
+  })
+  const router = createAppRouter(createMemoryHistory())
+  await router.push('/inbox/memory?status=proposed')
+  const { default: MemoryPage } = await import('../pages/MemoryPage.vue')
+  const w = mount(MemoryPage, { global: { plugins: [createPinia(), router] } })
+  await flushPromises()
+  failed = false
+  await w.get('.detect-err button').trigger('click')
+  await flushPromises()
+  expect(calls.some((c) => c.url.includes('/api/inbox/memory?layer=rule&status=proposed'))).toBe(true)
+  expect(w.find('.detect-err').exists()).toBe(false)
+  w.unmount()
+})
+
+test('pending rules light the Inbox lamp and link to proposed rules without proposals', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  let failed = true
+  stubApi({
+    '/api/downloads': list([]), '/api/sources': [source('qobuz', 'Qobuz')], '/api/library/scan': { enabled: false }, '/api/telegram': { enabled: false },
+    '/api/inbox/proposals': { proposals: [], next: null }, '/api/inbox/memory': () => failed ? new Reply(503, { error: 'Unavailable' }) : { memory: [], next: null },
+    '/api/inbox': { pending: 0, pending_rules: 2, changes_requested: 0, connections: 1, accounts: 'none', can_create_connections: false }, '/api/inbox/connections': [],
+  })
+  const pinia = createPinia(); setActivePinia(pinia)
+  const router = createAppRouter(createMemoryHistory()); await router.push('/inbox')
+  const w = mount(App, { global: { plugins: [pinia, router] } })
+  await flushPromises()
+  expect(w.get('.mb-item[href="/inbox"] .led').attributes('title')).toBe('2 Memory rules to confirm')
+  expect(w.text()).not.toContain('Nothing to review')
+  await w.get('a[href="/inbox/memory?status=proposed"]').trigger('click')
+  await vi.waitFor(() => expect(useMemory().status).toBe('proposed'))
+  expect(useMemory().layer).toBe('rule')
+  await vi.waitFor(() => expect(useMemory().error).toBeTruthy())
+  failed = false
+  await w.get('[aria-label="Status"] button[aria-checked="true"]').trigger('click')
+  await flushPromises()
+  expect(useMemory().error).toBe('')
+  await w.get('[aria-label="Layer"] button:nth-child(2)').trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.query.status).toBeUndefined()
+  expect(useMemory().status).toBe('all')
+  await router.push('/inbox/memory?status=proposed')
+  expect(useMemory().status).toBe('proposed')
+  await router.push('/inbox')
+  await router.push('/inbox/memory')
+  await flushPromises()
+  expect(useMemory().status).toBe('all')
   w.unmount()
 })
 

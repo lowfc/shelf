@@ -98,6 +98,8 @@ function makeRunner(step: () => Promise<void>, stillValid: () => boolean = () =>
 
 export const useInbox = defineStore('inbox', () => {
   const enabled = ref<boolean | null>(null), info = ref<InboxInfo | null>(null), detecting = ref(false), detectError = ref('')
+  const ruleNotice = computed(() => info.value?.pending_rules ? `${count(info.value.pending_rules, 'Memory rule')} to confirm` : '')
+  const waiting = computed(() => [info.value?.pending ? `${count(info.value.pending, 'proposal')} to review` : '', ruleNotice.value].filter(Boolean).join(', '))
   const detectRunner = makeRunner(async () => {
     detecting.value = true
     try { info.value = await get<InboxInfo>('/api/inbox'); enabled.value = true; detectError.value = '' }
@@ -447,7 +449,7 @@ export const useInbox = defineStore('inbox', () => {
   }
   const clearAlbum = () => { activeAlbum = null; byAlbum.value = {} }
   const refreshAlbums = () => { if (activeAlbum !== null) void loadAlbum(activeAlbum) }
-  const applyHub = (e: { proposal?: number }) => { void detect(true); if (listLoaded) void refreshList(true); if (e.proposal != null && e.proposal === detailId.value) void loadDetail(true); refreshAlbums() }
+  const applyHub = (e: { proposal?: number; memory?: boolean }) => { void detect(true); if (e.memory) return; if (listLoaded) void refreshList(true); if (e.proposal != null && e.proposal === detailId.value) void loadDetail(true); refreshAlbums() }
   function applyLibraryChange(c: LibraryChange) {
     const d = detail.value; if ((c.state !== 'done' && c.state !== 'partial') || !d || detailId.value === null) return
     if (c.run || (c.album_id > 0 && (c.album_id === d.album.current_id || c.album_id === d.album.id)) || (!!c.folder && c.folder === d.album.folder)) void loadDetail(true)
@@ -455,7 +457,7 @@ export const useInbox = defineStore('inbox', () => {
   async function reload() { await detect(true); if (!enabled.value) return; if (listLoaded) void refreshList(true); if (detailId.value !== null) void loadDetail(true); refreshAlbums() }
 
   return {
-    enabled, info, detecting, detectError, detect, reload,
+    enabled, info, waiting, ruleNotice, detecting, detectError, detect, reload,
     filters, proposals, next, listLoading, listError, loadList, moreList, refreshList, retryList, setFilters,
     detail, detailLoading, detailRefreshing, detailError, detailMissing, selected, drafts, draftConflicts, conflictByOp, droppedDrafts, dismissDroppedDraft,
     replyDraft, replyAsking, declining, declineSnap, declineReason, hasValueDrafts, hasReplyDraft, hasDeclineDraft, hasUnsaved,

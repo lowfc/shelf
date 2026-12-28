@@ -231,6 +231,12 @@ func (m *Module) memoryWrite(ctx context.Context, tx *sqlx.Tx, w memoryWrite, co
 	return out, nil
 }
 
+func (m *Module) publishMemory() {
+	if m.hub != nil {
+		m.hub.Publish(Topic, map[string]bool{"memory": true})
+	}
+}
+
 func (m *Module) commitMemory(c *echo.Context) error {
 	var b struct {
 		Run      int64          `json:"run_id"`
@@ -244,6 +250,7 @@ func (m *Module) commitMemory(c *echo.Context) error {
 		return invalid("at most 100 memory writes per commit")
 	}
 	ctx, conn := c.Request().Context(), current(c)
+	rules := false
 	docs := []map[string]any{}
 	var state learningRow
 	if err := m.db.Write(ctx, func(tx *sqlx.Tx) error {
@@ -260,6 +267,7 @@ func (m *Module) commitMemory(c *echo.Context) error {
 			if err != nil {
 				return err
 			}
+			rules = rules || r.Layer == "rule"
 			docs = append(docs, r.json())
 		}
 		var err error
@@ -294,6 +302,9 @@ func (m *Module) commitMemory(c *echo.Context) error {
 		return err
 	}); err != nil {
 		return err
+	}
+	if rules {
+		m.publishMemory()
 	}
 	return c.JSON(200, map[string]any{"memory": docs, "learning": state.json()})
 }
@@ -434,11 +445,17 @@ func (m *Module) userMemory(c *echo.Context, action string) error {
 		}); err != nil {
 			return err
 		}
+		if before.Status == "proposed" {
+			m.publishMemory()
+		}
 		return c.JSON(200, map[string]any{"deleted": true})
 	}
 	var out memoryRow
 	if err := m.db.Write(ctx, func(tx *sqlx.Tx) error { var e error; out, e = m.memoryWrite(ctx, tx, w, Connection{}, 0); return e }); err != nil {
 		return err
+	}
+	if before.Status == "proposed" {
+		m.publishMemory()
 	}
 	return c.JSON(200, out.json())
 }
@@ -492,6 +509,9 @@ func (m *Module) resetMemory(c *echo.Context) error {
 		return nil
 	}); err != nil {
 		return err
+	}
+	if slices.Contains(b.Layers, "rule") {
+		m.publishMemory()
 	}
 	return c.JSON(200, map[string]any{"reset": true})
 }

@@ -77,6 +77,8 @@ Agents upload JPEG or PNG bytes (up to 32 MiB, at most 40 million pixels, neithe
 
 ## Shared memory and fresh runs
 
+The Inbox lamp lights for pending proposals or Memory rules awaiting confirmation. On phones, look for the lamp on Library and its Inbox button. The Inbox shows the rule count above search even when no proposals match. Follow the link to open Rules with Proposed selected. The Memory address tracks the layer and status. Opening Memory without filters shows all rules, and switching layers clears the status filter. Changing filters clears the previous results. Select the current filter again to refresh or retry a failed load. If Shelf cannot open Memory, Retry keeps the requested filters. `GET /api/inbox` counts these rules in `pending_rules` separately from proposals in `pending`.
+
 All connections share one library memory store with three layers:
 
 | Layer | Purpose | Control |

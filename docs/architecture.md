@@ -185,7 +185,7 @@ The platform serves `GET /api/events` as server-sent events for the hub's eight 
 | `change` | A tag write or a delete as `GET /api/library/changes/{id}` answers it, without `files`, when it is queued and when it ends. A run's albums send none, and the run sends one when it ends. A delete sends one more when Navidrome has forgotten its tracks. |
 | `run` | A bulk run as `GET /api/library/runs/{id}` answers it, as each album starts and ends |
 | `suggestions` | `{"album"}`, when a fingerprint job has found something to ask for |
-| `inbox` | `{"proposal", "state", "pending"}`, when a proposal changes in the Inbox |
+| `inbox` | `{"proposal", "state", "pending"}`, when a proposal changes in the Inbox, or `{"memory":true}` when the proposed rule count may have changed |
 
 Streams send `Cache-Control: no-store`, `X-Accel-Buffering: no` and a keepalive comment every 15 seconds, and end when serve stops. A client that reconnects reloads the lists, so the stream needs no replay. The per-download log stream, `GET /api/downloads/{id}/log`, sends the latest job's lines as `line` events with `time`, `level`, `step` and `text`, and the line's row ID as the event ID. It resumes after `Last-Event-ID`, or after `?after=` on a fresh connection. When the job has ended and every line is sent, it sends a `done` event with the job's `state`, and the client closes the stream, or `EventSource` would reconnect.
 

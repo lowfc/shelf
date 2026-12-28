@@ -1344,3 +1344,57 @@ func TestConfigurableLimitsMigrationPreservesDataAndSequences(t *testing.T) {
 		t.Fatalf("down migration corrupted data: nul=%q", nulBody)
 	}
 }
+
+func TestInboxPendingRules(t *testing.T) {
+	r := rig(t, true, nil)
+	events, stop := r.m.hub.Subscribe(Topic)
+	defer stop()
+	check := func(n int) {
+		t.Helper()
+		select {
+		case e := <-events:
+			if data, ok := e.Data.(map[string]bool); !ok || !data["memory"] {
+				t.Fatalf("unexpected event: %+v", e)
+			}
+		default:
+			t.Fatal("missing memory event")
+		}
+		res := r.call(t, "GET", "/api/inbox", nil, false)
+		want(t, res, 200)
+		var info struct {
+			Pending int `json:"pending"`
+			Rules   int `json:"pending_rules"`
+		}
+		if err := json.Unmarshal(res.Body.Bytes(), &info); err != nil || info.Pending != 0 || info.Rules != n {
+			t.Fatalf("expected %d rules and no proposals: %s", n, res.Body)
+		}
+	}
+	want(t, r.call(t, "POST", "/api/inbox/memory", map[string]any{"key": "active", "layer": "rule", "title": "Active", "body": "Keep dates"}, false), 200)
+	want(t, r.call(t, "POST", "/api/agent/v1/memory/commit", map[string]any{"run_id": r.run, "writes": []memoryWrite{{Key: "notes", Layer: "context", Title: "Notes", Body: "Work"}}}, true), 200)
+	select {
+	case e := <-events:
+		t.Fatalf("unexpected event: %+v", e)
+	default:
+	}
+	writes := []memoryWrite{}
+	for _, key := range []string{"dates", "titles", "genres", "artists"} {
+		writes = append(writes, memoryWrite{Key: key, Layer: "rule", Title: key, Body: "Keep original values"})
+	}
+	res := r.call(t, "POST", "/api/agent/v1/memory/commit", map[string]any{"run_id": r.run, "writes": writes}, true)
+	want(t, res, 200)
+	var result struct{ Memory []struct{ ID, Version int64 } }
+	if err := json.Unmarshal(res.Body.Bytes(), &result); err != nil || len(result.Memory) != 4 {
+		t.Fatal(res.Body.String())
+	}
+	check(4)
+	d := result.Memory[3]
+	want(t, r.call(t, "PUT", fmt.Sprintf("/api/inbox/memory/%d", d.ID), map[string]any{"expected_version": d.Version, "body": "Keep credits"}, false), 200)
+	check(3)
+	a, b := result.Memory[0], result.Memory[1]
+	want(t, r.call(t, "POST", fmt.Sprintf("/api/inbox/memory/%d/confirm", a.ID), map[string]any{"expected_version": a.Version}, false), 200)
+	check(2)
+	want(t, r.call(t, "DELETE", fmt.Sprintf("/api/inbox/memory/%d?expected_version=%d", b.ID, b.Version), nil, false), 200)
+	check(1)
+	want(t, r.call(t, "POST", "/api/inbox/memory/reset", map[string]any{"layers": []string{"rule"}}, false), 200)
+	check(0)
+}

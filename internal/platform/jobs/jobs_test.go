@@ -321,8 +321,8 @@ func TestLogger(t *testing.T) {
 				return nil
 			}))
 		h.Start(h.Sys)
+		// The library queue runs these writes serially. Give each its own drain deadline.
 		e := enq(t, h, jobs.Request{Type: "test.big"})
-		m := enq(t, h, jobs.Request{Type: "test.med"})
 		h.Drain()
 		if j, _ := h.Sys.Job(bg, e.ID); j.LogDropped != 5000 {
 			t.Fatalf("dropped %d", j.LogDropped)
@@ -348,6 +348,9 @@ func TestLogger(t *testing.T) {
 		if tail, err := h.Sys.LogTail(bg, e.ID, 3); err != nil || len(tail) != 3 || tail[2].Text != "line 14999" {
 			t.Fatalf("%+v %v", tail, err)
 		}
+
+		m := enq(t, h, jobs.Request{Type: "test.med"})
+		h.Drain()
 		medLines, err := h.Sys.LogAfter(bg, m.ID, 0, 20000)
 		if err != nil {
 			t.Fatal(err)

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { MemoryDoc, MemoryLayer } from '../api/agents'
+import DetectError from '../components/DetectError.vue'
 import Icon from '../components/Icon.vue'
 import ScrollMore from '../components/ScrollMore.vue'
 import { toggleIn, useMinute, usePhone } from '../lib/async'
@@ -11,7 +12,7 @@ import { blurActiveInput, useKeys } from '../lib/keys'
 import { useInbox } from '../stores/inbox'
 import { useMemory, type StatusFilter } from '../stores/memory'
 
-const router = useRouter(), phone = usePhone(), inbox = useInbox(), memory = useMemory(), now = useMinute()
+const route = useRoute(), router = useRouter(), phone = usePhone(), inbox = useInbox(), memory = useMemory(), now = useMinute()
 const layers: { id: MemoryLayer; label: string; about: string }[] = [
   { id: 'rule', label: 'Rules', about: 'Rules users set. An agent can only propose one; a user confirms it.' },
   { id: 'preference', label: 'Preferences', about: 'What agents learned from reviews and edits. They guide new proposals at once; correct or delete any of them.' },
@@ -28,7 +29,17 @@ const editing = reactive<Record<number, boolean>>({}), asking = reactive<Record<
 const drafts = reactive<Record<number, DocDraft>>({}), docErr = reactive<Record<number, string>>({})
 
 watch(() => inbox.enabled, (on) => { if (on === false) void router.replace('/library') }, { immediate: true })
-onMounted(async () => { if (inbox.enabled === null) await inbox.detect(); if (inbox.enabled) void memory.load() })
+onMounted(() => { if (inbox.enabled === null) void inbox.detect() })
+watch([() => inbox.enabled, () => route.query.status, () => route.query.layer], ([enabled, status, layer]) => {
+  if (!enabled || route.name !== 'memory') return
+  const selected = layers.find((l) => l.id === layer)?.id ?? 'rule'
+  memory.show(selected, statuses.find((s) => s.id === status)?.id ?? 'all')
+}, { immediate: true })
+
+function show(layer: MemoryLayer, status: StatusFilter = layer === memory.layer ? memory.status : 'all') {
+  if (layer === memory.layer && status === memory.status) return memory.load()
+  return router.replace({ query: { layer: layer === 'rule' ? undefined : layer, status: status === 'all' ? undefined : status } })
+}
 
 async function addRule() {
   addError.value = ''
@@ -73,15 +84,16 @@ useKeys([
     void router.push('/inbox')
     return true
   } },
-  { key: '1', run: () => { void memory.show('rule'); return true } },
-  { key: '2', run: () => { void memory.show('preference'); return true } },
-  { key: '3', run: () => { void memory.show('context'); return true } },
-  { key: 'n', run: () => { if (memory.layer !== 'rule') void memory.show('rule'); adding.value = true; return true } },
+  { key: '1', run: () => { void show('rule'); return true } },
+  { key: '2', run: () => { void show('preference'); return true } },
+  { key: '3', run: () => { void show('context'); return true } },
+  { key: 'n', run: () => { if (memory.layer !== 'rule') void show('rule'); adding.value = true; return true } },
 ], { enabled: () => inbox.enabled === true })
 </script>
 
 <template>
-  <div :class="phone ? 'stack' : 'page'">
+  <DetectError v-if="inbox.enabled === null && inbox.detectError" title="Memory" :error="inbox.detectError" :busy="inbox.detecting" back-to="/library" @retry="inbox.detect()" />
+  <div v-else-if="inbox.enabled" :class="phone ? 'stack' : 'page'">
     <section class="win mem-win" aria-labelledby="mem-h">
       <div class="tb">
         <RouterLink class="wbtn" to="/inbox" aria-label="Back to the inbox" title="Inbox"><Icon name="back" /></RouterLink>
@@ -91,9 +103,9 @@ useKeys([
       </div>
       <div class="vscroll">
         <div class="col g10 pad bar">
-          <div class="segk block" role="radiogroup" aria-label="Layer"><button v-for="l in layers" :key="l.id" type="button" role="radio" :aria-checked="memory.layer === l.id" @click="memory.show(l.id)">{{ l.label }}</button></div>
+          <div class="segk block" role="radiogroup" aria-label="Layer"><button v-for="l in layers" :key="l.id" type="button" role="radio" :aria-checked="memory.layer === l.id" @click="show(l.id)">{{ l.label }}</button></div>
           <p class="t2 sm">{{ layers.find((l) => l.id === memory.layer)?.about }} Memory changes no tags or files, and no rule lets an agent skip review.</p>
-          <div class="segk" :class="{ block: phone }" role="radiogroup" aria-label="Status"><button v-for="s in statuses" :key="s.id" type="button" role="radio" :aria-checked="memory.status === s.id" @click="memory.show(memory.layer, s.id)">{{ s.label }}</button></div>
+          <div class="segk" :class="{ block: phone }" role="radiogroup" aria-label="Status"><button v-for="s in statuses" :key="s.id" type="button" role="radio" :aria-checked="memory.status === s.id" @click="show(memory.layer, s.id)">{{ s.label }}</button></div>
           <div v-if="memory.layer === 'rule' && !adding" class="line g8 wrap"><button type="button" class="key sm" @click="adding = true"><Icon name="plus" size="s" />New rule</button></div>
         </div>
         <form v-if="adding" class="col g8 pad bar" aria-label="New rule" @submit.prevent="addRule">

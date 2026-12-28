@@ -122,7 +122,7 @@ test('phone Library title bar sets has-inbox, ellipsizes the filter cap, and kee
   expect(w.get('.up-cap').attributes('aria-label')).toBe('Upload album, upload in progress')
   expect(w.find('.up-cap .led.run.blink').exists()).toBe(true)
   expect(w.find('.inbox-cap .led').exists()).toBe(true)
-  expect(w.find('.inbox-cap .sr').text()).toContain('3 to review')
+  expect(w.find('.inbox-cap .sr').text()).toContain('3 proposals to review')
   w.unmount()
 })
 

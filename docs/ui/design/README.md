@@ -197,7 +197,7 @@ A lamp always has words next to it or an `aria-label`, so color never carries th
 | Cyan | `led run` | A download in progress, on a result row |
 | Grey | `led` | Queued |
 | Dark | `led off` | Off: a source switched off, no rate limit |
-| Amber, top right corner of a tab | any `led` inside a tab | Something to look at: Downloads has work running or queued, Status has a part that needs attention, or Library has a bulk run or an album upload working. A tab never shows a number, and has no lamp when there is nothing to see. |
+| Amber, top right corner of a tab | any `led` inside a tab | Something to look at: Downloads has work running or queued, Status has a part that needs attention, Library has a bulk run or an album upload working, or Inbox has proposals to review or Memory rules to confirm. On phones, Library also shows the Inbox lamp. A tab never shows a number, and has no lamp when there is nothing to see. |
 | Amber, beside a knob position | `led` in `.rot-labels` or `.fmt-list` | The chosen position |
 | Yellow, small, no glow | `led iss` | An album or track has a required issue. Guide suggestions alone leave the lamp off. |
 | Amber, small | `led stg` | An edit is staged and waits for Save |

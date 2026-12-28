@@ -1,3 +1,4 @@
+import { useInbox } from './inbox'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { errorCode, listOf, type MemoryCorrection, type MemoryDoc, type MemoryLayer } from '../api/agents'
@@ -9,6 +10,7 @@ export interface Result { ok: boolean; error?: string; stale?: boolean }
 const isDoc = (v: unknown): v is MemoryDoc => typeof v === 'object' && v !== null && typeof (v as MemoryDoc).id === 'number' && typeof (v as MemoryDoc).version === 'number'
 
 export const useMemory = defineStore('memory', () => {
+  const inbox = useInbox()
   const docs = ref<MemoryDoc[]>([]), layer = ref<LayerFilter>('rule'), status = ref<StatusFilter>('all')
   const loading = ref(false), error = ref(''), next = ref<number | null>(null)
   let seq = 0
@@ -25,10 +27,24 @@ export const useMemory = defineStore('memory', () => {
     finally { if (n === seq) loading.value = false }
   }
   const load = () => fetchPage(false), more = () => fetchPage(true)
-  const show = (l: LayerFilter, s: StatusFilter = status.value) => { layer.value = l; status.value = s; void load() }
+  const show = (l: LayerFilter, s: StatusFilter = status.value) => {
+    if (l !== layer.value || s !== status.value) { docs.value = []; next.value = null }
+    layer.value = l; status.value = s
+    return load()
+  }
   const replace = (doc: MemoryDoc) => { docs.value = docs.value.map((d) => (d.id === doc.id ? doc : d)) }
-  async function write(fn: () => Promise<unknown>, doc?: MemoryDoc): Promise<Result> {
-    try { const answer = await fn(); if (isDoc(answer) && doc) replace(answer); else await load(); return { ok: true } }
+  async function write(fn: () => Promise<unknown>, doc?: MemoryDoc, refresh = doc?.status === 'proposed'): Promise<Result> {
+    try {
+      const answer = await fn()
+      if (refresh) void inbox.detect(true)
+      // A read started before the write can still contain the old rule.
+      const reading = loading.value
+      if (!isDoc(answer) || !doc) { await load(); return { ok: true } }
+      if (status.value !== 'all' && answer.status !== status.value) docs.value = docs.value.filter((d) => d.id !== answer.id)
+      else replace(answer)
+      if (reading) await load()
+      return { ok: true }
+    }
     catch (err) {
       const body = err instanceof ApiError ? (err.body as Record<string, unknown> | undefined) : undefined
       if (errorCode(body) === 'stale_memory') {
@@ -41,8 +57,8 @@ export const useMemory = defineStore('memory', () => {
   const create = (r: { key: string; title: string; scope: string; body: string }) => write(() => post<MemoryDoc>('/api/inbox/memory', { ...r, layer: 'rule' }))
   const correct = (doc: MemoryDoc, fields: Omit<MemoryCorrection, 'expected_version'>) => write(() => put<MemoryDoc>(`/api/inbox/memory/${doc.id}`, { expected_version: doc.version, ...fields }), doc)
   const confirm = (doc: MemoryDoc) => write(() => post<MemoryDoc>(`/api/inbox/memory/${doc.id}/confirm`, { expected_version: doc.version }), doc)
-  const remove = (doc: MemoryDoc) => write(() => del<unknown>(`/api/inbox/memory/${doc.id}?expected_version=${doc.version}`))
-  const reset = (layers: MemoryLayer[]) => write(() => post<unknown>('/api/inbox/memory/reset', { layers }))
+  const remove = (doc: MemoryDoc) => write(() => del<unknown>(`/api/inbox/memory/${doc.id}?expected_version=${doc.version}`), doc)
+  const reset = (layers: MemoryLayer[]) => write(() => post<unknown>('/api/inbox/memory/reset', { layers }), undefined, layers.includes('rule'))
 
   return { docs, layer, status, loading, error, next, load, more, show, create, correct, confirm, remove, reset }
 })

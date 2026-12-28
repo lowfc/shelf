@@ -69,11 +69,13 @@ func (m *Module) inboxRoutes(g *echo.Group) {
 func (m *Module) info(c *echo.Context) error {
 	var counts struct {
 		Pending     int `db:"pending"`
+		Rules       int `db:"pending_rules"`
 		Changes     int `db:"changes"`
 		Connections int `db:"connections"`
 	}
 	if err := m.db.R.GetContext(c.Request().Context(), &counts, `SELECT
 		(SELECT count(*) FROM agents_proposals WHERE pending>0 AND withdrawn_at IS NULL) AS pending,
+		(SELECT count(*) FROM agents_memory WHERE layer='rule' AND status='proposed') AS pending_rules,
 		(SELECT count(*) FROM agents_proposals WHERE changes_requested_at IS NOT NULL AND pending>0 AND withdrawn_at IS NULL) AS changes,
 		(SELECT count(*) FROM agents_connections WHERE revoked_at IS NULL) AS connections`); err != nil {
 		return err
@@ -82,7 +84,7 @@ func (m *Module) info(c *echo.Context) error {
 	if m.accounts != nil && m.accounts.AuthenticationEnabled() {
 		mode = "simple"
 	}
-	return c.JSON(200, map[string]any{"pending": counts.Pending, "changes_requested": counts.Changes, "connections": counts.Connections, "accounts": mode, "can_create_connections": mode == "simple"})
+	return c.JSON(200, map[string]any{"pending": counts.Pending, "pending_rules": counts.Rules, "changes_requested": counts.Changes, "connections": counts.Connections, "accounts": mode, "can_create_connections": mode == "simple"})
 }
 
 func (m *Module) listConnections(c *echo.Context) error {

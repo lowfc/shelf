@@ -156,7 +156,7 @@ const saveSlot = computed(() => editor.staged > 0 || !!editor.saving || !!editor
           <Icon name="upload" size="s" /><span class="up-lbl">Upload</span>
           <span v-if="upload.active" class="led run blink" title="Upload in progress"></span>
         </button>
-        <RouterLink v-if="inbox.enabled" class="wbtn txt inbox-cap" to="/inbox">Inbox<template v-if="inbox.info?.pending"><span class="led" :title="`${inbox.info.pending} to review`"></span><span class="sr">, {{ inbox.info.pending }} to review</span></template></RouterLink>
+        <RouterLink v-if="inbox.enabled" class="wbtn txt inbox-cap" to="/inbox">Inbox<template v-if="inbox.waiting"><span class="led" :title="inbox.waiting"></span><span class="sr">, {{ inbox.waiting }}</span></template></RouterLink>
       </template>
     </LibList>
     <section v-else-if="guide" class="win" aria-labelledby="lg-t"><div class="tb"><button type="button" class="wbtn" aria-label="Back to the album" @click="router.push({ query: albumQuery() })"><Icon name="back" /></button><h1 id="lg-t">Tagging guide</h1><span class="stripes"></span></div><div class="vscroll"><LibGuide /></div></section>

@@ -104,6 +104,64 @@ test('declining selected fields does not accept any library operations', async (
   expect(calls.some(c => c.url.endsWith('/accept'))).toBe(false)
 })
 
+test('confirmation clears the rule and lamp locally and a remote event lights it again', async () => {
+  const rule = { id: 3, version: 2, layer: 'rule', status: 'proposed' }
+  let pending = 1
+  stubApi({
+    '/api/inbox': () => ({ pending: 0, pending_rules: pending }),
+    '/api/inbox/memory': { memory: [rule], next: null },
+    '/api/inbox/memory/3/confirm': () => { pending = 0; return { ...rule, version: 3, status: 'active' } },
+  })
+  const inbox = useInbox(), memory = useMemory()
+  await inbox.detect()
+  expect(inbox.waiting).toBe('1 Memory rule to confirm')
+  memory.status = 'proposed'
+  await memory.load()
+  await memory.confirm(memory.docs[0]!)
+  expect(memory.docs).toEqual([])
+  await flushPromises()
+  expect(inbox.waiting).toBe('')
+  pending = 1
+  inbox.applyHub({ memory: true })
+  await flushPromises()
+  expect(inbox.waiting).toBe('1 Memory rule to confirm')
+})
+
+test('a refresh from before confirmation cannot restore the proposed rule', async () => {
+  const rule = { id: 3, version: 2, layer: 'rule', status: 'proposed' }
+  let finish!: (value: unknown) => void
+  let reads = 0
+  stubApi({
+    '/api/inbox': { pending: 0, pending_rules: 0 },
+    '/api/inbox/memory': () => ++reads === 2 ? new Promise((resolve) => { finish = resolve }) : { memory: reads === 1 ? [rule] : [], next: null },
+    '/api/inbox/memory/3/confirm': { ...rule, version: 3, status: 'active' },
+  })
+  const memory = useMemory()
+  await memory.show('rule', 'proposed')
+  const refresh = memory.load()
+  await memory.confirm(memory.docs[0]!)
+  finish({ memory: [rule], next: 3 })
+  await refresh
+  expect(memory.docs).toEqual([])
+  expect(memory.next).toBeNull()
+  expect(memory.loading).toBe(false)
+})
+
+test('a failed Memory filter change clears the previous rows and pagination cursor', async () => {
+  const calls = stubApi({ '/api/inbox/memory': (url: string) => url.includes('status=proposed')
+    ? new Reply(503, { error: 'Unavailable' })
+    : { memory: [{ id: 5, version: 1 }], next: 5 } })
+  const memory = useMemory()
+  await memory.show('preference')
+  expect(memory.next).toBe(5)
+  await memory.show('rule', 'proposed')
+  expect(memory.error).toBeTruthy()
+  expect(memory.docs).toEqual([])
+  expect(memory.next).toBeNull()
+  await memory.more()
+  expect(calls).toHaveLength(2)
+})
+
 test('memory paging retrieves documents beyond the first page and correction sends its expected version', async () => {
   const doc = { id: 3, key: 'genre', version: 2 }
   const calls = stubApi({ '/api/inbox/memory/3': doc, '/api/inbox/memory': (url: string) => url.includes('after=3') ? { memory: [{ ...doc, id: 4 }], next: null } : { memory: [doc], next: 3 } })

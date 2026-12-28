@@ -99,7 +99,8 @@ defineExpose({ focusRow, focusSearch: () => searchEl.value?.focus(), step, openR
       <h1 id="ib-h">Inbox</h1><span class="stripes"></span>
       <RouterLink class="wbtn txt fdbtn" to="/inbox/memory"><span class="fd" aria-hidden="true"><span class="fd-disk"></span><span class="fd-face"></span></span><LibTip title="Memory" :note="inboxNotes.memory">Memory</LibTip></RouterLink>
     </div>
-    <div class="top pad">
+    <div class="top pad col g8">
+      <RouterLink v-if="inbox.ruleNotice" class="link line g8 start ib-rules" to="/inbox/memory?status=proposed"><span class="led warn" aria-hidden="true"></span>{{ inbox.ruleNotice }}</RouterLink>
       <SearchField ref="searchEl" :model-value="searchText" label="Search the inbox" :placeholder="phone ? 'Album, artist or field' : 'Search'" @update:model-value="onSearch" @submit="submitSearch" @clear="clearSearch" />
     </div>
     <Rotary color="grey" :options="states" :model-value="inbox.filters.state" label="State" knob-verb="Change the state" @update:model-value="set({ state: $event })" />
@@ -110,7 +111,7 @@ defineExpose({ focusRow, focusSearch: () => searchEl.value?.focus(), step, openR
     </div>
     <div v-if="inbox.listError" class="pad col g8 ib-list-err" role="alert"><p class="bad-text">{{ inbox.listError }}</p><div class="line g8"><button type="button" class="key sm" :disabled="inbox.listLoading" @click="inbox.retryList()">Retry</button></div></div>
     <div v-if="!inbox.listLoading && inbox.proposals.length === 0 && !inbox.listError" class="empty">
-      <h2>{{ activeQuery ? 'No matches' : inbox.filters.state === 'pending' ? 'Nothing to review' : 'No proposals' }}</h2>
+      <h2>{{ activeQuery ? 'No matches' : inbox.filters.state === 'pending' && !inbox.ruleNotice ? 'Nothing to review' : 'No proposals' }}</h2>
       <p>{{ activeQuery ? `Nothing matches "${activeQuery}".` : 'Proposals from a connected agent show here. Connect one on Status.' }}</p>
       <button v-if="activeQuery" type="button" class="key sm" @click="clearSearch">Clear search</button>
     </div>
@@ -135,5 +136,5 @@ defineExpose({ focusRow, focusSearch: () => searchEl.value?.focus(), step, openR
 .rs .ib-row .two { gap: 2px; } .rs .ib-row .two::after { content: ""; position: absolute; inset: 0; }
 .rs .ib-sure { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 48px; height: 24px; padding: 0 6px; font: 400 15px/1 var(--disp); }
 .rs .ib-chip { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-height: 32px; padding: 0 10px; background: var(--win-2); border: 1px solid var(--ink); border-radius: 4px; font-size: 13px; }
-@media (max-width: 719px) { .rs .ib-rows { scrollbar-width: none; } .rs .ib-row { grid-template-columns: 62px minmax(0, 1fr) auto; min-height: 88px; padding: 10px 12px; } .rs .ib-row .two { gap: 3px; } }
+@media (max-width: 719px) { .rs .ib-rules { min-height: 44px; } .rs .ib-rows { scrollbar-width: none; } .rs .ib-row { grid-template-columns: 62px minmax(0, 1fr) auto; min-height: 88px; padding: 10px 12px; } .rs .ib-row .two { gap: 3px; } }
 </style>

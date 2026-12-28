@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v5"
+	"github.com/tikhonp/shelf/internal/libraryport"
 	"github.com/tikhonp/shelf/internal/modules/library/tagio"
 	"github.com/tikhonp/shelf/internal/platform/web"
 )
@@ -593,6 +594,47 @@ func sendCoverBlob(c *echo.Context, inm string, wildcard bool, etag, cc string, 
 		return c.NoContent(http.StatusNotModified)
 	}
 	return c.Blob(http.StatusOK, mime, data)
+}
+
+func (m *Module) getCoverInfo(c *echo.Context) error {
+	b, err := m.covers.get(c.Param("id"))
+	if errors.Is(err, errNotFound) {
+		return echo.NewHTTPError(http.StatusNotFound, "no such cover")
+	}
+	if err != nil {
+		return err
+	}
+	return sendCoverInfo(c, b, c.Param("id"))
+}
+
+func (m *Module) albumCoverInfo(c *echo.Context) error {
+	id, err := idParam(c, "album")
+	if err != nil {
+		return err
+	}
+	b, _, err := m.Port().AlbumCover(c.Request().Context(), id)
+	if errors.Is(err, libraryport.ErrNotFound) {
+		return echo.NewHTTPError(http.StatusNotFound, "no such cover")
+	}
+	if err != nil {
+		return err
+	}
+	return sendCoverInfo(c, b, "")
+}
+
+func sendCoverInfo(c *echo.Context, b []byte, id string) error {
+	mime := detectImageMIME(b)
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
+	if !strings.HasPrefix(mime, "image/") || (err != nil && !errors.Is(err, image.ErrFormat)) {
+		return echo.NewHTTPError(http.StatusUnprocessableEntity, "can't inspect cover")
+	}
+	info := imageInfo{ID: id, MIME: mime, Width: cfg.Width, Height: cfg.Height, Size: len(b)}
+	if id != "" {
+		c.Response().Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	} else {
+		c.Response().Header().Set("Cache-Control", "private, no-cache")
+	}
+	return c.JSON(http.StatusOK, info)
 }
 
 func (m *Module) getCover(c *echo.Context) error {

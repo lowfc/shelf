@@ -202,13 +202,14 @@ async function listWith(proposals: ProposalSummary[], path = '/inbox') {
 }
 
 test('a list row shows the cover, the album, the field names and the confidence, and no pill the filter already says', async () => {
-  const w = await listWith([summary(), summary({ id: 5, changes_requested: true })])
+  const w = await listWith([summary(), summary({ id: 5, changes_requested: true, fields: [{ id: 'art', type: 'cover', action: 'replace', image: 'newhash' }] })])
   const rows = w.findAll('.ib-row')
   expect(rows[0]!.find('img').attributes('src')).toContain('/api/library/albums/7/cover')
   expect(rows[0]!.text()).toContain('Autobahn')
   expect(rows[0]!.text()).toContain('Kraftwerk · Album artists, Replace cover')
   expect(rows[0]!.text()).toContain('86%')
   expect(rows[0]!.find('.pill').exists()).toBe(false)
+  expect(rows[1]!.get('img').attributes('src')).toContain('/api/library/covers/newhash?size=')
   expect(rows[1]!.find('.pill').text()).toBe('Changes requested')
   w.unmount()
 })
@@ -582,6 +583,21 @@ test('Fields opens first and a collapsed group keeps its switch and inline edito
   expect(w.get('[aria-label="Review"]').isVisible()).toBe(true)
 })
 
+test('removal compares the revision folder image with an empty side even without image details', async () => {
+  const d = detail()
+  d.current.ops.push({ id: 'art', type: 'cover', action: 'remove' })
+  d.ops.push({ id: 'art', type: 'cover', decision: 'pending' })
+  d.summary.pending++
+  d.current.preview.folder = [{ path: 'a/CD 1/cover.jpg', before: 'disc', after: '' }, { path: 'a/cover.jpg', before: 'folder', after: '' }]
+  d.current.preview.files[0]!.cover_before = 'embedded'
+  const w = await openDetail({ '/api/inbox/proposals/4': d })
+  const comparison = w.get('.ib-comparison')
+  expect(comparison.get('img').attributes('src')).toContain('/api/library/covers/folder?size=')
+  expect(comparison.text()).toContain('Removed')
+  expect(comparison.findAll('button')).toHaveLength(1)
+  expect(w.get('img').attributes('src')).toContain('/api/library/albums/7/cover')
+})
+
 test('Files uses the selected physical preview and counts embedded and folder artwork separately', async () => {
   const d = detail()
   d.current.ops.push({ id: 'cover', type: 'cover', action: 'replace', image: 'new' })
@@ -603,20 +619,31 @@ test('Files uses the selected physical preview and counts embedded and folder ar
   expect(w.get('[aria-label="Review"]').text()).toContain('1 folder artwork change')
 })
 
-test('a changed preview blocks phone acceptance until the reviewer acknowledges the updated Files tab', async () => {
-  const updated = { ...sameOnSix(), files: [file(1, [{ key: 'DATE', before: ['2012'], after: ['2023'] }])], warnings: [], digest: 'changed' }
+test.each(['pending', 'failed', 'partial'] as const)('a changed preview refreshes %s artwork and blocks phone acceptance until acknowledgment', async (state) => {
+  const updated = { ...sameOnSix(), folder: [{ path: 'a/cover.jpg', before: 'refreshed', after: 'new' }], files: [file(1, [{ key: 'DATE', before: ['2012'], after: ['2023'] }])], warnings: [], digest: 'changed' }
   const seen = new Set<string>()
   const d = withBefore({ originaldate: six([]) })
-  d.live!.preview = { ...sameOnSix(), warnings: [] }
+  d.current.ops.push({ id: 'art', type: 'cover', action: 'replace', image: 'new' })
+  if (state === 'pending') {
+    d.ops.push({ id: 'art', type: 'cover', decision: 'pending' })
+    d.summary.pending++
+  } else {
+    d.ops.push({ id: 'art', type: 'cover', decision: 'accepted', acceptance: 8 })
+    d.summary.accepted++
+    d.acceptances.push({ id: 8, revision: 1, ops: ['art'], change_id: 3, author: 'alice', created_at: '2026-11-09T10:00:00Z',
+      outcome: { state, written: state === 'partial' ? 1 : 0 }, preview: { ...sameOnSix(), displayed_before: 'historical' } })
+  }
+  d.live!.preview = { ...sameOnSix(), displayed_before: '', warnings: [] }
   const w = await openOnPhone({
     '/api/inbox/proposals/4': d,
-    '/api/inbox/proposals/4/preview': { preview: { ...sameOnSix(), warnings: [] }, refusal: null, missing: [] },
+    '/api/inbox/proposals/4/preview': { preview: d.live!.preview, refusal: null, missing: [] },
     '/api/inbox/proposals/4/accept': (_url: string, init?: RequestInit) => {
       const { digest } = JSON.parse(init!.body as string)
       seen.add(digest)
       return new Reply(409, { code: 'preview_changed', preview: updated })
     },
   })
+  expect(w.get('.ib-comparison').text()).toContain('No cover')
   const review = w.get('[aria-label="Review"]')
   await review.get('.sun').trigger('click')
   await flushPromises()
@@ -627,10 +654,34 @@ test('a changed preview blocks phone acceptance until the reviewer acknowledges 
   const files = w.get('#panel-files')
   expect(files.text()).toContain('2023')
   await files.findAll('button').find((b) => b.text() === 'I reviewed the updated changes')!.trigger('click')
+  await w.get('#tab-fields').trigger('click')
+  expect(w.get('.ib-comparison img').attributes('src')).toContain('/covers/refreshed?')
   expect(review.get('.sun').attributes('disabled')).toBeUndefined()
   await review.get('.sun').trigger('click')
   await flushPromises()
   expect(seen).toEqual(new Set(['d', 'changed']))
+})
+
+test('pending artwork falls back to the indexed album cover when the preview only adds a file', async () => {
+  const d = detail()
+  d.album.cover_v = 'version'
+  d.current.ops.push({ id: 'art', type: 'cover', action: 'replace', image: 'new' })
+  d.ops.push({ id: 'art', type: 'cover', decision: 'pending' })
+  d.current.preview.folder = [{ path: 'a/cover.jpg', before: '', after: 'new' }]
+  const w = await openDetail({ '/api/inbox/proposals/4': d })
+  expect(w.get('.ib-comparison img').attributes('src')).toContain('/api/library/albums/7/cover?v=version')
+})
+
+test.each(['accepted', 'declined'] as const)('later revisions preserve %s artwork history without guessing', async (decision) => {
+  const d = detail()
+  d.head = 2
+  d.current.ops.push({ id: 'art', type: 'cover', action: 'replace', image: 'new' })
+  d.ops.push({ id: 'art', type: 'cover', decision, acceptance: decision === 'accepted' ? 8 : null })
+  d.acceptances.push({ id: 8, revision: 1, ops: ['art'], change_id: 3, author: 'alice', created_at: '', outcome: { state: 'done' },
+    preview: { ...sameOnSix(), displayed_before: 'original', files: [{ ...file(1, []), cover_before: 'embedded', cover_after: 'new' }], folder: [{ path: 'a/cover.jpg', before: '', after: 'new' }] } })
+  const w = await openDetail({ '/api/inbox/proposals/4': d })
+  if (decision === 'accepted') expect(w.get('.ib-comparison img').attributes('src')).toContain('/covers/original?')
+  else expect(w.get('.ib-comparison').text()).toContain('Unavailable')
 })
 
 test('a phone editor preserves ordered per-track values, artwork scope, discard and saving a revision', async () => {
@@ -638,6 +689,8 @@ test('a phone editor preserves ordered per-track values, artwork scope, discard 
   d.current.ops.push({ id: 'cover', type: 'cover', action: 'replace', image: 'new' })
   d.ops.push({ id: 'cover', type: 'cover', decision: 'pending' })
   d.summary.pending++
+  d.current.preview.folder = [{ path: 'a/cover.jpg', before: '', after: 'new' }]
+  d.current.preview.displayed_before = ''
   const submitted: unknown[] = []
   const w = await openOnPhone({
     '/api/inbox/proposals/4': d,
@@ -655,6 +708,7 @@ test('a phone editor preserves ordered per-track values, artwork scope, discard 
   await track.findAll('input')[1]!.setValue('C; D')
   await row.findAll('.ib-track')[1]!.get('button.link').trigger('click')
   const cover = w.get('[data-op="cover"]')
+  expect(cover.get('.ib-comparison').text()).toContain('No cover')
   await cover.get('.ib-label').trigger('click')
   const scope = cover.get('.ib-op-val [role="switch"]')
   await scope.trigger('click')
@@ -1427,7 +1481,7 @@ test('focus moves into Decline on open, returns on Cancel, moves to new input on
 test('clicking a cover thumbnail in InboxDiff or InboxOp opens the uncropped preview and Escape closes it', async () => {
   const p: Preview = {
     album: { id: 7, folder: 'a', title: 'Album', artist: 'Artist' },
-    files: [{ track_id: 1, path: 'a/01.flac', keys: [], cover_before: 'oldhash', cover_after: 'newhash' }],
+    files: [{ track_id: 1, path: 'a/01.flac', keys: [], cover_before: 'oldhash', cover_after: 'embedded' }],
     folder: [{ path: 'a/cover.jpg', before: '', after: 'newhash' }],
     warnings: [],
     digest: 'cov',
@@ -1453,12 +1507,19 @@ test('clicking a cover thumbnail in InboxDiff or InboxOp opens the uncropped pre
   d.current.ops = [{ id: 'cover', type: 'cover', action: 'replace', image: 'newhash' }]
   d.ops = [{ id: 'cover', type: 'cover', decision: 'pending' }]
   d.summary = { pending: 1, accepted: 0, declined: 0, superseded: 0 }
-  stubApi({ '/api/inbox/proposals/4/preview': { preview: p, refusal: null, missing: [] }, '/api/inbox/proposals/4': d })
+  d.live = { preview: p, refusal: null, op_stale: {} }
+  stubApi({
+    '/api/library/covers/oldhash/info': { width: 400, height: 300, mime: 'image/jpeg', size: 80000 },
+    '/api/library/covers/newhash/info': { width: 1200, height: 1200, mime: 'image/png', size: 2000000 },
+    '/api/inbox/proposals/4/preview': { preview: p, refusal: null, missing: [] }, '/api/inbox/proposals/4': d })
   const router = createAppRouter(createMemoryHistory())
   await router.push('/inbox/4')
   await useInbox().open(4)
   const wd = mount(InboxDetail, { attachTo: document.body, global: { plugins: [router] } })
   await flushPromises()
+  expect(wd.get('img').attributes('src')).toContain('/api/library/covers/newhash?size=')
+  expect(wd.get('button[aria-label="Inspect Replace cover, before"] img').attributes('src')).toContain('/api/library/covers/oldhash?size=')
+  for (const caption of ['400 × 300', 'JPEG · 80 KB', '1200 × 1200', 'PNG · 2 MB']) expect(wd.get('.ib-comparison').text()).toContain(caption)
   await wd.get('.ib-op .ib-label').trigger('click')
   await flushPromises()
   const opThumb = wd.get('button[aria-label="Inspect Replace cover, after"]')

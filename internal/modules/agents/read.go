@@ -54,6 +54,9 @@ func (m *Module) reviewBase(c *echo.Context) string { return m.serverOrigin(c) +
 
 func previewImages(p libraryport.Preview) []string {
 	set := map[string]bool{}
+	if p.DisplayedBefore != nil {
+		set[*p.DisplayedBefore] = true
+	}
 	for _, f := range p.Files {
 		set[f.CoverBefore], set[f.CoverAfter] = true, true
 	}
@@ -512,6 +515,7 @@ func (m *Module) listProposals(c *echo.Context) error {
 		Field  string `json:"field,omitempty"`
 		TagKey string `json:"tag_key,omitempty"`
 		Action string `json:"action,omitempty"`
+		Image  string `json:"image,omitempty"`
 		Tracks []struct {
 			TrackID int64 `json:"track_id"`
 		} `json:"tracks,omitempty"`
@@ -589,7 +593,7 @@ func (m *Module) listProposals(c *echo.Context) error {
 			if !slices.Contains(kinds, op.Type) {
 				kinds = append(kinds, op.Type)
 			}
-			fields[j] = Op{ID: op.ID, Type: op.Type, Field: op.Field, TagKey: op.TagKey, Action: op.Action}
+			fields[j] = Op{ID: op.ID, Type: op.Type, Field: op.Field, TagKey: op.TagKey, Action: op.Action, Image: op.Image}
 		}
 		albumObj := map[string]any{"id": row.AlbumID, "current_id": currentIDs[i], "folder": row.Folder, "title": row.Title, "artist": row.Artist}
 		if cv := coverVs[currentIDs[i]]; cv != "" {

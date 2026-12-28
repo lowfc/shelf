@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -276,6 +277,11 @@ func TestRealLibraryProposalAcceptAndArtwork(t *testing.T) {
 	album, _ = r.lib.Port().Album(r.ctx, r.album.ID)
 	covProp := r.propose("Artwork", "More precise genre", []BaseTrack{{TrackID: album.Tracks[0].ID, Revision: album.Tracks[0].Revision}},
 		[]Op{{ID: "cover", Type: "cover", Action: "replace", Image: img.ID}})
+	list := r.call(t, "GET", "/api/inbox/proposals?state=pending", nil, false)
+	want(t, list, 200)
+	if !strings.Contains(list.Body.String(), `"image":"`+img.ID+`"`) {
+		t.Fatal("proposal list missing proposed cover")
+	}
 	r.acceptAndWait(covProp, []string{"cover"}, "real-cover")
 	if stored, err := os.ReadFile(filepath.Join(dir, "cover.png")); err != nil || !bytes.Equal(stored, imgBytes) {
 		t.Fatalf("accepted artwork missing: %v", err)
@@ -472,7 +478,20 @@ func TestPartialCoverRemovalMultiPictureAndQueuedUndo(t *testing.T) {
 			path := fmt.Sprintf("/api/inbox/proposals/%d", propID)
 			change1 := r.acceptAndWait(propID, []string{"cover"}, "cover-1")
 
-			if err := taglib.WriteImageOptions(t2, pic1, 0, tc.picType, "", "image/png"); err != nil {
+			// The Save starts an index walk. Publish the restored fixture atomically
+			// so the walk never sees a partially rewritten track.
+			restored := filepath.Join(filepath.Dir(t2), ".restore-"+tc.ext+".tmp")
+			audio, err := os.ReadFile(t2)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(restored, audio, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := taglib.WriteImageOptions(restored, pic1, 0, tc.picType, "", "image/png"); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(restored, t2); err != nil {
 				t.Fatal(err)
 			}
 			r.markPartial(change1, track2Name+": locked", "%"+track2Name)

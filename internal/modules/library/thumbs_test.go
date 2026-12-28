@@ -59,6 +59,9 @@ func TestCoverThumbnailsETagAndVersioning(t *testing.T) {
 
 	// While the cover file is inside the racily-clean ctime window, responses
 	// use content-addressed ETags and private, no-cache instead of immutable.
+	if rec := r.do(http.MethodGet, "/api/library/albums/"+itoa(al.ID)+"/cover/info"); rec.Code != 200 || decode[imageInfo](t, rec).Width == 0 {
+		t.Fatal("missing album artwork info")
+	}
 	young := r.doHeaders(http.MethodGet, "/api/library/albums/"+itoa(al.ID)+"/cover?size=100&v="+al.CoverV, nil)
 	if young.Code != http.StatusOK || young.Header().Get("Cache-Control") != "private, no-cache" {
 		t.Fatalf("young thumb: code=%d cc=%q", young.Code, young.Header().Get("Cache-Control"))
@@ -438,6 +441,10 @@ func TestStoredGIFThumbnailIfNoneMatchWildcardUsesFallbackHeaders(t *testing.T) 
 	id, err := r.m.covers.put(buf.Bytes())
 	if err != nil {
 		t.Fatal(err)
+	}
+	info := decode[imageInfo](t, r.do(http.MethodGet, "/api/library/covers/"+id+"/info"))
+	if info.Width != 16 || info.Height != 16 || info.MIME != "image/gif" || info.Size != buf.Len() {
+		t.Fatalf("GIF info %+v", info)
 	}
 	rec := r.doHeaders(http.MethodGet, "/api/library/covers/"+id+"?size=128", map[string]string{"If-None-Match": "*"})
 	if rec.Code != http.StatusNotModified {

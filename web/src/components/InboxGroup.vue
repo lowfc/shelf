@@ -2,10 +2,10 @@
 import { computed, effectScope, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, type EffectScope } from 'vue'
 import type { Op, TagOp } from '../api/agents'
 import { count } from '../lib/format'
-import { coverSrc, decidedLine, decisionClass, decisionWord, fieldGroup, isLong, opLabel, opName, trackLabel, wasLine } from '../lib/inbox'
+import { beforeCover, coverSrc, decidedLine, decisionClass, decisionWord, fieldGroup, isLong, opLabel, opName, trackLabel, wasLine } from '../lib/inbox'
 import { fieldNote, inboxNotes } from '../lib/notes'
 import { held, retryable, selectable, useInbox } from '../stores/inbox'
-import Cover from './Cover.vue'
+import InboxArtwork from './InboxArtwork.vue'
 import Icon from './Icon.vue'
 import InboxCoverDialog from './InboxCoverDialog.vue'
 import InboxValues from './InboxValues.vue'
@@ -106,7 +106,7 @@ function makeRow(id: string) {
       : !isSplit && lists.length > 1 ? `${shown(lists[0]?.values ?? [])}, and ${count(lists.length - 1, 'other list')}` : isSplit ? count(tracks.length, 'track') : shown(lists[0]?.values ?? [])
     const wasAll = was(op.id, tracks.map((t) => t.track_id))
     const phoneState = !tag ? scope : (() => { const v = spread ? count(lists.length, isSplit ? 'track' : 'list') : proposed; return wasAll ? `${v}, ${wasAll.replace(/^Was /, 'was ')}` : v })()
-    return { op, dec, pending, retry, partialRetry, canPick, picked, stale, conflict, edited, label, note, linked, crossLinks, tag, tracks, isSplit, lists, spread, visibleLists, dropped, scope, proposed, wasAll, phoneState }
+    return { op, dec, acc, pending, retry, partialRetry, canPick, picked, stale, conflict, edited, label, note, linked, crossLinks, tag, tracks, isSplit, lists, spread, visibleLists, dropped, scope, proposed, wasAll, phoneState }
   })
 }
 const rowScopes = new Map<string, { scope: EffectScope; view: ReturnType<typeof makeRow> }>()
@@ -155,6 +155,10 @@ const rows = computed(() => props.ops.map((op) => rowView(op.id).value))
             <span v-if="!phone && r.dec && !r.pending" class="pill" :class="r.retry ? (r.partialRetry ? 'partial' : 'failed') : decisionClass(r.dec.decision)">{{ r.retry ? 'Retry available' : decisionWord(r.dec.decision) }}</span>
           </div>
         </div>
+        <div v-if="r.op.type === 'cover'" class="ib-comparison">
+          <InboxArtwork side="Before" :url="beforeCover(d, r.pending, r.acc, r.picked ? inbox.preview : null)" :label="r.label" @inspect="openArt" />
+          <InboxArtwork side="After" :url="coverSrc(r.op.image ?? '')" :label="r.label" @inspect="openArt" />
+        </div>
         <div v-if="open[r.op.id]" class="ib-op-val col g8">
           <p v-if="r.conflict" class="bad-text sm" role="alert">Your draft for {{ r.conflict.originalLabel }} no longer matches this field ({{ r.conflict.reason }}).<template v-if="r.conflict.text"> Draft: <span class="mono">{{ r.conflict.text }}</span>.</template> <button type="button" class="link sm" @click="inbox.discard(r.conflict.opId)">Discard {{ r.conflict.originalLabel }} draft</button></p>
           <p v-if="r.linked.length" class="t2 sm">Goes with <template v-for="(other, i) in r.linked" :key="other.id">{{ i ? ', ' : '' }}<button v-if="r.crossLinks.includes(other)" type="button" class="link sm" @click="emit('reveal', other.id)">{{ opLabel(other) }}</button><template v-else>{{ opLabel(other) }}</template></template>.</p>
@@ -176,7 +180,6 @@ const rows = computed(() => props.ops.map((op) => rowView(op.id).value))
             <button v-if="r.lists.length > r.visibleLists.length" type="button" class="link sm" @click="showMore[r.op.id] = true">Show {{ count(r.lists.length - r.visibleLists.length, r.isSplit ? 'more track' : 'more list') }}</button>
           </template>
           <template v-else-if="r.op.type === 'cover' && r.op.action === 'replace'">
-            <button v-if="r.op.image" type="button" class="ib-cover-btn" :aria-label="`Inspect ${r.label}, after`" @click="openArt(coverSrc(r.op.image), `${r.label}, after`, $event)"><Cover :url="coverSrc(r.op.image)" :size="72" /></button>
             <button v-if="r.pending && !r.conflict" type="button" class="rocker flat" role="switch" :aria-checked="inbox.everyTrack(r.op)" @click="inbox.setEveryTrack(r.op.id, !inbox.everyTrack(r.op))"><span class="rk" aria-hidden="true"><span class="rk-case"><span class="rk-paddle"></span></span></span><span class="rk-name">Embed in every track</span></button>
           </template>
           <p v-if="r.dec && decidedLine(r.dec)" class="t2 sm">{{ decidedLine(r.dec) }}. <template v-if="r.retry">{{ r.partialRetry ? 'The write only updated some files. You can retry this field for the remaining files.' : 'The write failed before any files were written. You can retry this field.' }}</template></p>
@@ -212,7 +215,7 @@ rect.ib-cable-c { fill: var(--red); stroke: var(--ink); pointer-events: auto; cu
 .rs .ib-op-val { align-items: flex-start; padding-bottom: 12px; min-width: 0; overflow-wrap: anywhere; } .rs .ib-op-val > div { width: 100%; min-width: 0; }
 .rs .ib-track { padding-left: 10px; border-left: 2px solid var(--line); } .rs .ib-track-head { align-items: flex-start; } .rs .ib-track-head button { flex: none; }
 .rs .ib-wrap, .rs .ib-value { white-space: pre-wrap; } .rs .ib-wrap { overflow-wrap: anywhere; }
-.rs .ib-cover-btn { display: inline-flex; padding: 0; border: 0; border-radius: 3px; background: none; cursor: zoom-in; } .rs .ib-cover-btn:hover .cv { filter: brightness(1.08); }
+.rs .ib-comparison { display: flex; flex-wrap: wrap; gap: 16px; padding-bottom: 12px; }
 .rs .ib-op.phone { padding: 0 10px; } .rs .ib-op.phone .ib-op-row { grid-template-columns: minmax(0, 1fr) auto; min-height: 71px; } .rs .ib-op.phone .rk-state { white-space: nowrap; }
 @media (max-width: 719px) { .rs .ib-fold, .rs .ib-group-head .rocker { min-height: 44px; } .rs .ib-fold .low { display: block; margin-left: 0; } .rs .ib-group-head { padding-left: 8px; } }
 </style>

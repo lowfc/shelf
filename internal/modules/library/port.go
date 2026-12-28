@@ -12,6 +12,7 @@ import (
 	"image"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -768,6 +769,28 @@ func (p port) planOne(ctx context.Context, r libraryport.PlanRequest, cache *pla
 	preview, err := m.preview(ps, byID, cache.reads)
 	if err != nil {
 		return libraryport.Plan{}, err
+	}
+	// A replacement can supersede folder.jpg without writing it. A removal
+	// only affects the artwork in the diff.
+	if r.Cover != nil && !r.Cover.Remove && !slices.ContainsFunc(preview.Folder, func(c libraryport.PreviewCover) bool {
+		return c.Before != "" && path.Dir(c.Path) == row.Folder
+	}) {
+		b := m.shownCover(row.Folder, files)
+		hash := coverHash(b)
+		hasBefore := slices.ContainsFunc(preview.Folder, func(c libraryport.PreviewCover) bool { return c.Before != "" }) ||
+			slices.ContainsFunc(preview.Files, func(f libraryport.PreviewFile) bool { return f.CoverBefore != "" })
+		// After a partial write, the first track may already have the resized artwork.
+		matches := hash == r.Cover.Image || slices.ContainsFunc(preview.Files, func(f libraryport.PreviewFile) bool {
+			return f.CoverAfter == hash
+		})
+		if !hasBefore || (hash != "" && !matches) {
+			if hash != "" {
+				if err := m.keepPreviewCover(b); err != nil {
+					return libraryport.Plan{}, err
+				}
+			}
+			preview.DisplayedBefore = &hash
+		}
 	}
 	stored, err := json.Marshal(portStored{AlbumID: row.ID, Folder: row.Folder, Title: row.Title, Artist: row.Artist, Change: ps.stored})
 	if err != nil {

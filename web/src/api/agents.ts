@@ -11,7 +11,7 @@ export type { KeyChange, SaveWarning as Warning }
 export interface InboxInfo { pending: number; pending_rules?: number; changes_requested: number; connections: number; accounts: 'simple' | 'none'; can_create_connections: boolean }
 export interface ProposalAlbum { id: number; folder: string; title: string; artist: string; current_id?: number; cover_v?: string }
 export interface DecisionCounts { pending: number; accepted: number; declined: number; superseded: number }
-export interface OpName { id: string; type: 'tag' | 'cover'; field?: string; tag_key?: string; action?: 'replace' | 'remove' }
+export interface OpName { id: string; type: 'tag' | 'cover'; field?: string; tag_key?: string; action?: 'replace' | 'remove'; image?: string }
 export interface ProposalSummary {
   id: number; state: ProposalState; changes_requested: boolean; title: string; album: ProposalAlbum
   connection: { id: number; name: string }; kinds: string[]; fields?: OpName[]; confidence?: number | null
@@ -25,7 +25,7 @@ export type Op = TagOp | CoverOp
 
 export interface PreviewFile { track_id: number; path: string; keys: KeyChange[]; cover_before: string; cover_after: string }
 export interface PreviewCover { path: string; before: string; after: string }
-export interface Preview { album: Pick<ProposalAlbum, 'id' | 'folder' | 'title' | 'artist'>; files: PreviewFile[]; folder: PreviewCover[]; warnings: SaveWarning[]; digest: string }
+export interface Preview { displayed_before?: string; album: Pick<ProposalAlbum, 'id' | 'folder' | 'title' | 'artist'>; files: PreviewFile[]; folder: PreviewCover[]; warnings: SaveWarning[]; digest: string }
 export interface Refusal { error: string; reason: string; track_id?: number }
 export interface Evidence { url?: string; kind: string; text?: string; source?: string; field?: string; anchor?: string; key?: string; change?: number; event?: number; [extra: string]: unknown }
 export interface RevisionInfo { revision: number; author_kind: 'agent' | 'user'; author: string; created_at: string }

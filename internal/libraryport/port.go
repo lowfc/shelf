@@ -169,10 +169,12 @@ type Plan struct {
 	Stored json.RawMessage
 }
 type Preview struct {
-	Album    PreviewAlbum   `json:"album"`
-	Files    []PreviewFile  `json:"files"`    // sorted by path
-	Folder   []PreviewCover `json:"folder"`   // folder cover files, sorted by path
-	Warnings []Warning      `json:"warnings"` // sorted by kind
+	// DisplayedBefore records artwork omitted by the diff. Empty means no image, nil means unknown.
+	DisplayedBefore *string        `json:"displayed_before,omitempty"`
+	Album           PreviewAlbum   `json:"album"`
+	Files           []PreviewFile  `json:"files"`    // sorted by path
+	Folder          []PreviewCover `json:"folder"`   // folder cover files, sorted by path
+	Warnings        []Warning      `json:"warnings"` // sorted by kind
 	// Digest is the hex SHA-256 of the canonical JSON of Album.ID-free
 	// content: files, folder and warnings. Revisions are excluded, so an
 	// unrelated write leaves it unchanged.

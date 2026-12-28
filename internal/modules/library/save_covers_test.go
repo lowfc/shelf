@@ -527,6 +527,24 @@ func TestCoversAndUploads(t *testing.T) {
 		if rec := r.do(http.MethodGet, "/api/library/covers/"+info.ID); rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), big) || rec.Header().Get("Content-Type") != "image/jpeg" {
 			t.Fatalf("get: %d", rec.Code)
 		}
+		rec := r.do(http.MethodGet, "/api/library/covers/"+info.ID+"/info")
+		var got imageInfo
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &got) != nil || got != info {
+			t.Fatalf("cover info: %d %+v", rec.Code, got)
+		}
+		if rec.Header().Get("Cache-Control") != "private, max-age=31536000, immutable" {
+			t.Fatal("missing immutable cache header")
+		}
+		bad, err := r.m.covers.put([]byte("invalid"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rec := r.do(http.MethodGet, "/api/library/covers/"+bad+"/info"); rec.Code != 422 {
+			t.Fatalf("invalid cover: %d", rec.Code)
+		}
+		if rec := r.do(http.MethodGet, "/api/library/covers/"+strings.Repeat("0", 64)+"/info"); rec.Code != 404 {
+			t.Fatalf("missing cover info: %d", rec.Code)
+		}
 		for name, b := range map[string][]byte{"text": []byte("hello"), "half JPEG": big[:200], "GIF": []byte("GIF89a....")} {
 			if rec := r.raw(http.MethodPost, "/api/library/covers", b); rec.Code != http.StatusUnprocessableEntity {
 				t.Errorf("%s: %d", name, rec.Code)

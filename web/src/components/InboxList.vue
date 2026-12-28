@@ -3,9 +3,8 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { Op, ProposalSummary } from '../api/agents'
 import { useMinute, usePhone } from '../lib/async'
-import { albumCoverUrl } from '../lib/covers'
 import { finishedAt } from '../lib/format'
-import { opLabel, stateClass, stateWord, summaryText } from '../lib/inbox'
+import { opLabel, proposalCover, stateClass, stateWord, summaryText } from '../lib/inbox'
 import { blurInside, stepList } from '../lib/keys'
 import { inboxNotes } from '../lib/notes'
 import { useAgents } from '../stores/agents'
@@ -47,7 +46,7 @@ const submitSearch = () => {
 const clearSearch = () => { clearTimeout(searchTimer); searchTimer = undefined; searchText.value = ''; set({ q: '' }, true) }
 onBeforeUnmount(() => { clearTimeout(searchTimer); searchTimer = undefined })
 const albumName = computed(() => { const a = inbox.proposals.find((p) => p.album.id === inbox.filters.album || p.album.current_id === inbox.filters.album)?.album; return a ? `${a.title} · ${a.artist}` : `Album ${inbox.filters.album}` })
-const cover = (p: ProposalSummary) => albumCoverUrl(p.album.current_id, p.album.cover_v)
+const cover = (p: ProposalSummary) => proposalCover(p.album, p.fields)
 const second = (p: ProposalSummary) => [p.album.artist, [...new Set((p.fields ?? []).map((f) => opLabel(f as Op)))].join(', ') || summaryText(p.summary)].filter(Boolean).join(' · ')
 const pill = (p: ProposalSummary) => inbox.filters.state === 'all' || (p.state === 'pending' && p.changes_requested)
 function syncSelected() {

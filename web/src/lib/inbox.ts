@@ -1,4 +1,5 @@
 import type { Acceptance, Decision, MemoryEvidence, Op, OpDecision, OpName, Preview, ProposalDetail, ProposalEvent, ProposalState, ProposalSummary } from '../api/agents'
+import { albumCoverUrl } from './covers'
 import { baseName, sameList } from './async'
 import { fieldLabel } from './tags'
 
@@ -68,6 +69,22 @@ export function eventLine(e: ProposalEvent, ops: Op[] = [], decisions: OpDecisio
 }
 export const decidedLine = (op: OpDecision) => op.decision === 'pending' || !op.decided_by ? '' : `${decisionWord(op.decision)} by ${op.decided_by}${op.decided_rev ? ` at revision ${op.decided_rev}` : ''}`
 export const evidenceText = (e: MemoryEvidence) => e.proposal != null ? `Proposal ${e.proposal}` : e.event != null ? `Event ${e.event}` : e.change != null ? `Library change ${e.change}` : e.note ?? JSON.stringify(e)
+export function proposalCover(album: ProposalSummary['album'], ops: OpName[] = []) {
+  const image = ops.find((op) => op.type === 'cover' && op.action === 'replace')?.image
+  return image ? coverSrc(image) : albumCoverUrl(album.current_id, album.cover_v)
+}
+
+export function beforeCover(detail: ProposalDetail, pending: boolean, acceptance?: Acceptance, selected?: Preview | null) {
+  const hasArtwork = selected && (selected.displayed_before !== undefined || selected.folder.length || selected.files.some((f) => f.cover_before || f.cover_after))
+  const preview = hasArtwork ? selected : acceptance?.preview ?? (pending ? detail.live?.preview : null) ?? detail.current.preview
+  const root = preview.folder.find((c) => c.before && c.path.slice(0, c.path.lastIndexOf('/') + 1) === preview.album.folder + '/')
+  const hash = root?.before || preview.displayed_before || preview.folder.find((c) => c.before)?.before || preview.files.find((f) => f.cover_before)?.cover_before
+  if (hash) return coverSrc(hash)
+  if (preview.displayed_before !== undefined) return coverSrc(preview.displayed_before)
+  if (pending && detail.album.cover_v) return albumCoverUrl(detail.album.current_id, detail.album.cover_v)
+  return undefined
+}
+
 export const coverSrc = (hash: string) => (hash ? `/api/library/covers/${encodeURIComponent(hash)}` : '')
 export function shortPaths(paths: string[]): Record<string, string> {
   const unique = [...new Set(paths)], split = unique.map((p) => p.split('/').filter(Boolean)), depth = new Array<number>(unique.length).fill(1)

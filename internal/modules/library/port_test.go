@@ -269,6 +269,77 @@ func TestPortPlanRefusalsAndWarnings(t *testing.T) {
 	}
 }
 
+func TestPreviewUnchangedArtwork(t *testing.T) {
+	for _, kind := range []string{"folder", "mixed", "same folder", "embedded", "absent"} {
+		t.Run(kind, func(t *testing.T) {
+			r := newRig(t)
+			path := r.add("folk/Blue/01.flac", "track.flac", blue("1", nil))
+			img := jpegOf(t, 50, 50)
+			var before []byte
+			switch kind {
+			case "folder", "mixed", "same folder":
+				before = jpegOf(t, 90, 90)
+				if kind == "same folder" {
+					before = img
+				}
+				if kind != "folder" {
+					embedCover(t, path, jpegOf(t, 40, 40))
+				}
+				if err := os.WriteFile(filepath.Join(filepath.Dir(path), "folder.jpg"), before, 0644); err != nil {
+					t.Fatal(err)
+				}
+			case "embedded":
+				before = img
+				embedCover(t, path, before)
+			}
+			r.walk()
+			id := portTrackIDs(t, r, r.albums("").Albums[0].ID)[0]
+			up := r.upload(img)
+			plan := r.plan(libraryport.PlanRequest{Files: []libraryport.PlanFile{{TrackID: id}}, Cover: &libraryport.PlanCover{Image: up.ID}})
+			if kind == "mixed" || kind == "same folder" {
+				if len(plan.Preview.Files) != 1 || plan.Preview.Files[0].CoverBefore == "" {
+					t.Fatal("missing embedded change")
+				}
+				remove := r.plan(libraryport.PlanRequest{Files: []libraryport.PlanFile{{TrackID: id}}, Cover: &libraryport.PlanCover{Remove: true}})
+				if remove.Preview.DisplayedBefore != nil || len(remove.Preview.Files) != 1 {
+					t.Fatal("removal should show only the embedded change")
+				}
+			}
+			if kind == "same folder" {
+				if plan.Preview.DisplayedBefore != nil {
+					t.Fatal("unchanged displayed image masks embedded change")
+				}
+				return
+			}
+			if got := plan.Preview.DisplayedBefore; got == nil || *got != coverHash(before) {
+				t.Fatalf("before %v, plan %+v", got, plan.Preview)
+			}
+		})
+	}
+}
+
+func TestPreviewRetryWithResizedArtwork(t *testing.T) {
+	r := newRig(t)
+	first := r.add("folk/Blue/01.flac", "track.flac", blue("1", nil))
+	second := r.add("folk/Blue/02.flac", "track.flac", blue("2", nil))
+	full := jpegOf(t, 1400, 1400)
+	resized, err := embedded(full)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := jpegOf(t, 40, 40)
+	embedCover(t, first, resized)
+	embedCover(t, second, old)
+	r.walk()
+	id := portTrackIDs(t, r, r.albums("").Albums[0].ID)[0]
+	up := r.upload(full)
+	plan := r.plan(libraryport.PlanRequest{Files: []libraryport.PlanFile{{TrackID: id}}, Cover: &libraryport.PlanCover{Image: up.ID}})
+	pv := plan.Preview
+	if pv.DisplayedBefore != nil || len(pv.Files) != 1 || pv.Files[0].CoverBefore != hashOf(old) || pv.Files[0].CoverAfter != hashOf(resized) || pv.Files[0].CoverAfter == up.ID {
+		t.Fatalf("retry should compare the remaining track: %+v", pv)
+	}
+}
+
 func TestPortCoversPinsAndRetention(t *testing.T) {
 	r := newRig(t)
 	p1 := r.add("folk/Blue/01.flac", "track.flac", blue("1", nil))

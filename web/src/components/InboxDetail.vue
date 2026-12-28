@@ -3,9 +3,8 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import type { Acceptance, Evidence } from '../api/agents'
 import { useMinute } from '../lib/async'
-import { albumCoverUrl } from '../lib/covers'
 import { ago, count } from '../lib/format'
-import { eventLine, fieldGroup, fieldGroups, opName, stateClass, stateWord } from '../lib/inbox'
+import { eventLine, fieldGroup, fieldGroups, opName, proposalCover, stateClass, stateWord } from '../lib/inbox'
 import { matchKey } from '../lib/keys'
 import { inboxNotes, reviewNote } from '../lib/notes'
 import { fieldLabel } from '../lib/tags'
@@ -61,7 +60,7 @@ const saveValues = () => !!bar.value?.saveValues()
 const discardValues = () => !!bar.value?.discardValues()
 defineExpose({ openFiles, focusHeading, chooseTab, toggleAllFields, toggleFold, focusReply, openAlbum, accept: acceptProposal, openDecline, cancelDecline, saveValues, discardValues })
 
-const albumId = computed(() => d.value?.album.current_id ?? 0), cover = computed(() => albumCoverUrl(albumId.value, d.value?.album.cover_v))
+const albumId = computed(() => d.value?.album.current_id ?? 0), cover = computed(() => d.value ? proposalCover(d.value.album, d.value.current.ops) : '')
 const head = computed(() => d.value?.revisions.find((r) => r.revision === d.value?.head))
 const hasPending = computed(() => (d.value?.summary.pending ?? 0) > 0 && d.value?.state !== 'withdrawn')
 const ops = computed(() => (d.value ? ordered(d.value.current.ops).filter((o) => !held(d.value!, o.id)) : []))

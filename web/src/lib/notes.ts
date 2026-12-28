@@ -19,6 +19,8 @@ const fields: Record<string, string> = {
   releasetype: 'First the primary type, then any secondary types, one per value. Navidrome splits a single value on commas.',
 }
 const issues: Record<string, string> = {
+  guide_albumartists: 'ALBUMARTISTS stores each album artist separately while ALBUMARTIST keeps the display credit.',
+  guide_replaygain: 'Players can use track gain to even out volume between songs.',
   missing_tag: 'Without it Navidrome shows a placeholder or the file name.',
   split_album: 'Navidrome groups by tags, so tracks that differ in Album or Album Artist show as two albums.',
   values_differ: 'These fields should match on every track of an album.',

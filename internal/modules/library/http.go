@@ -150,10 +150,10 @@ func (m *Module) list(c *echo.Context) error {
 	}
 	switch s := c.QueryParam("sort"); s {
 	case "":
-	case "album", "artist", "year", "added":
+	case "album", "artist", "year", "added", "problems":
 		q.Sort = s
 	default:
-		return echo.NewHTTPError(http.StatusBadRequest, "sort must be album, artist, year or added")
+		return echo.NewHTTPError(http.StatusBadRequest, "sort must be album, artist, year, added or problems")
 	}
 	switch o := c.QueryParam("order"); o {
 	case "", "asc":
@@ -206,6 +206,7 @@ type sourceCountJSON struct {
 type filtersJSON struct {
 	Albums   int               `json:"albums"`
 	Issues   int               `json:"issues"`
+	Guide    int               `json:"guide"`
 	NoMBID   int               `json:"no_mbid"`
 	Kinds    []countJSON       `json:"kinds"`
 	Folders  []countJSON       `json:"folders"`
@@ -235,7 +236,7 @@ func (m *Module) filters(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	out := filtersJSON{Albums: n.Albums, Issues: n.Issues, NoMBID: n.NoMBID, Kinds: []countJSON{}, Folders: []countJSON{},
+	out := filtersJSON{Albums: n.Albums, Issues: n.Issues, Guide: n.Guide, NoMBID: n.NoMBID, Kinds: []countJSON{}, Folders: []countJSON{},
 		Sources: []sourceCountJSON{}, NoSource: n.Sources[""], Types: []countJSON{}}
 	for _, s := range sourcesOf(m.sources) {
 		if a := n.Sources[s.id]; a > 0 {

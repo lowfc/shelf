@@ -168,7 +168,7 @@ export function tagRows(tracks: LibraryTrack[], stage: Stage, known: KnownField[
 const releaseId = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
 export const pastedRelease = (value: string) => releaseId.exec(value)?.[0].toLowerCase() ?? null
 export const tagKey = (typed: string) => typed.trim().toUpperCase()
-export const isGuide = (kind: string) => kind.startsWith('guide_')
+export const isGuide = (kind: string) => kind === 'no_releasedate' || kind.startsWith('guide_')
 export const wasText = (w?: { values: string[]; mixed?: boolean } | null) => (!w ? '' : w.mixed ? 'Was mixed' : w.values.length ? `Was ${w.values.join(', ')}` : 'Was empty')
 
 const issuesMeta: Record<string, [string, (n: string) => string]> = {
@@ -183,7 +183,8 @@ const issuesMeta: Record<string, [string, (n: string) => string]> = {
   two_releases: ['IDs from two releases', () => 'The tracks hold MusicBrainz IDs of two releases.'],
   no_cover: ['No cover', () => 'Open the cover to add one.'],
   bad_cover: ['Damaged cover', () => "ffmpeg can't read it. Repair stages a clean copy."],
-  guide_albumartists: ['No ALBUMARTISTS', (n) => n], guide_replaygain: ['No ReplayGain', (n) => n],
+  guide_albumartists: ['No ALBUMARTISTS', () => 'At least one track lacks separate album artist names.'],
+  guide_replaygain: ['No ReplayGain', () => 'At least one track has no ReplayGain or R128 track gain.'],
 }
 export const issueName = (kind: string) => issuesMeta[kind]?.[0] ?? kind
 export const issueDetail = (i: LibraryIssue) => { const n = (i.fields ?? []).map(fieldLabel).join(', '); return issuesMeta[i.kind]?.[1](n) ?? n }

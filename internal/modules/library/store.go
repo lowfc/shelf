@@ -192,8 +192,12 @@ func (s store) saveAlbums(ctx context.Context, albums []*album) error {
 			if err != nil {
 				return err
 			}
+			problems := 0
 			kinds := ","
 			for _, is := range a.Issues {
+				if !is.Kind.Guide() {
+					problems++
+				}
 				kinds += string(is.Kind) + ","
 			}
 			types := ","
@@ -207,16 +211,16 @@ func (s store) saveAlbums(ctx context.Context, albums []*album) error {
 			var id int64
 			err = tx.GetContext(ctx, &id, `INSERT INTO library_albums
 				(folder, nd_id, title, artist, year, tracks, quality, length_ms, size, added_at, has_mbid, lamp, issues, kinds, search,
-				source, source_info, types, genres, cover_v)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				source, source_info, types, genres, cover_v, problems)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT (folder, nd_id) DO UPDATE SET title = excluded.title, artist = excluded.artist, year = excluded.year,
 					tracks = excluded.tracks, quality = excluded.quality, length_ms = excluded.length_ms, size = excluded.size,
 					added_at = excluded.added_at, has_mbid = excluded.has_mbid, lamp = excluded.lamp, issues = excluded.issues,
 					kinds = excluded.kinds, search = excluded.search, source = excluded.source, source_info = excluded.source_info,
-					types = excluded.types, genres = excluded.genres, cover_v = excluded.cover_v
+					types = excluded.types, genres = excluded.genres, cover_v = excluded.cover_v, problems = excluded.problems
 				RETURNING id`,
 				a.Folder, a.AlbumID, a.Title, a.Artist, a.Year, len(a.Files), a.Quality, a.LengthMS, a.Size, db.At(a.Added),
-				a.HasMBID, a.lamp(), string(issues), kinds, searchText(a.Title, a.Artist, a.Folder), a.Source.ID, string(src), types, string(genres), a.CoverV)
+				a.HasMBID, problems > 0, string(issues), kinds, searchText(a.Title, a.Artist, a.Folder), a.Source.ID, string(src), types, string(genres), a.CoverV, problems)
 			if err != nil {
 				return fmt.Errorf("library: save album %s: %w", a.Folder, err)
 			}
@@ -312,7 +316,7 @@ type listQuery struct {
 	Folder string // top folder, such as "qobuz"
 	Source string // source ID, or "none"
 	Type   string // release type, lower case, or "none"
-	Sort   string // "album", "artist", "year" or "added"
+	Sort   string // "album", "artist", "year", "added" or "problems"
 	Desc   bool
 	Limit  int
 	Offset int
@@ -323,10 +327,11 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 func like(s string) string { return likeEscaper.Replace(s) }
 
 var albumOrders = map[string]string{
-	"album":  "title COLLATE NOCASE %[1]s, artist COLLATE NOCASE %[1]s",
-	"artist": "artist COLLATE NOCASE %[1]s, year %[1]s, title COLLATE NOCASE %[1]s",
-	"year":   "year %[1]s, artist COLLATE NOCASE %[1]s, title COLLATE NOCASE %[1]s",
-	"added":  "added_at %[1]s, folder %[1]s",
+	"problems": "problems %[1]s, title COLLATE NOCASE ASC, artist COLLATE NOCASE ASC",
+	"album":    "title COLLATE NOCASE %[1]s, artist COLLATE NOCASE %[1]s",
+	"artist":   "artist COLLATE NOCASE %[1]s, year %[1]s, title COLLATE NOCASE %[1]s",
+	"year":     "year %[1]s, artist COLLATE NOCASE %[1]s, title COLLATE NOCASE %[1]s",
+	"added":    "added_at %[1]s, folder %[1]s",
 }
 
 func (s store) albums(ctx context.Context, q listQuery) ([]albumRow, int, error) {
@@ -344,7 +349,7 @@ func (s store) albums(ctx context.Context, q listQuery) ([]albumRow, int, error)
 	case "issues":
 		add(`lamp = 1`)
 	case "guide":
-		add(`kinds LIKE '%,guide\_%' ESCAPE '\'`)
+		add(`(instr(kinds, ',no_releasedate,') > 0 OR kinds LIKE '%,guide\_%' ESCAPE '\')`)
 	case "no_mbid":
 		add(`has_mbid = 0`)
 	default:
@@ -400,6 +405,7 @@ func (s store) folderAlbums(ctx context.Context, folder string) ([]albumRow, err
 // counts are the numbers the filter menu and genre list show.
 type counts struct {
 	Albums  int
+	Guide   int
 	Issues  int
 	Kinds   map[Kind]int
 	Folders map[string]int
@@ -461,10 +467,15 @@ func (s store) counts(ctx context.Context) (counts, error) {
 				}
 			}
 		}
+		guide := false
 		for k := range strings.SplitSeq(strings.Trim(r.Kinds, ","), ",") {
 			if k != "" {
+				guide = guide || Kind(k).Guide()
 				c.Kinds[Kind(k)]++
 			}
+		}
+		if guide {
+			c.Guide++
 		}
 		if !r.HasMBID {
 			c.NoMBID++

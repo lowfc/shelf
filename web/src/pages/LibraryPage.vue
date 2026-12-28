@@ -116,7 +116,7 @@ useKeys([
   { key: ' ', run: () => { const t = editor.selected ?? player.track ?? editor.readable[0]; if (!t) return false; player.toggle(t); return true } },
   { key: 'ArrowLeft', run: () => !!tracksPanel.value?.skip(-10) },
   { key: 'ArrowRight', run: () => !!tracksPanel.value?.skip(10) },
-  { key: 'i', run: () => { const i = editor.album?.issues.find((x) => !isGuide(x.kind) && editor.fixable(x)); if (!i) return false; editor.applyFix(i); return true } },
+  { key: 'i', run: () => { const checks = editor.album?.issues; const i = checks?.find((x) => !isGuide(x.kind) && editor.fixable(x)) ?? checks?.find((x) => isGuide(x.kind) && editor.fixable(x)); if (!i) return false; editor.applyFix(i); return true } },
   { key: 'Enter', run: () => {
     const rowId = list.value?.rowAlbumId()
     if (!id.value || (rowId && rowId !== id.value)) return !!list.value?.openRow()

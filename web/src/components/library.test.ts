@@ -23,7 +23,7 @@ function track(id: number, over: Partial<LibraryTrack> = {}): LibraryTrack {
   }
 }
 const row = (over: Partial<LibraryAlbum> = {}): LibraryAlbum => ({
-  id: 7, folder: 'rock/x', title: 'Blue', artist: 'Joni', year: 1971, tracks: 2, quality: 'FLAC 24/96', duration: 122, size: 2, added_at: '', navidrome_id: 'n', has_mbid: false, lamp: true,
+  id: 7, folder: 'rock/x', title: 'Blue', artist: 'Joni', year: 1971, tracks: 2, quality: 'FLAC 24/96', duration: 122, size: 2, added_at: '', navidrome_id: 'n', has_mbid: false, lamp: false,
   issues: [{ kind: 'no_releasedate', fields: ['releasedate'] }, { kind: 'guide_replaygain' }], source: { id: 'qobuz', name: 'Qobuz', by: 'download', download_id: 418, at: '2026-11-03T11:05:11Z' }, ...over,
 })
 const detail = (over: Partial<LibraryAlbumDetail> = {}): LibraryAlbumDetail => ({ ...row(), tracks: [track(1), track(2)], stale: false, ...over })
@@ -39,7 +39,7 @@ const routes = (over: Record<string, unknown> = {}) => ({
   '/api/telegram': { enabled: false, connected: false, username: '', users: 0 },
   '/api/library/index': { indexing: false, ready: true, albums: 1, tracks: 2, read: 2, error: '' },
   '/api/library/musicbrainz': { ok: true, message: '', latency_ms: 120, checked_at: '' },
-  '/api/library/filters': { albums: 1, issues: 1, no_mbid: 1, kinds: [{ name: 'no_releasedate', albums: 1 }], folders: [{ name: 'rock', albums: 1 }], sources: [{ id: 'qobuz', name: 'Qobuz', albums: 1 }], no_source: 2, types: [{ name: 'album', albums: 1 }, { name: 'ep', albums: 3 }, { name: 'none', albums: 2 }] },
+  '/api/library/filters': { albums: 1, issues: 0, guide: 1, no_mbid: 1, kinds: [{ name: 'no_releasedate', albums: 1 }], folders: [{ name: 'rock', albums: 1 }], sources: [{ id: 'qobuz', name: 'Qobuz', albums: 1 }], no_source: 2, types: [{ name: 'album', albums: 1 }, { name: 'ep', albums: 3 }, { name: 'none', albums: 2 }] },
   '/api/library/keys': { fields: [{ name: 'title', key: 'TITLE', multi: false }, { name: 'bpm', key: 'BPM', multi: false }, { name: 'artists', key: 'ARTISTS', multi: true }] },
   '/api/library/albums/7/suggestions': suggestions,
   '/api/library/albums/7': detail(),
@@ -71,7 +71,7 @@ const key = async (k: string, init: KeyboardEventInit = {}) => {
 }
 
 test('the Library tab lists albums with their quality and a lamp for real issues only', async () => {
-  const { w } = await at('/library', { '/api/library/albums': { albums: [row(), row({ id: 8, title: 'Hejira', lamp: false, issues: [{ kind: 'guide_replaygain' }] })], total: 2, limit: 100, offset: 0 } })
+  const { w } = await at('/library', { '/api/library/albums': { albums: [row({ issues: [{ kind: 'no_cover' }] }), row({ id: 8, title: 'Hejira', lamp: false, issues: [{ kind: 'guide_replaygain' }] })], total: 2, limit: 100, offset: 0 } })
   expect(w.findAll('nav a').map((a) => a.text())).toContain('Library')
   const rows = w.findAll('.g-lib:not(.thead)')
   expect(rows[0]!.text()).toContain('Hi-Res 24/96')
@@ -518,9 +518,10 @@ test('Fix stages the date pair, and the fields show it for review', async () => 
   w.unmount()
 })
 
-test('guide issues stay out of the album, and a reissue year has no Fix', async () => {
+test('guide suggestions have a separate heading and no lamp, and a reissue year has no Fix', async () => {
   const { w } = await at('/library/7', { '/api/library/albums/7': detail({ issues: [{ kind: 'reissue_year' }, { kind: 'guide_replaygain' }] }) })
-  expect(w.findAll('.lib-iss').length).toBe(1)
+  expect(w.text()).toContain('1 guide suggestion')
+  expect(w.findAll('.lib-iss .led.iss')).toHaveLength(1)
   expect(button(w, 'Fix')).toBeUndefined()
   w.unmount()
 })
@@ -1018,6 +1019,9 @@ test('on the phone opening /library/7?q= directly preserves ?q= through History,
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/library/7?q=Miles')
 
+    const summary = w.get('button.lib-irow')
+    expect(summary.find('.led').exists()).toBe(false)
+    expect(summary.get('span:nth-child(2)').text()).toBe('2 guide suggestions')
     // Issues and back.
     await w.get('button.lib-irow').trigger('click')
     await flushPromises()
@@ -1299,7 +1303,7 @@ test('with downloads disabled, Library hides empty Source column, download links
   const noDownloads = {
     '/api/downloads': new Reply(404, { error: 'Not Found' }),
     '/api/sources': new Reply(404, { error: 'Not Found' }),
-    '/api/library/filters': { albums: 1, issues: 0, no_mbid: 0, kinds: [], folders: [{ name: 'rock', albums: 1 }], sources: [], no_source: 1, types: [] },
+    '/api/library/filters': { albums: 1, issues: 0, guide: 0, no_mbid: 0, kinds: [], folders: [{ name: 'rock', albums: 1 }], sources: [], no_source: 1, types: [] },
     '/api/library/albums': { albums: [row({ source: { id: '', name: '' } })], total: 1, limit: 100, offset: 0 },
   }
   const { w } = await at('/library', noDownloads)
@@ -1489,5 +1493,23 @@ test('up and down arrows switch open albums, Escape closes layers, and genre inp
   await key('a')
   await flushPromises()
   expect(w.find('[data-target="genre"] input[role="combobox"]').exists()).toBe(true)
+  w.unmount()
+})
+
+test('Problems ranks the full list and excludes guide suggestions from row counts', async () => {
+  const { w, calls } = await at('/library', { '/api/library/albums': { albums: [row({ issues: [{ kind: 'no_cover' }, { kind: 'no_releasedate' }] })], total: 1, limit: 100, offset: 0 } })
+  await button(w, 'Filter: All albums').trigger('click')
+  const menu = w.get('[role=menu]')
+  expect(menu.text()).toContain('Guide suggestions')
+  useLibrary().sort = 'artist'
+  await menu.findAll('button').find((b) => b.text().startsWith('Problems'))!.trigger('click')
+  await flushPromises()
+  expect(calls.some(({ url }) => url.includes('sort=problems') && url.includes('order=desc') && url.includes('filter=issues'))).toBe(true)
+  expect(w.get('[role=img][aria-label="1 problem"]').text()).toBe('1')
+  await button(w, 'Filter: Problems').trigger('click')
+  await w.get('[role=menu]').findAll('button').find((b) => b.text().startsWith('Guide suggestions'))!.trigger('click')
+  await flushPromises()
+  expect(calls.some(({ url }) => url.includes('sort=artist') && url.includes('filter=guide'))).toBe(true)
+  expect(w.find('.rotary').exists()).toBe(true)
   w.unmount()
 })

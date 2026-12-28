@@ -341,7 +341,9 @@ The list shows the source's name in its own column, and under the quality in a n
 
 ## Checks
 
-Each check is a kind that the filter menu offers. Guide kinds are style only and never light a lamp.
+Choose **Problems** in the Library filter to see albums with required issues. The list shows the number of distinct required checks that failed, highest first. Ties sort by album and artist. Leaving Problems restores your previous sort.
+
+**Guide suggestions** finds albums missing RELEASEDATE, ALBUMARTISTS or track gain. These checks never light an issue lamp. The editor lists them separately and still offers Fix for RELEASEDATE when a date is available. Each filter counts an album once, and an album can appear in both. You can also filter by an individual check. **No MusicBrainz ID** is a separate filter and does not count toward Guide suggestions.
 
 | Kind | An album has it when |
 | --- | --- |
@@ -350,7 +352,7 @@ Each check is a kind that the filter menu offers. Guide kinds are style only and
 | `values_differ` | Its tracks hold different values, or a value and none, of a field the album should share: album artist, album artists, album version, compilation, release date, original date, disc total, label, catalogue number, barcode, release type, country and status, and the MusicBrainz album artist ID. |
 | `tags_disagree` | Two keys of one track feed one field with different values, such as `ALBUMARTIST` and a stale `ALBUM ARTIST`. In a date field, a year or a year and month agrees with a longer date that starts with it, such as `ORIGINALYEAR=1997` beside `ORIGINALDATE=1997-07-01`. |
 | `reissue_year` | Every track with an original date shows a year later than its original date, so Navidrome shows a reissue year for the whole album. Reissues whose main tracks keep the original year and include later bonus or live tracks stay clear. |
-| `no_releasedate` | A track has no `RELEASEDATE` key. |
+| `no_releasedate` | A track has no `RELEASEDATE` key (guide suggestion). |
 | `various_artists` | The album artist is Various Artists and a track lacks the compilation flag. |
 | `artist_split` | A track's MusicBrainz artist IDs, or album artist IDs, don't match in number the artists Navidrome splits from its tags. Without IDs there is nothing to judge by. |
 | `two_releases` | Its tracks hold two MusicBrainz album or release group IDs, or a split album's halves hold two album IDs. |

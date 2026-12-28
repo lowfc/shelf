@@ -56,7 +56,12 @@ const sugLines = (s: Suggestion) => (s.values?.[0] ?? '').split('\n').length
 const doneLong = () => { if (long.value && !longReadOnly.value) editor.edit(long.value.target, longText.value === '' ? [] : [longText.value]); long.value = null }
 
 const url = computed(() => (editor.cover?.delete ? '' : (editor.cover?.preview ?? editor.coverUrl)))
+const guides = computed(() => (editor.album?.issues ?? []).filter((i) => isGuide(i.kind)))
 const issues = computed(() => (editor.album?.issues ?? []).filter((i) => !isGuide(i.kind)))
+const groups = computed(() => [
+  { label: count(issues.value.length, 'issue'), items: issues.value, required: true },
+  { label: count(guides.value.length, 'guide suggestion'), items: guides.value, required: false },
+].filter((group) => group.items.length))
 const coverIssue = (i: LibraryIssue) => i.kind === 'no_cover' || i.kind === 'bad_cover'
 const scopeWords = computed(() => (editor.selected ? `TRACK ${String(editor.selected.track).padStart(2, '0')} ONLY` : `ALL ${editor.readable.length} TRACKS`))
 const mainRow = (f: MainField): TagRow => ({ key: f.label, group: 'standard', target: f.field, fields: [f.field], perTrack: !!f.perTrack, multi: !!f.multi, custom: false })
@@ -76,14 +81,17 @@ defineExpose({ toggleAll: () => (all.value = !all.value) })
 
 <template>
   <section v-if="phone && view === 'issues'" class="win" aria-labelledby="li-t">
-    <div class="tb"><button type="button" class="wbtn" aria-label="Back to the album" @click="router.push({ query: albumQuery() })"><Icon name="back" /></button><h1 id="li-t">Issues</h1><span class="stripes"></span></div>
+    <div class="tb"><button type="button" class="wbtn" aria-label="Back to the album" @click="router.push({ query: albumQuery() })"><Icon name="back" /></button><h1 id="li-t">Checks</h1><span class="stripes"></span></div>
     <div v-if="editor.album" class="vscroll">
       <div class="iss-head"><Cover :url="editor.coverUrl" :size="46" /><div class="two"><span class="ttl"><span class="ell">{{ editor.album.title }}</span></span><span class="sub ell">{{ editor.album.artist }}</span></div></div>
-      <section v-for="i in issues" :key="i.kind" class="smod">
-        <div class="smod-h"><span class="led iss"></span><h2 class="iss-name">{{ issueName(i.kind) }}</h2><button v-if="issueNote(i.kind)" type="button" class="wbtn q" :aria-label="`Why this matters: ${issueName(i.kind)}`" :aria-pressed="help.note?.title === issueName(i.kind)" @click="help.note = { title: issueName(i.kind), text: issueNote(i.kind) }">?</button></div>
-        <p class="t2">{{ issueDetail(i) }}</p>
-        <div class="smod-keys"><button v-if="coverIssue(i)" type="button" class="key" @click="$emit('cover')">{{ i.kind === 'bad_cover' ? 'Repair' : 'Cover' }}</button><button v-else-if="editor.fixable(i)" type="button" class="key" @click="editor.applyFix(i)">Fix</button></div>
-      </section>
+      <template v-for="group in groups" :key="group.label">
+        <div class="lib-h">{{ group.label }}</div>
+        <section v-for="i in group.items" :key="i.kind" class="smod">
+          <div class="smod-h"><span v-if="group.required" class="led iss"></span><h2 class="iss-name">{{ issueName(i.kind) }}</h2><button v-if="issueNote(i.kind)" type="button" class="wbtn q" :aria-label="`Why this matters: ${issueName(i.kind)}`" :aria-pressed="help.note?.title === issueName(i.kind)" @click="help.note = { title: issueName(i.kind), text: issueNote(i.kind) }">?</button></div>
+          <p class="t2">{{ issueDetail(i) }}</p>
+          <div v-if="coverIssue(i) || editor.fixable(i)" class="smod-keys"><button v-if="coverIssue(i)" type="button" class="key" @click="$emit('cover')">{{ i.kind === 'bad_cover' ? 'Repair' : 'Cover' }}</button><button v-else-if="editor.fixable(i)" type="button" class="key" @click="editor.applyFix(i)">Fix</button></div>
+        </section>
+      </template>
     </div>
   </section>
 
@@ -117,7 +125,7 @@ defineExpose({ toggleAll: () => (all.value = !all.value) })
               <p v-if="editor.album.source.id || downloads.enabled" class="sub lib-from"><span>{{ sourceWords(editor.album.source) }}</span><span v-if="editor.album.source.recorded" class="ell" :title="editor.album.source.recorded">Recorded in {{ editor.album.source.recorded }}</span><RouterLink v-if="downloads.enabled && editor.album.source.by === 'download' && editor.album.source.download_id" :to="`/downloads/${editor.album.source.download_id}`">Download {{ editor.album.source.download_id }}</RouterLink><a v-if="editor.album.source.link" :href="editor.album.source.link" target="_blank" rel="noreferrer">Open on {{ editor.album.source.name }}</a></p>
             </div>
           </div>
-          <button v-if="issues.length" type="button" class="lib-irow gap" @click="router.push({ query: albumQuery({ view: 'issues' }) })"><span class="led iss"></span><span>{{ count(issues.length, 'issue') }}</span><Icon name="next" /></button>
+          <button v-if="groups.length" type="button" class="lib-irow gap" @click="router.push({ query: albumQuery({ view: 'issues' }) })"><span><span v-if="issues.length" class="led iss"></span></span><span>{{ groups.map((g) => g.label).join(' · ') }}</span><Icon name="next" /></button>
         </template>
         <AlbumProposals :album-id="editor.album.id" />
         <div v-for="u in editor.suggestions?.unavailable ?? []" :key="u.source" class="note note-gap"><span class="led warn"></span><span class="bold grow">{{ u.message || `${u.source} doesn't answer` }}</span></div>
@@ -145,10 +153,10 @@ defineExpose({ toggleAll: () => (all.value = !all.value) })
           <div v-else class="add"><button type="button" class="lf-add" @click="adding = true"><Icon name="plus" size="s" />Add field</button></div>
         </div>
         <template v-else>
-          <template v-if="issues.length">
-            <div class="lib-h"><span>{{ count(issues.length, 'issue') }}</span></div>
-            <div v-for="i in issues" :key="i.kind" class="lib-iss">
-              <span class="led iss" role="img" aria-label="Open issue"></span>
+          <template v-for="group in groups" :key="group.label">
+            <div class="lib-h"><span>{{ group.label }}</span></div>
+            <div v-for="i in group.items" :key="i.kind" class="lib-iss">
+              <span><span v-if="group.required" class="led iss" role="img" aria-label="Open issue"></span></span>
               <span class="two"><span class="ttl"><LibTip :title="issueName(i.kind)" :note="issueNote(i.kind)">{{ issueName(i.kind) }}</LibTip></span><span class="sub">{{ issueDetail(i) }}</span></span>
               <button v-if="coverIssue(i)" type="button" class="key sm" @click="$emit('cover')">{{ i.kind === 'bad_cover' ? 'Repair' : 'Cover' }}</button>
               <button v-else-if="editor.fixable(i)" type="button" class="key sm" @click="editor.applyFix(i)">Fix</button>

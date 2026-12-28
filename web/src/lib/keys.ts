@@ -197,7 +197,7 @@ export const keyGroupsByPage: Record<KeyPage, KeyGroup[]> = {
     ),
     g('Suggestions', ['Accept the first, second or third', '1', '2', '3']),
     g('Tracks', ['Previous or next track', '[', ']'], ['All tracks', '0'], ['Play or pause', 'Space'], ['Back or forward 10 seconds', '←', '→']),
-    g('Saving', ['Save', 'Ctrl', 'S'], ['Discard', 'Ctrl', 'Shift', 'D'], ['Fix the first open issue', 'I']),
+    g('Saving', ['Save', 'Ctrl', 'S'], ['Discard', 'Ctrl', 'Shift', 'D'], ['Fix the first issue or guide suggestion', 'I']),
   ],
   inbox: [
     g(

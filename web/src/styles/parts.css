@@ -262,18 +262,18 @@ body:has(.rs) { background: #14171C; } body:has(.rs.day) { background: #CBC6BC; 
 /* Intrinsic size excludes padding and borders. Phone rows already reserve their full height with min-height. */
 .rs .lib-list .row:not(.thead) { content-visibility: auto; contain-intrinsic-block-size: auto var(--cv); }
 .rs .list-phone .row { content-visibility: auto; }
-.rs .g-lib { grid-template-columns: var(--cv) minmax(0, 1.5fr) minmax(0, 1fr) 46px 52px 132px 104px 12px; }
-.rs .g-lib.pick { grid-template-columns: 22px var(--cv) minmax(0, 1.5fr) minmax(0, 1fr) 46px 52px 132px 104px 12px; }
-.rs .g-lib.no-src { grid-template-columns: var(--cv) minmax(0, 1.5fr) minmax(0, 1fr) 46px 52px 132px 12px; }
-.rs .g-lib.pick.no-src { grid-template-columns: 22px var(--cv) minmax(0, 1.5fr) minmax(0, 1fr) 46px 52px 132px 12px; }
+.rs .g-lib { grid-template-columns: var(--cv) minmax(0, 1.5fr) minmax(0, 1fr) 46px 52px 132px 104px minmax(12px, max-content); }
+.rs .g-lib.pick { grid-template-columns: 22px var(--cv) minmax(0, 1.5fr) minmax(0, 1fr) 46px 52px 132px 104px minmax(12px, max-content); }
+.rs .g-lib.no-src { grid-template-columns: var(--cv) minmax(0, 1.5fr) minmax(0, 1fr) 46px 52px 132px minmax(12px, max-content); }
+.rs .g-lib.pick.no-src { grid-template-columns: 22px var(--cv) minmax(0, 1.5fr) minmax(0, 1fr) 46px 52px 132px minmax(12px, max-content); }
 .rs .g-lib .lib-n { display: none; } .rs .lib-q { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .rs :is(.g-lib, .lib-prow) .ver { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @container (max-width: 640px) {
-  .rs .g-lib, .rs .g-lib.no-src { grid-template-columns: var(--cv) minmax(0, 1fr) auto 12px; }
-  .rs .g-lib.pick, .rs .g-lib.pick.no-src { grid-template-columns: 22px var(--cv) minmax(0, 1fr) auto 12px; }
+  .rs .g-lib, .rs .g-lib.no-src { grid-template-columns: var(--cv) minmax(0, 1fr) auto minmax(12px, max-content); }
+  .rs .g-lib.pick, .rs .g-lib.pick.no-src { grid-template-columns: 22px var(--cv) minmax(0, 1fr) auto minmax(12px, max-content); }
   .rs .g-lib .lib-w, .rs .thead.g-lib { display: none; } .rs .g-lib .lib-n { display: block; } .rs .lib-q { align-items: flex-end; }
 }
-.rs .lib-prow { grid-template-columns: 62px minmax(0, 1fr) 12px; min-height: 88px; padding: 10px 12px; }
+.rs .lib-prow { grid-template-columns: 62px minmax(0, 1fr) minmax(12px, max-content); min-height: 88px; padding: 10px 12px; }
 .rs .lib-ck { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 22px; height: 22px; margin: 0; border: 1px solid var(--key-edge); border-radius: 3px; background: linear-gradient(180deg, var(--key-hi), var(--key) 60%, var(--key-lo)); box-shadow: inset 0 1px 0 var(--key-hl), 0 2px 0 var(--key-edge); cursor: pointer; }
 .rs .lib-ck:checked { background: radial-gradient(ellipse at 50% 40%, var(--lit-hi), var(--lamp) 55%, var(--lit-lo)); box-shadow: inset 0 1px 0 #fff, 0 0 calc(10px * var(--glow)) var(--lit-glow); transform: translateY(2px); }
 .rs .lib-ck:checked::after { content: ""; position: absolute; left: 6px; top: 2px; width: 6px; height: 11px; border: solid var(--lit-text); border-width: 0 2.5px 2.5px 0; transform: rotate(42deg); }

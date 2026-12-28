@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -457,7 +458,7 @@ func TestListFiltersSortsAndSearches(t *testing.T) {
 		"?filter=issues":          {"Hejira", "Kind of Blue"},
 		"?filter=no_releasedate":  {"Hejira"},
 		"?filter=no_mbid":         {"Blue", "Hejira"},
-		"?filter=guide":           {"Kind of Blue"},
+		"?filter=guide":           {"Hejira", "Kind of Blue"},
 		"?q=100%25":               nil,
 		"?limit=1&offset=1":       {"Hejira"},
 		"?filter=all&sort=artist": {"Blue", "Hejira", "Kind of Blue"},
@@ -475,7 +476,7 @@ func TestListFiltersSortsAndSearches(t *testing.T) {
 	}
 	var f filtersJSON
 	r.getJSON("/api/library/filters", &f)
-	if f.Albums != 3 || f.Issues != 2 || f.NoMBID != 2 || len(f.Kinds) != len(Kinds) ||
+	if f.Albums != 3 || f.Issues != 2 || f.Guide != 2 || f.NoMBID != 2 || len(f.Kinds) != len(Kinds) ||
 		!slices.Equal(f.Folders, []countJSON{{"jazz", 1}, {"qobuz", 1}, {"qobuz-old", 1}}) {
 		t.Errorf("filters %+v", f)
 	}
@@ -1330,5 +1331,52 @@ func TestDeleteMigrationKeepsTheHistory(t *testing.T) {
 	dbtest.DownTo(t, d, New(), 6)
 	if cnt(`SELECT count(*) FROM library_changes`) != 1 || cnt(`PRAGMA foreign_keys`) != 1 {
 		t.Error("down migration state")
+	}
+}
+
+func TestProblemsBeforePagination(t *testing.T) {
+	r := newRig(t)
+	r.add("A/01.flac", "track.flac", tagged(map[string][]string{"ALBUM": {"A"}, "RELEASEDATE": nil, "ALBUMARTISTS": nil}))
+	r.write("A/cover.jpg", jpegOf(t, 10, 10))
+	r.add("B/01.flac", "track.flac", tagged(map[string][]string{"ALBUM": {"B"}, "RELEASEDATE": nil, "ALBUMARTISTS": nil}))
+	r.add("C/01.flac", "track.flac", tagged(map[string][]string{"ALBUM": {"B"}, "ARTIST": {"Alice"}, "ALBUMARTIST": {"Alice"}, "ALBUMARTISTS": {"Alice"}}))
+	r.add("D/01.flac", "track.flac", tagged(map[string][]string{"ALBUM": {"D"}}))
+	r.add("Z/01.flac", "track.flac", tagged(map[string][]string{"ALBUM": {"Z"}, "TITLE": nil}))
+	r.walk()
+	var f filtersJSON
+	r.getJSON("/api/library/filters", &f)
+	if f.Guide != 2 || f.Issues != 4 {
+		t.Fatalf("filters %+v", f)
+	}
+	for offset, folder := range []string{"Z", "C", "B", "D"} {
+		page := r.albums(fmt.Sprintf("?filter=issues&sort=problems&order=desc&limit=1&offset=%d", offset))
+		if page.Total != 4 || len(page.Albums) != 1 || page.Albums[0].Folder != folder {
+			t.Errorf("page %d: %+v", offset, page)
+		}
+	}
+}
+
+func TestProblemsMigration(t *testing.T) {
+	r := newRig(t)
+	r.add("A/01.flac", "track.flac", tagged(map[string][]string{"RELEASEDATE": nil}))
+	r.write("A/cover.jpg", jpegOf(t, 10, 10))
+	r.add("B/01.flac", "track.flac", tagged(map[string][]string{"RELEASEDATE": nil, "ALBUMARTISTS": nil}))
+	r.add("C/01.flac", "track.flac", tagged(nil))
+	r.write("C/cover.jpg", jpegOf(t, 10, 10))
+	r.add("D/01.flac", "track.flac", tagged(map[string][]string{"TITLE": nil}))
+	r.add("D/02.flac", "track.flac", tagged(map[string][]string{"TITLE": nil, "TRACKNUMBER": {"2"}}))
+	r.walk()
+	d := r.m.store.db
+	dbtest.DownTo(t, d, New(), 14)
+	var lamp bool
+	if err := d.R.Get(&lamp, "SELECT lamp FROM library_albums WHERE folder = 'A'"); err != nil || !lamp {
+		t.Fatalf("legacy lamp %v: %v", lamp, err)
+	}
+	if err := db.MigrateUp(bg, d, dbtest.Discard, New()); err != nil {
+		t.Fatal(err)
+	}
+	var got []int
+	if err := d.R.Select(&got, "SELECT problems FROM library_albums WHERE lamp = (problems > 0) ORDER BY folder"); err != nil || !slices.Equal(got, []int{0, 1, 0, 2}) {
+		t.Fatalf("migrated counts %v: %v", got, err)
 	}
 }

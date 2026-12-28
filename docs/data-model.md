@@ -63,7 +63,7 @@ See the [library migrations](../internal/modules/library/migrations) for the col
 
 ### Index
 
-A walk rebuilds `library_files` and `library_albums` from the music folder. File paths are relative to that folder. Each album stores its source, release types, genres and a cover version for browser caching.
+A walk rebuilds `library_files` and `library_albums` from the music folder. File paths are relative to that folder. Each album stores its required issue count in `problems`. Its `lamp` is on when that count is positive. Each album also stores its source, release types, genres and a cover version for browser caching.
 
 - `facts` holds what the list and the checks need: the Navidrome album ID, the album and artists as Navidrome shows them, track and disc, the year shown and the original year, the compilation flag, the MusicBrainz album ID, whether a picture is embedded, the quality and length, the track's genres as Navidrome splits them, the values of the fields an album should share, and the file's own issues. [tags.md](tags.md) has the checks.
 - A file is read again when its size or mtime changes, or when `rules` or `version` differ from the running ones. A file that can't be read keeps its `error` and no `album_id`.

@@ -53,8 +53,7 @@
 }
 .rs .lib-prow { grid-template-columns: 62px minmax(0, 1fr) 12px; min-height: 88px; padding: 10px 12px; }
 
-/* Nearly every album starts with an issue, so this lamp is small and steady: no glow and one column, so a long list of
-   them reads as a quiet stripe and a failure elsewhere on the page still stands out. */
+/* Keep issue lamps small and steady so failures elsewhere on the page still stand out. */
 .rs .led.iss { --c: var(--yellow); width: 9px; height: 9px; box-shadow: none; }
 /* A staged edit: amber, because Save is the amber button */
 .rs .led.stg { --c: var(--sun); width: 9px; height: 9px; }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { LibraryTrack } from '../api/types'
+import { isGuide } from '../lib/tags'
 import { duration } from '../lib/format'
 import { usePhone } from '../lib/async'
 import { useAuth } from '../stores/auth'
@@ -54,7 +55,7 @@ defineExpose({ skip })
       <span class="t2 num sm r">{{ duration(t.duration) }}</span>
       <span v-if="editor.stage[t.id]" class="led stg" role="img" aria-label="Staged"></span>
       <span v-else-if="t.error" class="led bad" role="img" :aria-label="t.error" :title="t.error"></span>
-      <span v-else-if="t.issues.some((i) => !i.kind.startsWith('guide_'))" class="led iss" role="img" aria-label="Has issues"></span>
+      <span v-else-if="t.issues.some((i) => !isGuide(i.kind))" class="led iss" role="img" aria-label="Has issues"></span>
     </div>
   </div>
   <div v-if="part !== 'tracks' && player.track" class="lib-player" role="group" aria-label="Player">

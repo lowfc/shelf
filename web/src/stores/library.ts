@@ -25,8 +25,8 @@ export const useLibrary = defineStore('library', () => {
 
   const currentKey = () => JSON.stringify([query.value.trim(), filter.value, folder.value, source.value, type.value, sort.value])
   function address(offset: number) {
-    const p = new URLSearchParams({ sort: sort.value, limit: '100', offset: String(offset) })
-    if (sort.value === 'year' || sort.value === 'added') p.set('order', 'desc')
+    const p = new URLSearchParams({ sort: filter.value === 'issues' ? 'problems' : sort.value, limit: '100', offset: String(offset) })
+    if (filter.value === 'issues' || sort.value === 'year' || sort.value === 'added') p.set('order', 'desc')
     if (query.value.trim()) p.set('q', query.value.trim())
     if (filter.value !== 'all') p.set('filter', filter.value)
     if (folder.value) p.set('folder', folder.value)

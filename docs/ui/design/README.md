@@ -199,7 +199,7 @@ A lamp always has words next to it or an `aria-label`, so color never carries th
 | Dark | `led off` | Off: a source switched off, no rate limit |
 | Amber, top right corner of a tab | any `led` inside a tab | Something to look at: Downloads has work running or queued, Status has a part that needs attention, or Library has a bulk run or an album upload working. A tab never shows a number, and has no lamp when there is nothing to see. |
 | Amber, beside a knob position | `led` in `.rot-labels` or `.fmt-list` | The chosen position |
-| Yellow, small, no glow | `led iss` | An album or track has an issue. Nearly every album starts with one, so this lamp stays quiet. |
+| Yellow, small, no glow | `led iss` | An album or track has a required issue. Guide suggestions alone leave the lamp off. |
 | Amber, small | `led stg` | An edit is staged and waits for Save |
 
 The track lamps of a download (`.meter`) are green when done, amber and blinking for the current track, red when failed, and dark when not started. Result pills (`.pill`) are green for done, yellow for partial, red for failed, cyan for running and grey for queued. A canceled pill has an outline, and a skipped one a dashed outline.
@@ -238,6 +238,8 @@ Quality labels look like masking tape. The words always name the quality, and th
 
 ## Library
 
+The Library filter shows separate album counts for Problems and Guide suggestions. Problems replaces the sort control with “Most problems first” and shows each album’s required issue count in the lamp column. The album editor separates issues and guide suggestions on both screen sizes.
+
 See the [Library guide](../../tags.md) for the checks, suggestions and actions each screen supports.
 
 - A suggestion is a strip of masking tape (`.sug`) beside its field, or under it in a narrow panel. One press stages its value. Once a one-value field holds one suggestion's value, the others fold into one tape (`.sug.fold`) that says "2 other" in regular weight, and pressing it shows them.
@@ -255,7 +257,7 @@ See the [Library guide](../../tags.md) for the checks, suggestions and actions e
 - Select and History are caps in the Library title bar, and the bulk run and History open beside the album list. The phone has neither. An album's own History opens on both, from a History cap in the Editor's title bar on the desktop and in the album's title bar on the phone. On the phone the Inbox links an accepted change to its album's History. When the index no longer has the album, the Inbox names the change without a link, as "Change 84 is in History on a desktop".
 - Dividers (`.lib-split`) resize the panels by dragging or with the left and right arrows. Below 1100px the panels stack and the dividers go.
 - The desktop Inbox uses the same row of panels (`.lib-main`) and the same `SearchField` above the state rotary as Library and Search, so each panel fits the window and scrolls by itself. On Library, Inbox, and Search, `SearchField` submits on Enter, resets and keeps focus on Clear, clears when emptied, keeps trailing spaces while typing, and keeps `?q=` in sync with the address. On Library and Inbox, Enter reloads immediately and Clear reloads the unfiltered list; on Search, Enter retries failed searches and Clear returns to the idle state.
-- The filter menu shows how many albums each entry holds. Its groups are Show, Issues, Guide, Sources, Release type and Folders, each shown when it has entries.
+- The filter menu shows how many albums each entry holds. Its groups are Show, Issues, Guide, MusicBrainz, Sources, Release type and Folders, each shown when it has entries.
 - A phone confirm, such as the split warning, is a slot. A desktop confirm is a dialog.
 
 ### Smart playlists

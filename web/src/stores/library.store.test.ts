@@ -15,7 +15,7 @@ const idx = (indexing: boolean): LibraryIndex => ({
 })
 
 const filters = (albums: number): LibraryFilters => ({
-  albums, issues: 0, no_mbid: 0, no_source: 0, kinds: [], folders: [], sources: [], types: [],
+  albums, issues: 0, guide: 0, no_mbid: 0, no_source: 0, kinds: [], folders: [], sources: [], types: [],
 })
 
 beforeEach(() => setActivePinia(createPinia()))

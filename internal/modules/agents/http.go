@@ -166,7 +166,7 @@ func (m *Module) description(c *echo.Context) error {
 	endpoints := []map[string]string{}
 	for _, r := range []struct{ method, path, op, summary string }{
 		{"POST", "/runs", "", "Start a fresh run; returns run_id, shared memory without context bodies, learning progress, this connection's outstanding work, limits and usage"},
-		{"GET", "/albums?limit=100&offset=0&search=&filter=", "library.read", "Search current albums; filter=issues lists albums with check issues"},
+		{"GET", "/albums?limit=100&offset=0&search=&filter=", "library.read", "Search current albums. Use filter=issues for albums with required issues and filter=guide for albums with guide suggestions."},
 		{"GET", "/albums/:id", "library.read", "Read track IDs, base revisions, tags and check issues"},
 		{"GET", "/albums/:id/suggestions?external=false", "library.read", "Local suggestions; external=true also requires library.lookup"},
 		{"GET", "/history?after=0&limit=50", "history.read", "Existing tagging history with authors, undo state and coverage gaps"},

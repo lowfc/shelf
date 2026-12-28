@@ -73,7 +73,7 @@ var Kinds = []Kind{
 	VariousArtists, ArtistSplit, TwoReleases, NoCover, GuideAlbumArtists, GuideReplayGain,
 }
 
-func (k Kind) Guide() bool { return strings.HasPrefix(string(k), "guide_") }
+func (k Kind) Guide() bool { return k == NoReleaseDate || strings.HasPrefix(string(k), "guide_") }
 
 var (
 	required = []string{"title", "artist", "album", "track"}

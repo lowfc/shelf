@@ -9,7 +9,7 @@ import PlaylistGroup, { groupCtxKey } from '../components/PlaylistGroup.vue'
 import { usePhone } from '../lib/async'
 import { blurActiveInput, blurInside, useKeys } from '../lib/keys'
 import { useLibrary } from '../stores/library'
-import { usePlaylists, labels, newGroup, newRule, type Group, type Rule } from '../stores/playlists'
+import { usePlaylists, labels, newGroup, newRule, type Group, type PlaylistSummary, type Rule } from '../stores/playlists'
 import '../styles/playlists.css'
 
 const store = usePlaylists(), library = useLibrary(), route = useRoute(), router = useRouter()
@@ -21,6 +21,14 @@ const picker = ref<HTMLInputElement>(), list = ref<HTMLElement>(), search = ref<
 const expanded = ref(''), groupId = ref(''), source = ref(false), importError = ref('')
 const prompt = ref<{ title: string; message: string; action: string; cancel?: string; kind?: 'leave' | 'saved' }>()
 let finish: ((answer: boolean) => void) | undefined, operation = 0, timer: ReturnType<typeof setTimeout> | undefined
+function summaryText(s: PlaylistSummary) {
+  const rules = s.rules === 1 ? '1 rule' : s.rules + ' rules'
+  const limit = s.limit == null ? 'No limit' : 'Limit ' + s.limit
+  const sort = s.sort ? labels[s.sort] : 'No sort'
+  const order = s.order === 'desc' ? ' descending' : s.order === 'asc' ? ' ascending' : ''
+  const visibility = s.public == null ? 'Visibility unspecified' : s.public ? 'Public' : 'Private'
+  return [rules, limit, sort + order, visibility].join(' · ')
+}
 const personalFields = new Set(['rating', 'loved', 'lastPlayed', 'playCount'])
 const stats = computed(() => {
   let count = 0, personal = !!draft.value && personalFields.has(draft.value.sort ?? '')
@@ -102,7 +110,10 @@ async function save(leaving = false) {
     expanded.value = phone.value ? p.node_id : ''; await focus(p.node_id, p.field === 'value' ? '[aria-invalid=true],input' : 'button,select')
   } else if (p?.field) { source.value = false; await focus('pl-' + p.field, '') }
 }
-const reload = async () => { if (!store.dirty || await ask('Reload file', 'Discard this draft and reload from disk?', 'Reload')) await store.open(id.value) }
+async function reload() {
+  if (store.dirty && !await ask('Reload file', 'Discard this draft and reload from disk?', 'Reload')) return
+  await store.open(id.value)
+}
 const cancelCopy = async () => { if (!store.modified || await ask('Discard copy', 'Discard changes to this copy?', 'Discard', { cancel: 'Keep copy' })) store.cancelCopy() }
 function step(n: number) {
   const rows = store.page?.files
@@ -141,8 +152,9 @@ useKeys([
       <div ref="list" class="pl-files" @scroll.passive="remember">
         <div v-if="store.listError" class="pad" role="alert">{{ store.listError }} <button class="key" @click="refresh">Retry</button></div>
         <template v-else>
-          <button v-for="(file, i) in store.page?.files" :key="file.id" v-memo="[file.name, file.filename, file.status, id === file.id, store.cursor === i]" class="pl-file" :aria-current="id === file.id ? 'page' : undefined" :class="{ kc: store.cursor === i }" @click="go('/' + file.id)">
+          <button v-for="(file, i) in store.page?.files" :key="file.id" v-memo="[file, id === file.id, store.cursor === i]" class="pl-file" :aria-current="id === file.id ? 'page' : undefined" :class="{ kc: store.cursor === i }" @click="go('/' + file.id)">
             <strong>{{ file.name }}</strong><span class="mono t2">{{ file.filename }}</span>
+            <span v-if="file.summary" class="sub">{{ summaryText(file.summary) }}</span>
             <span v-if="file.status" class="pl-state"><span class="led bad"></span>{{ file.status === 'oversize' ? 'Unsupported' : file.status }}</span>
           </button>
           <div v-if="store.loading" class="pad t2" role="status">Reading playlists…</div>

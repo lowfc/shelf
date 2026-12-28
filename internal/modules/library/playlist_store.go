@@ -46,17 +46,37 @@ type playlistStore struct {
 	beforePublish func(string)
 	syncDir       func(*os.File) error
 }
+type playlistSummary struct {
+	Rules  int    `json:"rules"`
+	Limit  *int   `json:"limit,omitempty"`
+	Sort   string `json:"sort,omitempty"`
+	Order  string `json:"order,omitempty"`
+	Public *bool  `json:"public,omitempty"`
+}
+
+func ruleCount(n nsp.Node) int {
+	if n.Group == "" {
+		return 1
+	}
+	count := 0
+	for _, child := range n.Children {
+		count += ruleCount(child)
+	}
+	return count
+}
+
 type playlistFile struct {
-	ID       string     `json:"id"`
-	Filename string     `json:"filename"`
-	Name     string     `json:"name"`
-	Status   string     `json:"status,omitempty"`
-	Message  string     `json:"message,omitempty"`
-	Revision string     `json:"revision,omitempty"`
-	Original *[]byte    `json:"original_base64,omitempty"`
-	Draft    *nsp.Draft `json:"draft,omitempty"`
-	Warning  string     `json:"warning,omitempty"`
-	Scan     string     `json:"scan,omitempty"`
+	Summary  *playlistSummary `json:"summary,omitempty"`
+	ID       string           `json:"id"`
+	Filename string           `json:"filename"`
+	Name     string           `json:"name"`
+	Status   string           `json:"status,omitempty"`
+	Message  string           `json:"message,omitempty"`
+	Revision string           `json:"revision,omitempty"`
+	Original *[]byte          `json:"original_base64,omitempty"`
+	Draft    *nsp.Draft       `json:"draft,omitempty"`
+	Warning  string           `json:"warning,omitempty"`
+	Scan     string           `json:"scan,omitempty"`
 	stat     unix.Stat_t
 }
 type playlistError struct{ reason, message string }
@@ -254,13 +274,23 @@ func (s *playlistStore) readAt(d *playlistDir, name string, st *unix.Stat_t) (p 
 		return p, nil
 	}
 }
+func (p playlistFile) summary() *playlistSummary {
+	draft := p.Draft
+	if draft == nil {
+		return nil
+	}
+	return &playlistSummary{Rules: ruleCount(draft.Root), Limit: draft.Limit, Sort: draft.Sort, Order: draft.Order, Public: draft.Public}
+}
+
 func (s *playlistStore) get(name string) (playlistFile, error) {
 	d, err := s.open("")
 	if err != nil {
 		return playlistFile{}, err
 	}
 	defer d.close()
-	return s.read(d, name)
+	p, err := s.read(d, name)
+	p.Summary = p.summary()
+	return p, err
 }
 func (s *playlistStore) list(ctx context.Context, q string, offset, limit int) (writable bool, files []playlistFile, total int, err error) {
 	d, err := s.open("")
@@ -288,7 +318,7 @@ func (s *playlistStore) list(ctx context.Context, q string, offset, limit int) (
 			if !nameMatch && !strings.Contains(foldedName(p.Name), q) {
 				continue
 			} else if inPage {
-				files = append(files, playlistFile{ID: p.ID, Filename: p.Filename, Name: p.Name, Status: p.Status, Message: p.Message})
+				files = append(files, playlistFile{ID: p.ID, Filename: p.Filename, Name: p.Name, Status: p.Status, Message: p.Message, Summary: p.summary()})
 			}
 		}
 		total++

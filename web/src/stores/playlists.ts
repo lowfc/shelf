@@ -7,7 +7,8 @@ export interface Field { key: string; type: 'text' | 'integer' | 'days' | 'boole
 export interface Rule { id: string; field: string; operator: string; value: string | number | boolean }
 export interface Group { id: string; group: 'all' | 'any'; children: (Rule | Group)[] }
 export interface Draft { name?: string; comment?: string; public?: boolean; root: Group; sort?: string; order?: string; limit?: number | string }
-export interface Playlist { id: string; filename: string; name: string; revision?: string; status?: string; message?: string; draft?: Draft; original_base64?: string; scan?: string; warning?: string }
+export interface PlaylistSummary { rules: number; limit?: number; sort?: string; order?: string; public?: boolean }
+export interface Playlist { summary?: PlaylistSummary; id: string; filename: string; name: string; revision?: string; status?: string; message?: string; draft?: Draft; original_base64?: string; scan?: string; warning?: string }
 export interface Notice { file: string; text: string; warning: string; scan?: 'failed' | 'pending' | 'queued' }
 interface Page { files: Playlist[]; total: number; folder: string; writable: boolean; fields: Field[]; sorts: string[] }
 interface Problem { node_id?: string; field?: string; message: string }
@@ -49,8 +50,11 @@ export const usePlaylists = defineStore('playlists', () => {
     abort('list'); cursor.value = -1; scroll.value = 0; loading.value = true; listError.value = ''
     if (page.value) page.value = { ...page.value, files: [], total: 0 }
   }, { flush: 'sync' })
+  // A file opened while pages are loading can be newer than the pending list response.
+  let openedDuringList: Map<string, Playlist> | undefined
   async function list(more = false) {
     const signal = start('list'), files = more ? [...(page.value?.files ?? [])] : []
+    const opened = openedDuringList = new Map<string, Playlist>()
     loading.value = true; listError.value = ''
     try {
       // Restore selection before replacing the list so a shorter first page cannot clamp scrollTop.
@@ -59,12 +63,16 @@ export const usePlaylists = defineStore('playlists', () => {
         if (signal.aborted) return
         files.push(...data.files)
         if (!more && data.files.length && files.length < data.total && files.length <= cursor.value) continue
+        if (opened.size) files.forEach((row, i) => { files[i] = opened.get(row.id) ?? row })
         page.value = { ...data, files }
         const pos = more ? -1 : files.findIndex(f => f.id === active.value); if (pos >= 0) cursor.value = pos
         return
       }
     } catch (e) { if (!signal.aborted) listError.value = errorText(e) }
-    finally { if (!signal.aborted) loading.value = false }
+    finally {
+      if (openedDuringList === opened) openedDuringList = undefined
+      if (!signal.aborted) loading.value = false
+    }
   }
   function load(file: Playlist, original?: File, copy = false) {
     abort('read')
@@ -87,7 +95,16 @@ export const usePlaylists = defineStore('playlists', () => {
       const file = await get<Playlist>(`${endpoint}/${encodeURIComponent(id)}`, signal)
       if (signal.aborted) return
       if (beforeDraft !== draftJson.value || beforeName !== session.value?.filename) readerError.value = 'Draft changed during reload. Your changes are still here.'
-      else load(file)
+      else {
+        load(file)
+        const { filename, name, status, message, summary } = file
+        const updated = { id, filename, name, status, message, summary }
+        openedDuringList?.set(id, updated)
+        if (page.value) {
+          const files = page.value.files.map(row => row.id === id ? updated : row)
+          page.value = { ...page.value, files }
+        }
+      }
     } catch (e) { if (!signal.aborted) readerError.value = errorText(e) }
   }
   async function importFile(file: File) {

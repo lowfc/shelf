@@ -221,6 +221,27 @@ func TestPlaylistCompactAndFirstImport(t *testing.T) {
 	mustTrue(t, string(mustVal(os.ReadFile(path))(t)) == raw, "modified on refusal")
 }
 
+func TestPlaylistSummaries(t *testing.T) {
+	s, _, dir := playlistFixture(t)
+	for name, raw := range map[string]string{
+		"a.nsp": `{"public":true,"sort":"lastPlayed","order":"desc","limit":50,"all":[{"is":{"year":2024}},{"any":[{"is":{"genre":"Folk"}},{"is":{"genre":"Rock"}}]}]}`,
+		"b.nsp": samplePlaylist,
+		"c.nsp": `{"all":[{"is":{"year":2024}}]}`,
+		"d.nsp": `{`,
+	} {
+		mustWriteFile(t, filepath.Join(dir, name), []byte(raw))
+	}
+	_, rows, _, err := s.list(bg, "", 0, 10)
+	mustTrue(t, err == nil && len(rows) == 4, rows, err)
+	opened := mustVal(s.get("a.nsp"))(t)
+	mustTrue(t, opened.Summary != nil && opened.Summary.Rules == 3 && opened.Summary.Limit != nil && *opened.Summary.Limit == 50, opened)
+	a, b, c := rows[0].Summary, rows[1].Summary, rows[2].Summary
+	mustTrue(t, a != nil && a.Rules == 3 && a.Limit != nil && *a.Limit == 50 && a.Sort == "lastPlayed" && a.Order == "desc" && a.Public != nil && *a.Public, a)
+	mustTrue(t, b != nil && b.Rules == 1 && b.Public != nil && !*b.Public, b)
+	mustTrue(t, c != nil && c.Public == nil && c.Sort == "" && c.Limit == nil, c)
+	mustTrue(t, rows[3].Status != "" && rows[3].Summary == nil, rows[3])
+}
+
 func TestPlaylistList(t *testing.T) {
 	s, _, dir := playlistFixture(t)
 	w, f, n, err := s.list(bg, "", 0, 10)

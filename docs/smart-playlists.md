@@ -2,6 +2,8 @@
 
 Open **Library**, then **Playlists**. Shelf edits Navidrome `.nsp` files in the [playlist folder](deployment.md#smart-playlists). Navidrome chooses the tracks. You can edit and export files while Navidrome is offline or downloads are off.
 
+Each row shows the saved rule count, track limit, sort and visibility when Shelf can read the rules. The count includes rules inside groups. Opening or reloading a changed file also updates its row, even while more rows are loading. **Visibility unspecified** means the file leaves out `public`. The summary describes the file, which can differ from the live playlist in Navidrome.
+
 ## Create a playlist
 
 1. Choose **New**. Give the playlist a name and check the suggested filename. If you leave the name blank, Navidrome uses the filename without `.nsp`.

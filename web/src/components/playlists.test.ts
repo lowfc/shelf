@@ -38,6 +38,76 @@ async function open(path: string, routes: Record<string, unknown> = {}) {
   }
 }
 
+test('playlist rows show saved rules and settings and refresh after a settings-only change', async () => {
+  const files = [
+    file({ summary: { rules: 3, limit: 50, sort: 'lastPlayed', order: 'desc', public: true } }),
+    file({ id: 'two', summary: { rules: 1, public: false } }),
+    file({ id: 'three', summary: { rules: 2, sort: 'random' } }),
+    file({ id: 'four', status: 'invalid', draft: undefined }),
+  ]
+  const { w, store } = await open('', { [endpoint]: () => ({ ...page, files, total: files.length }) })
+  const rows = () => w.findAll('.pl-file').map(row => row.text())
+  expect(rows()[0]).toContain('3 rules · Limit 50 · Last played descending · Public')
+  expect(rows()[1]).toContain('1 rule · No limit · No sort · Private')
+  expect(rows()[2]).toContain('2 rules · No limit · Random · Visibility unspecified')
+  expect(rows()[3]).toMatch(/invalid$/)
+  expect(rows()[3]).not.toContain('rule')
+  files[0] = file({ summary: { rules: 3, sort: 'year', order: 'asc', public: false } })
+  await store.list()
+  expect(rows()[0]).toContain('3 rules · No limit · Year ascending · Private')
+})
+
+test('opening a changed file updates just its saved row without fetching the list again', async () => {
+  const list = vi.fn(() => ({ ...page, files: [file({ summary: { rules: 1, limit: 50 } }), file({ id: 'two', name: 'Other' })], total: 2 }))
+  const { click, txt, store } = await open('', {
+    [endpoint]: list,
+    [endpoint + '/one']: file({ draft: draft({ limit: 75 }), summary: { rules: 1, limit: 75 } }),
+  })
+  expect(txt('.pl-file')).toContain('Limit 50')
+  await click('.pl-file', true)
+  expect(txt('.pl-file')).toContain('Limit 75')
+  expect(store.page!.files[0]!.draft).toBeUndefined()
+  expect(store.page!.files[1]!.name).toBe('Other')
+  expect(list).toHaveBeenCalledTimes(1)
+})
+
+test.each([false, true])('opening a file during pagination keeps its fresh summary (more=%s)', async more => {
+  const store = usePlaylists(), second = defer<typeof page>()
+  const first = { ...page, total: 2, files: [file({ summary: { rules: 1, limit: 50 } })] }
+  store.page = first
+  store.cursor = 1
+  stubApi({
+    [endpoint]: (url: string) => url.includes('offset=1') ? second.promise : first,
+    [endpoint + '/one']: file({ draft: draft({ limit: 75 }), summary: { rules: 1, limit: 75 } }),
+  })
+  const pending = store.list(more)
+  await flushPromises()
+  await store.open('one')
+  second.resolve({ ...page, total: 2, files: [file({ id: 'two' })] })
+  await pending
+  expect(store.page!.files.map(row => row.id)).toEqual(['one', 'two'])
+  expect(store.page!.files[0]!.summary?.limit).toBe(75)
+  stubApi({ [endpoint]: { ...first, total: 1 } })
+  await store.list()
+  expect(store.page!.files[0]!.summary?.limit).toBe(50)
+})
+
+test('reloading a conflict refreshes the saved limit in the row and editor', async () => {
+  let limit = 50
+  const { store, txt, w } = await open('/one', {
+    [endpoint]: () => ({ ...page, files: [file({ summary: { rules: 1, limit } })] }),
+    [endpoint + '/one']: () => file({ draft: draft({ limit }), summary: { rules: 1, limit } }),
+  })
+  expect(txt('.pl-file')).toContain('Limit 50')
+  limit = 75
+  store.session!.conflict = 'conflict'
+  await nextTick()
+  await w.findAll('.pl-bar button').find(button => button.text() === 'Reload')!.trigger('click')
+  await flushPromises()
+  expect(store.draft!.limit).toBe(75)
+  expect(txt('.pl-file')).toContain('Limit 75')
+})
+
 test('original, private copy, conflict and cancel keep separate snapshots', async () => {
   const { store, txt } = await open('/one', { [endpoint + '/one/save']: err409('conflict') })
   expect([store.text, store.dirty]).toEqual([JSON.stringify(fixtures[0]!.file), false])

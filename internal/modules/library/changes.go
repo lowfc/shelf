@@ -66,6 +66,8 @@ var (
 )
 
 type changeRow struct {
+	CurrentAlbumID int64 `db:"current_album_id"`
+
 	Origin     *string `db:"origin"`
 	AuthorID   *string `db:"author_id"`
 	Author     string  `db:"author"`
@@ -727,6 +729,9 @@ func (m *Module) history(c *echo.Context) error {
 	}
 	items := m.changesJSON(ctx, rows)
 	for i := range items {
+		if items[i].Run == nil {
+			items[i].CurrentAlbumID = rows[i].CurrentAlbumID
+		}
 		if err := m.scopeRunTags(ctx, &items[i], int64(album)); err != nil {
 			return err
 		}
@@ -744,7 +749,23 @@ func (m *Module) clearHistory(c *echo.Context) error {
 }
 
 func (s store) saves(ctx context.Context, before int64, limit int, album int64) ([]changeRow, error) {
-	q := `SELECT ` + changeCols + ` FROM library_changes WHERE kind IN ('save', 'delete', 'upload') AND parent IS NULL`
+	// The index can regroup a Save's files. Link only an unambiguous current album.
+	// The range from folder/ to folder0 includes descendants and uses the folder index.
+	q := `SELECT ` + changeCols + `, coalesce(CASE kind
+		WHEN 'upload' THEN (
+			SELECT min(a.id) FROM library_albums a
+			WHERE a.folder = library_changes.folder OR
+				(a.folder >= library_changes.folder || '/' AND a.folder < library_changes.folder || '0')
+			HAVING min(a.id) = max(a.id))
+		WHEN 'save' THEN coalesce((
+			SELECT CASE
+				WHEN min(lf.album_id) = max(lf.album_id) THEN min(lf.album_id)
+				WHEN count(lf.album_id) > 0 THEN 0
+			END
+			FROM library_change_files f JOIN library_files lf ON lf.path = f.path
+			WHERE f.change_id = library_changes.id),
+			(SELECT id FROM library_albums WHERE id = library_changes.album_id))
+		END, 0) AS current_album_id FROM library_changes WHERE kind IN ('save', 'delete', 'upload') AND parent IS NULL`
 	var args []any
 	if album > 0 {
 		q += ` AND id IN (

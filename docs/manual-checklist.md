@@ -34,6 +34,7 @@ Set `SHELF_DOWNLOADS_ENABLED=true` and check that earlier download history reapp
 - **Links.** Paste Qobuz (`play`, `open`, `www`, `/interpreter/`, `/playlists/`, `/label/.../download-streaming-albums/`) and Apple Music (album, song, `?i=`, playlist, artist) links. Music video links return the refusal message.
 - **Cancel, retry, restart.** Cancel a running download, retry a failed one, and restart the container mid-download. Check that the download resumes.
 - **Duplicates and force.** Re-requesting a downloaded album skips it. Force finishes `done` with all tracks `skipped`. Delete one track and force again to fetch only that track.
+- **Download history.** Middle-click a desktop row to open the download in a new tab. Check that Retry and expanding a group leave the current download open.
 - **Imported history.** An album downloaded by the old bot is skipped.
 - **Telegram.** Links send an edited status message with cover, Cancel, Retry, and Fetch missing. Artist links confirm first. Plain text searches albums. `/queue` lists active items. Unlisted users are refused. Container restarts keep status messages updating.
 - **Provenance.** Every finished release folder gets a `shelf.txt`, and a second download appends a new block.

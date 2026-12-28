@@ -90,7 +90,7 @@ export interface UploadedFolder {
 }
 export interface LibraryChange {
   author?: string; author_id?: string | null; id: number; kind: 'save' | 'undo' | 'redo' | 'delete' | 'upload'; target: number | null
-  album_id: number; folder: string; title: string; artist: string; state: ChangeState; reason: string; error: string
+  album_id: number; current_album_id?: number; folder: string; title: string; artist: string; state: ChangeState; reason: string; error: string
   undone: boolean; tags: number; cover: boolean; tracks: number; conflicts: ChangeConflict[]; job_id: number | null
   created_at: string; finished_at: string | null; files?: ChangeFile[]; run?: RunSummary; deleted?: DeletedFolder; uploaded?: UploadedFolder; origin?: string | null
 }

@@ -102,7 +102,7 @@ A cover edit is part of a Save: `"cover": {"upload"}` puts an uploaded image in 
 
 ## History
 
-History lists saves, uploads and deletions, newest first. You can undo and redo a Save as often as needed, in any order. Undoing a run affects every album in it, even when you open it through one album.
+History lists saves, uploads and deletions, newest first. In global History, Album opens the editor and keeps the library search. The row still opens the change details. Global History refreshes album links when a walk finishes and keeps earlier pages open. Errors from superseded pages do not hide a change opened by a link. Pending requests cannot restore rows after Clear history. The optional `current_album_id` identifies one indexed album for a Save or upload. Shelf checks the Save’s file paths, falling back to its recorded album if none resolve. For uploads it checks the folder and its subfolders. Runs, deletions, missing albums and ambiguous results have no link. You can undo and redo a Save as often as needed, in any order. Undoing a run affects every album in it, even when you open it through one album.
 
 - `GET /api/library/history?before=&limit=&album=` returns changes with `undone` and `cover` flags. The `album` filter includes changes recorded for that album, uploads to its folder, runs that wrote to it and changes to files that now belong to it.
 - `tracks` counts audio files written or uploaded. It excludes conflicts during undo or redo. Deletions and the parent row of a run have a count of zero.

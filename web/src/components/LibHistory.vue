@@ -44,6 +44,7 @@ watch(() => props.albumId, async (id, prev) => {
   if (prev !== undefined) open.value = null
   await history.load(id ?? null); await focusChange(props.changeId)
 }, { immediate: true })
+watch(() => library.walkGen, () => { if (!isAlbum.value) void history.load() })
 watch(() => props.changeId, (t) => { if (t) void focusChange(t) })
 watch([() => editor.album?.folder, () => downloadsStore.enabled, () => props.albumId], async ([folder, on, id]) => {
   downloads.value = []; if (!id || !folder || on !== true) return
@@ -92,8 +93,10 @@ onBeforeUnmount(() => { if (help.note?.title === 'History') help.note = null })
             </button>
             <span role="cell" class="num sm r">{{ isAlbum ? changeTags(c) : what(c) }}</span>
             <span role="cell"><span class="pill" :class="stateClass(c)">{{ stateWord(c) }}</span></span>
-            <button v-if="reversible(c)" type="button" class="key sm r" :disabled="history.busy(c)" @click="history.reverse(c)"><LibTip v-if="isAlbum" :note="runNote(c)">{{ keyWord(c) }}</LibTip><template v-else>{{ c.undone ? 'Redo' : 'Undo' }}</template></button>
-            <span v-else-if="isAlbum" role="cell"></span>
+            <span role="cell" class="line g4 history-actions">
+              <RouterLink v-if="!isAlbum && c.current_album_id" class="key sm" :aria-label="`Open album ${c.title}`" :to="{ name: 'album', params: { id: c.current_album_id }, query: libraryQuery(route.query, library.appliedQuery) }" @click.left.exact="$emit('close')">Album</RouterLink>
+              <button v-if="reversible(c)" type="button" class="key sm r" :disabled="history.busy(c)" @click="history.reverse(c)"><LibTip v-if="isAlbum" :note="runNote(c)">{{ keyWord(c) }}</LibTip><template v-else>{{ c.undone ? 'Redo' : 'Undo' }}</template></button>
+            </span>
           </div>
           <p v-if="proposalOf(c) !== null" class="origin t2 sm">From a reviewed proposal: <RouterLink v-if="inbox.enabled" :to="`/inbox/${proposalOf(c)}`">proposal {{ proposalOf(c) }}</RouterLink><span v-else>proposal {{ proposalOf(c) }}</span></p>
           <p v-if="history.conflicts[c.id]" class="conflict t2" role="status">{{ count(history.conflicts[c.id]!.length, 'field') }} changed since then and stayed: {{ [...new Set(history.conflicts[c.id]!.map((x) => x.key))].join(', ') }}.</p>
@@ -124,6 +127,8 @@ onBeforeUnmount(() => { if (help.note?.title === 'History') help.note = null })
 </template>
 
 <style scoped>
+.rs .history-actions { justify-content: flex-end; }
+.rs .history-actions > * { position: relative; z-index: 1; }
 .rs .list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .rs .ask { margin: 12px; align-items: center; } .rs .top { border-top: 0; } .rs .tag { font-size: 12.5px; }
 .rs .conflict, .rs .del-err, .rs .ah-note { padding: 8px 14px; border-bottom: 1px solid var(--line); }

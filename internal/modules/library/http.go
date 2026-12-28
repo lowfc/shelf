@@ -582,6 +582,8 @@ func (m *Module) audio(c *echo.Context) error {
 }
 
 type changeJSON struct {
+	CurrentAlbumID int64 `json:"current_album_id,omitempty"`
+
 	Origin     *string          `json:"origin"`
 	Author     string           `json:"author"`
 	AuthorID   *string          `json:"author_id"`

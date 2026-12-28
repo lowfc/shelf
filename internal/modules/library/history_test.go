@@ -381,6 +381,28 @@ func TestAlbumHistory(t *testing.T) {
 			t.Fatalf("delete history %+v", dh)
 		}
 
+		var global historyJSON
+		r.getJSON("/api/library/history", &global)
+		if global.Changes[0].CurrentAlbumID != 0 || global.Changes[len(global.Changes)-1].CurrentAlbumID != a {
+			t.Fatalf("delete or stale Save link: %+v", global.Changes)
+		}
+		_, err := r.m.store.db.W.Exec(`UPDATE library_files SET album_id = ? WHERE id =
+			(SELECT min(id) FROM library_files WHERE album_id = ?)`, b, a)
+		mustOK(t, err)
+		var split historyJSON
+		r.getJSON("/api/library/history", &split)
+		if split.Changes[1].ID != ids[2] || split.Changes[1].CurrentAlbumID != 0 {
+			t.Fatal("split Save linked to a single album")
+		}
+
+		_, err = r.m.store.db.W.Exec(`UPDATE library_files SET album_id = NULL WHERE album_id IN (?, ?)`, a, b)
+		mustOK(t, err)
+		var missing historyJSON
+		r.getJSON("/api/library/history", &missing)
+		if missing.Changes[1].CurrentAlbumID != a || missing.Changes[len(missing.Changes)-1].CurrentAlbumID != 0 {
+			t.Fatal("unresolved files should link only to a surviving recorded album")
+		}
+
 		// Undone save with conflict stays visible as undone.
 		r2 := newRig(t)
 		p1 := r2.add("folk/Blue/01.flac", "track.flac", blue("1", nil))
@@ -408,7 +430,7 @@ func TestAlbumHistory(t *testing.T) {
 		run := r.startRun(every(string(NoReleaseDate)))
 		r.drain()
 		for _, id := range []int64{a, b} {
-			if h := r.albumHistory(id, ""); !slices.Equal(changeIDs(h.Changes), []int64{run.ID}) || h.Changes[0].Tracks != 0 {
+			if h := r.albumHistory(id, ""); !slices.Equal(changeIDs(h.Changes), []int64{run.ID}) || h.Changes[0].CurrentAlbumID != 0 || h.Changes[0].Tracks != 0 {
 				t.Fatalf("album %d: %+v", id, h)
 			}
 		}

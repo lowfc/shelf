@@ -619,6 +619,12 @@ test('Help button and ? key work across desktop pages and Downloads/Search navig
     await flushPromises()
   }
 
+  const first = wrapper.get('.g-hist a[href="/downloads/10"]')
+  expect(first.text()).toContain('First')
+  await first.trigger('click', { metaKey: true })
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe('/downloads')
+
   // Pressing ? opens the Help sheet on Keyboard with Downloads shortcuts, and Escape closes it.
   await press('?')
   expect(wrapper.find('[aria-labelledby="dk-t"]').text()).toContain('Move cursor or switch download')

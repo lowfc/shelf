@@ -64,7 +64,7 @@ watch(albumHistory, (on) => { if (!on) historyOpenId.value = null })
 const undoChange = computed(() => { const c = albumHistory.value ? history.changes.find((x) => x.id === historyOpenId.value) : undefined; return c && undoSlot(c) ? c : undefined })
 const coverOpen = ref(false), historyOpen = ref(route.query.history === '1')
 const historyChangeId = computed(() => { const n = Number(Array.isArray(route.query.change) ? route.query.change[0] : route.query.change); return Number.isInteger(n) && n > 0 ? n : null })
-watch(() => route.query.history, (h) => { if (h === '1') historyOpen.value = true })
+watch(() => route.query.history, (h) => { historyOpen.value = h === '1' })
 
 watch(id, (next) => { player.stop(); if (next) { bulk.panel = false; void editor.open(next) } else editor.close() }, { immediate: true })
 watch(() => bulk.working, (w) => { if (w && bulk.run?.kind === 'save' && !id.value) bulk.panel = true }, { immediate: true })

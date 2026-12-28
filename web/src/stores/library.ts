@@ -21,7 +21,8 @@ export const useLibrary = defineStore('library', () => {
   const genres = shallowRef<LibraryCount[]>([]), genreSeparators = shallowRef<string[]>([';', '/', ',']), genresReady = ref(false)
   let controller: AbortController | null = null, timer: ReturnType<typeof setTimeout> | undefined, keysLoaded = false, keysInFlight: Promise<void> | null = null
   let genresLoaded = false, genresRequested = false, genresStale = false, genresSeq = 0, genresInFlight: Promise<void> | null = null
-  let indexInFlight: Promise<void> | null = null, loaded = false, stale = false, walkGen = 0, filtersSeq = 0, indexSeq = 0, sseIndexing: boolean | null = null, listKey = ''
+  const walkGen = ref(0)
+  let indexInFlight: Promise<void> | null = null, loaded = false, stale = false, filtersSeq = 0, indexSeq = 0, sseIndexing: boolean | null = null, listKey = ''
 
   const currentKey = () => JSON.stringify([query.value.trim(), filter.value, folder.value, source.value, type.value, sort.value])
   function address(offset: number) {
@@ -38,14 +39,14 @@ export const useLibrary = defineStore('library', () => {
     const reqKey = currentKey()
     if (offset > 0 && reqKey !== listKey) return
     if (offset === 0) { clearTimeout(timer); timer = undefined; appliedQuery.value = query.value.trim() }
-    controller?.abort(); const mine = (controller = new AbortController()), gen = walkGen
+    controller?.abort(); const mine = (controller = new AbortController()), gen = walkGen.value
     loading.value = true; error.value = ''; let reloadAfter = false
     try {
       const page = await get<LibraryPage>(address(offset), mine.signal)
       if (offset > 0 && (reqKey !== listKey || reqKey !== currentKey())) return
       albums.value = offset === 0 ? page.albums : [...albums.value, ...page.albums]
       if (offset === 0) listKey = reqKey
-      total.value = page.total; loaded = true; stale = gen !== walkGen; reloadAfter = stale && offset === 0 && controller === mine
+      total.value = page.total; loaded = true; stale = gen !== walkGen.value; reloadAfter = stale && offset === 0 && controller === mine
     } catch (err) { if (!mine.signal.aborted) error.value = errorText(err) }
     finally { if (controller === mine) loading.value = false }
     if (reloadAfter) await Promise.allSettled([fetchPage(0), loadFilters()])
@@ -70,7 +71,7 @@ export const useLibrary = defineStore('library', () => {
   const loadFilters = async () => { const seq = ++filtersSeq, next = await get<LibraryFilters>('/api/library/filters'); if (seq === filtersSeq) filters.value = next }
   function loadGenres(): Promise<void> {
     genresRequested = true
-    const seq = ++genresSeq, gen = walkGen
+    const seq = ++genresSeq, gen = walkGen.value
     let run!: Promise<void>
     run = (async () => {
       let retry = false
@@ -81,7 +82,7 @@ export const useLibrary = defineStore('library', () => {
         if (a.separators !== undefined) genreSeparators.value = a.separators
         genresReady.value = a.ready
         genresLoaded = true
-        genresStale = gen !== walkGen
+        genresStale = gen !== walkGen.value
         retry = genresStale
       } catch {
         if (seq === genresSeq) genresStale = true
@@ -112,12 +113,12 @@ export const useLibrary = defineStore('library', () => {
   function applyIndex(next: LibraryIndex) {
     indexSeq++; const ended = !next.indexing && (sseIndexing ?? true); sseIndexing = next.indexing; index.value = next
     if (ended) {
-      walkGen++
+      walkGen.value++
       if (loaded) void Promise.allSettled([load(), loadFilters()]); else stale = true
       if (genresRequested || genresLoaded || genresInFlight) void loadGenres()
     }
     return ended
   }
 
-  return { listScroll, listCursor, albums, total, loading, error, query, appliedQuery, filter, folder, source, type, sort, filters, genres, genreSeparators, genresReady, index, knownKeys, hasMore, filtering, load, more, search, clearSearch, cancelSearch, setSort, setFilter, clear, loadFilters, loadGenres, ensureGenres, refreshGenres, loadIndex, loadKeys, ensureLoaded, applyIndex }
+  return { walkGen, listScroll, listCursor, albums, total, loading, error, query, appliedQuery, filter, folder, source, type, sort, filters, genres, genreSeparators, genresReady, index, knownKeys, hasMore, filtering, load, more, search, clearSearch, cancelSearch, setSort, setFilter, clear, loadFilters, loadGenres, ensureGenres, refreshGenres, loadIndex, loadKeys, ensureLoaded, applyIndex }
 })

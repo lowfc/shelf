@@ -17,19 +17,50 @@ export const useHistory = defineStore('history', () => {
   const busy = (c: LibraryChange) => Object.values(running.value).includes(c.id)
   const url = (path: string, ...params: string[]) => { const q = [...params, album.value === null ? '' : `album=${album.value}`].filter(Boolean).join('&'); return q ? `${path}?${q}` : path }
 
+  let loadSeq = 0
+  let latestLoad: Promise<void> = Promise.resolve()
   async function load(scope?: number | null) {
+    latestLoad = fetchPages(scope)
+    await settled()
+  }
+  // Deep links need the newest page even when a walk supersedes the initial request.
+  async function settled() {
+    let pending
+    do { pending = latestLoad; await pending } while (pending !== latestLoad)
+  }
+  async function fetchPages(scope?: number | null) {
     if (scope !== undefined && scope !== album.value) { album.value = scope; changes.value = []; next.value = null; details.value = {}; moreInFlight = null }
-    const asked = album.value; loading.value = true; error.value = ''
-    try { const page = await get<Page>(url('/api/library/history')); if (asked === album.value) { changes.value = page.changes; next.value = page.next } }
-    catch (err) { if (asked === album.value) error.value = errorText(err) }
-    finally { if (asked === album.value) loading.value = false }
+    const seq = ++loadSeq; loading.value = true; error.value = ''
+    try {
+      const page = await get<Page>(url('/api/library/history'))
+      // Keep later pages visible while refreshing album links after a walk.
+      if (scope === undefined && album.value === null) {
+        while (seq === loadSeq && page.next !== null && page.next > (changes.value.at(-1)?.id ?? Infinity)) {
+          const cursor = page.next
+          const older = await get<Page>(url('/api/library/history', `before=${cursor}`))
+          page.changes = [...page.changes, ...older.changes]
+          page.next = older.next
+          if (page.next !== null && page.next >= cursor) break
+        }
+      }
+      if (seq === loadSeq) { changes.value = page.changes; next.value = page.next }
+    }
+    catch (err) { if (seq === loadSeq) error.value = errorText(err) }
+    finally { if (seq === loadSeq) loading.value = false }
   }
   function more(): Promise<void> {
     const cursor = next.value; if (cursor === null) return Promise.resolve()
-    const asked = album.value, key = `${asked ?? 'all'}:${cursor}`
+    const asked = album.value, seq = loadSeq, key = `${seq}:${cursor}`
     if (moreInFlight?.key === key) return moreInFlight.promise
     const promise = get<Page>(url('/api/library/history', `before=${cursor}`))
-      .then((page) => { if (asked === album.value && next.value === cursor) { changes.value = mergeById(changes.value, page.changes); next.value = page.next } })
+      .then((page) => ({ page }), (error: unknown) => ({ error }))
+      .then(async (result) => {
+        if (seq !== loadSeq || loading.value) await settled()
+        if (asked !== album.value || next.value !== cursor) return
+        if (seq !== loadSeq) return more()
+        if ('error' in result) throw result.error
+        changes.value = mergeById(changes.value, result.page.changes); next.value = result.page.next
+      })
       .finally(() => { if (moreInFlight?.key === key) moreInFlight = null })
     return (moreInFlight = { key, promise }).promise
   }
@@ -54,7 +85,7 @@ export const useHistory = defineStore('history', () => {
     if (c.state === 'failed') error.value = c.error
     void load(); void useEditor().afterReverse(c)
   }
-  const clear = async () => { await del('/api/library/history'); changes.value = []; next.value = null; details.value = {}; moreInFlight = null }
+  const clear = async () => { await del('/api/library/history'); loadSeq++; loading.value = false; latestLoad = Promise.resolve(); changes.value = []; next.value = null; details.value = {}; moreInFlight = null }
 
   return { changes, next, loading, error, details, running, conflicts, album, busy, load, more, open, reverse, applyChange, clear }
 })

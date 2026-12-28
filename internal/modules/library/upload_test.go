@@ -264,7 +264,7 @@ func TestUploadAlbumFolderEndToEnd(t *testing.T) {
 		t.Fatalf("source=upload: %+v", list)
 	}
 	for _, u := range []string{"/api/library/history", "/api/library/history?album=" + strconv.FormatInt(albumID, 10)} {
-		if h := decode[historyJSON](t, r.do(http.MethodGet, u)); len(h.Changes) != 1 || h.Changes[0].Kind != KindUpload || h.Changes[0].Author != "alice" || h.Changes[0].Uploaded == nil || h.Changes[0].Uploaded.AudioFiles != 2 || h.Changes[0].Uploaded.Skipped != 7 {
+		if h := decode[historyJSON](t, r.do(http.MethodGet, u)); len(h.Changes) != 1 || h.Changes[0].Kind != KindUpload || h.Changes[0].CurrentAlbumID != albumID || h.Changes[0].Author != "alice" || h.Changes[0].Uploaded == nil || h.Changes[0].Uploaded.AudioFiles != 2 || h.Changes[0].Uploaded.Skipped != 7 {
 			t.Fatalf("%s: %+v", u, h.Changes)
 		}
 	}
@@ -298,7 +298,7 @@ func TestUploadZipArchivesAndSubfolders(t *testing.T) {
 		t.Fatalf("albums=%+v", after.Albums)
 	}
 	for _, a := range after.Albums {
-		if h := decode[historyJSON](t, r.do(http.MethodGet, "/api/library/history?album="+strconv.FormatInt(a.ID, 10))); len(h.Changes) != 1 || h.Changes[0].Kind != KindUpload {
+		if h := decode[historyJSON](t, r.do(http.MethodGet, "/api/library/history?album="+strconv.FormatInt(a.ID, 10))); len(h.Changes) != 1 || h.Changes[0].Kind != KindUpload || h.Changes[0].CurrentAlbumID != 0 {
 			t.Fatalf("album %d history=%+v", a.ID, h.Changes)
 		}
 	}

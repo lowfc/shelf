@@ -955,6 +955,53 @@ test('Load more reads the album\'s next page', async () => {
   w.unmount()
 })
 
+test('a walk refreshes links without hiding an open change on a later page', async () => {
+  let current = 6
+  const { w } = await at('/library?history=1&change=5', {
+    '/api/library/history': (url: string) => url.includes('before=9')
+      ? { changes: [change(5, { current_album_id: current })], next: null }
+      : { changes: [change(9)], next: 9 },
+    '/api/library/changes/5': change(5),
+  })
+  expect(w.get('[data-change="5"] a').attributes('href')).toBe('/library/6')
+  current = 7
+  useLibrary().applyIndex({ ...useLibrary().index!, indexing: false })
+  await flushPromises()
+  expect(w.get('[data-change="5"] a').attributes('href')).toBe('/library/7')
+  expect(w.find('.lib-ba').exists()).toBe(true)
+  w.unmount()
+})
+
+test('global History links only resolved albums and keeps the library query', async () => {
+  let current = 6
+  const { w, router } = await at('/library?history=1&q=Blue', {
+    '/api/library/history': () => ({ changes: [change(9, { current_album_id: current }), change(8)], next: null }),
+    '/api/library/changes/9': change(9),
+  })
+  expect(w.get('.g-lh a').attributes('href')).toBe('/library/6?q=Blue')
+  current = 7
+  useLibrary().applyIndex({ ...useLibrary().index!, indexing: false })
+  await flushPromises()
+  await w.get('.g-lh .lib-open').trigger('click')
+  await flushPromises()
+  expect(w.find('.lib-ba').exists()).toBe(true)
+  const link = w.get('.g-lh a')
+  expect(w.findAll('.g-lh a')).toHaveLength(1)
+  expect(link.attributes('href')).toBe('/library/7?q=Blue')
+  await link.trigger('click', { ctrlKey: true })
+  expect(w.find('.g-lh').exists()).toBe(true)
+  await link.trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.fullPath).toBe('/library/7?q=Blue')
+  router.back()
+  await flushPromises()
+  expect(w.find('.g-lh').exists()).toBe(true)
+  router.forward()
+  await flushPromises()
+  expect(w.find('[aria-labelledby=ld-e]').exists()).toBe(true)
+  w.unmount()
+})
+
 test('the global History keeps listing the whole library after an album\'s', async () => {
   const { w, router, calls } = await at('/library/7?view=history', { '/api/library/history': { changes: [change(9)], next: null }, '/api/downloads': folderDownloads([]) })
   await router.push('/library')
@@ -1298,6 +1345,63 @@ test('History deep link pages past 10 extra pages and shows an unavailable statu
   await Promise.all([p1, p2])
   expect(pageCalls).toBe(1)
   expect(h.changes.map((c) => c.id)).toEqual([31, 30])
+})
+
+test('a late page error cannot hide a deep link resolved by a walk', async () => {
+  let release!: (v: unknown) => void
+  let refreshed = false
+  const { w } = await at('/library?history=1&change=5', {
+    '/api/library/history': (url: string) => {
+      if (url.includes('before=')) return new Promise((resolve) => { release = resolve })
+      return refreshed ? { changes: [change(5)], next: null } : { changes: [change(9)], next: 9 }
+    },
+    '/api/library/changes/5': change(5),
+  })
+  refreshed = true
+  useLibrary().applyIndex({ ...useLibrary().index!, indexing: false })
+  await flushPromises()
+  release(new Reply(503, { error: 'Old page failed' }))
+  await flushPromises()
+  expect(w.text()).not.toContain('Old page failed')
+  expect(w.get('[data-change="5"] .lib-open').attributes('aria-expanded')).toBe('true')
+  w.unmount()
+})
+
+test('walks supersede pending history pages and clear invalidates delayed refreshes', async () => {
+  const { w } = await at('/library')
+  const { useHistory } = await import('../stores/history')
+  const h = useHistory()
+  let release!: (v: unknown) => void
+  let delay = true
+  const page = { changes: [change(31)], next: 31 }
+  stubApi({ '/api/library/history': (url: string, init?: RequestInit) => {
+    if (init?.method === 'DELETE') return { deleted: 2 }
+    if (delay) return new Promise((resolve) => { release = resolve })
+    return url.includes('before=') ? { changes: [change(30, { current_album_id: 7 })], next: null } : page
+  } })
+  const initial = h.load(null)
+  const finishInitial = release
+  const refresh = h.load()
+  finishInitial({ changes: [], next: null })
+  await flushPromises()
+  expect(h.loading).toBe(true)
+  release(page)
+  await Promise.all([initial, refresh])
+  const older = h.more()
+  delay = false
+  await h.load()
+  release({ changes: [change(30, { current_album_id: 6 })], next: null })
+  await older
+  expect(h.changes[1]?.current_album_id).toBe(7)
+  delay = true
+  const pending = h.load()
+  const finish = release
+  delay = false
+  await h.clear()
+  finish(page)
+  await pending
+  expect(h.changes).toEqual([])
+  w.unmount()
 })
 
 test('with downloads disabled, Library hides empty Source column, download links, and folder download lookups', async () => {

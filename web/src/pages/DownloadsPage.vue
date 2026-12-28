@@ -116,9 +116,9 @@ onMounted(() => { if (downloads.enabled === null) void downloads.detect() })
             <div class="rows hist-rows" role="table" aria-label="History">
               <div class="row thead g-hist" role="row"><span role="columnheader">Finished</span><span role="columnheader">Title</span><span role="columnheader" class="opt">Source</span><span role="columnheader" class="opt">Kind</span><span role="columnheader">Result</span><span role="columnheader" class="r opt">Took</span><span role="columnheader" class="r opt">Size</span><span role="columnheader"><span class="sr">Actions</span></span></div>
               <template v-for="(d, i) in downloads.history" :key="d.id">
-                <div class="row g-hist click" :class="{ cur: d.id === id, kc: i === cursor }" role="row" @click="cursor = i; router.push(`/downloads/${d.id}`)">
+                <div class="row g-hist" :class="{ cur: d.id === id, kc: i === cursor }" role="row">
                   <span role="cell" class="t2 num sm">{{ finishedAt(d.finished_at, now) }}</span>
-                  <span role="cell" class="two"><span class="ttl sm-ttl"><span class="ell">{{ d.title || d.url }}</span></span><span class="sub ell" :class="{ 'bad-text': d.status === 'failed' }">{{ note(d) }}</span></span>
+                  <span role="cell"><RouterLink class="lib-open two plain" :to="`/downloads/${d.id}`"><span class="ttl sm-ttl"><span class="ell">{{ d.title || d.url }}</span></span><span class="sub ell" :class="{ 'bad-text': d.status === 'failed' }">{{ note(d) }}</span></RouterLink></span>
                   <span role="cell" class="two opt"><span class="src">{{ sources.name(d.source) }}</span><span class="xs t3">{{ `${originWord(d.origin, d.origin_user)} · By ${d.author || 'Unknown'}` }}</span></span>
                   <span role="cell" class="t2 sm opt">{{ kindWord(d.kind) }}</span>
                   <span role="cell"><span class="pill" :class="pillClass(d.status)">{{ downloadResultWord(d) }}</span></span>
@@ -146,7 +146,7 @@ onMounted(() => { if (downloads.enabled === null) void downloads.detect() })
 .rs .dl-load-err { margin: 12px 14px 0; align-items: center; } .rs .ph-sec, .rs .ph-list { margin: 0 -12px; }
 .rs .sec { font-size: 17px; } .rs .more { margin-top: 12px; } .rs .dl-main { gap: 20px; overflow: hidden; } .rs .dl-decks { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; } .rs .dl-decks > :deep(*) { flex: none; } .rs .hist-win { flex: 1 1 auto; min-height: 0; } .rs .dl-decks + .hist-win { flex: 1 1 0; min-height: min(160px, 30dvh); } .rs .hist-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; } .rs .idle { flex: none; } .rs .idle :is(h1, h2) { font-size: 15px; font-weight: 500; }
 .rs .counters { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .rs .cell { padding: 8px 10px; } .rs .big { font-size: 24px; line-height: 1; }
-.rs .dl-lcd { align-items: baseline; padding: 8px 14px; } .rs .dl-lcd .lcd-big { font-size: 30px; } .rs .click { cursor: pointer; } .rs .sm-ttl { font-size: 14px; }
+.rs .dl-lcd { align-items: baseline; padding: 8px 14px; } .rs .dl-lcd .lcd-big { font-size: 30px; } .rs .g-hist:not(.thead) { position: relative; } .rs .acts > button { position: relative; z-index: 1; } .rs .sm-ttl { font-size: 14px; }
 .rs .ph-row { grid-template-columns: 44px minmax(0, 1fr) auto; align-items: start; padding: 10px 12px; } .rs .extra { margin-top: 3px; } .rs .acts { justify-content: flex-end; }
 .rs .child { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; padding-left: 84px; }
 @media (max-width: 1100px) {

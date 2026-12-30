@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { errorText, get, post } from '../api/client'
@@ -12,8 +13,11 @@ import { useLibrary } from './library'
 
 export interface StagedCover extends CoverEdit { preview?: string }
 export interface Outcome { ok: boolean; deleting?: boolean; reason: string; message: string; changes: number; tracks: number; cover: boolean; target?: Target }
-interface Held { stage: Stage; cover: StagedCover | null }
-interface PendingSave { albumId: number; coverOnly: boolean; stage: Stage; cover: StagedCover | null; sent: { changes: number; tracks: number } }
+type TrackCovers = Record<number, StagedCover>
+interface Held { stage: Stage; cover: StagedCover | null; trackCovers: TrackCovers }
+const empty = (): Held => ({ stage: {}, cover: null, trackCovers: {} })
+const stagedCount = (h: Held) => changes(h.stage) + Number(!!h.cover) + Object.keys(h.trackCovers).length
+interface PendingSave extends Held { albumId: number; coverOnly: boolean; sent: { changes: number; tracks: number } }
 
 function cloneStage(stage: Stage): Stage {
   const out: Stage = {}
@@ -45,17 +49,24 @@ export const useEditor = defineStore('editor', () => {
   const suggestions = computed(() => withProposals(localSuggestions.value, inbox.enabled && album.value ? proposalSuggestions(inbox.byAlbum[album.value.id] ?? [], album.value.tracks) : []))
   watch([() => album.value?.id, () => inbox.enabled], ([id, on]) => { if (id && on) void inbox.loadAlbum(id); else if (!id) inbox.clearAlbum() }, { immediate: true })
 
-  const here = computed<Held>(() => (album.value && held.value[album.value.id]) || { stage: {}, cover: null })
+  const here = computed<Held>(() => (album.value && held.value[album.value.id]) || empty())
   const stage = computed(() => here.value.stage), cover = computed(() => here.value.cover)
-  const holdFor = (albumId: number, next: Partial<Held>) => { held.value = { ...held.value, [albumId]: { ...(held.value[albumId] ?? { stage: {}, cover: null }), ...next } } }
+  const trackCovers = computed(() => here.value.trackCovers)
+  const holdFor = (albumId: number, next: Partial<Held>) => { held.value = { ...held.value, [albumId]: { ...(held.value[albumId] ?? empty()), ...next } } }
   const hold = (next: Partial<Held>) => { if (album.value) holdFor(album.value.id, next) }
   const tracks = computed(() => album.value?.tracks ?? []), readable = computed(() => tracks.value.filter((t) => !t.error))
   const selected = computed(() => tracks.value.find((t) => t.id === trackId.value) ?? null)
   const scope = computed<LibraryTrack[]>(() => (selected.value ? [selected.value] : readable.value))
-  const staged = computed(() => changes(stage.value) + (cover.value ? 1 : 0))
-  const kept = computed(() => Object.values(held.value).reduce((n, h) => n + changes(h.stage) + (h.cover ? 1 : 0), 0))
+  const staged = computed(() => stagedCount(here.value))
+  const kept = computed(() => Object.values(held.value).reduce((n, h) => n + stagedCount(h), 0))
   const coverUrl = computed(() => (album.value ? albumCoverUrl(album.value.id, album.value.cover_v, coverRev.value) : ''))
 
+  const artworkUrl = computed(() => {
+    const t = selected.value, art = t && trackCovers.value[t.id]
+    if (art?.preview) return art.preview
+    if (t?.has_cover && !art?.delete && !cover.value) return `/api/library/tracks/${t.id}/cover?v=${encodeURIComponent(t.revision)}`
+    return cover.value?.delete ? '' : (cover.value?.preview ?? coverUrl.value)
+  })
   const read = (id: number, signal?: AbortSignal) => get<LibraryAlbumDetail>(`/api/library/albums/${id}`, signal)
   const clearOpen = () => { album.value = null; trackId.value = null; localSuggestions.value = null; outcome.value = null; asks.value = null; error.value = '' }
 
@@ -79,20 +90,30 @@ export const useEditor = defineStore('editor', () => {
   const add = (target: Target, value: string) => hold({ stage: addValue(stage.value, scope.value, target, value) })
   const take = (s: Suggestion, multi: boolean) => hold({ stage: accept(stage.value, readable.value, scope.value, s, multi) })
   const refusedOn = (target: Target) => (outcome.value && !outcome.value.ok && outcome.value.target === target ? outcome.value.message : '')
-  const stageCover = (c: StagedCover | null) => hold({ cover: c }), discard = () => hold({ stage: {}, cover: null })
+  function stageCover(c: StagedCover | null, track?: number) {
+    if (!track) { hold({ cover: c }); return }
+    const next = { ...trackCovers.value }
+    if (c) next[track] = c
+    else delete next[track]
+    hold({ trackCovers: next })
+  }
+  const discard = () => hold(empty())
   const fixable = (issue: { kind: string; fields?: string[] }) => fix(issue, readable.value, suggestions.value, stage.value) !== null
   const applyFix = (issue: { kind: string; fields?: string[] }) => { const n = fix(issue, readable.value, suggestions.value, stage.value); if (n) hold({ stage: n }) }
   const failure = (reason: string, message: string, del = false): Outcome => ({ ok: false, deleting: del, reason, message, changes: 0, tracks: 0, cover: false })
 
-  const ask = (warnings: SaveWarning[], again: (c: string[]) => Promise<void>, key = 'Save anyway') => { asks.value = warnings; askKey.value = key; pending = again }
+  const ask = (warnings: SaveWarning[], again: (c: string[]) => Promise<void>, key = tr('Save anyway')) => { asks.value = warnings; askKey.value = key; pending = again }
   const confirmAsks = () => pending?.(asks.value?.map((w) => w.kind) ?? []), cancelAsks = () => { asks.value = null; pending = null }
 
   async function syncCoverRevisions(albumId: number, changeId: number): Promise<boolean> {
     try {
       const full = await get<LibraryChange>(`/api/library/changes/${changeId}`)
       if (album.value?.id === albumId) {
-        const next = new Map((full.files ?? []).filter((f) => f.kind === 'audio' && f.written).map((f) => [f.track_id, f.revision]))
-        album.value = { ...album.value, cover_v: '', tracks: album.value.tracks.map((t) => ({ ...t, revision: next.get(t.id) ?? t.revision })) }
+        const next = new Map((full.files ?? []).filter((f) => f.kind === 'audio' && f.written).map((f) => [f.track_id, f]))
+        album.value = { ...album.value, cover_v: '', tracks: album.value.tracks.map((t) => {
+          const f = next.get(t.id)
+          return f ? { ...t, revision: f.revision, has_cover: !!f.cover_after } : t
+        }) }
       }
       if (pendingRevSync?.changeId === changeId) pendingRevSync = null; return true
     } catch { pendingRevSync = { albumId, changeId }; return false }
@@ -102,7 +123,7 @@ export const useEditor = defineStore('editor', () => {
     try { const ch = await post<LibraryChange>(`/api/library/albums/${album.value.id}/${path}`, body); if (del) deleting.value = ch; else { saving.value = ch; pendingSave = job ?? null }; cancelAsks() }
     catch (err) {
       const refusal = refusalOf(err)
-      if (refusal?.reason === 'confirm') { ask(refusal.confirm ?? [], again, del ? 'Delete' : 'Save anyway'); return }
+      if (refusal?.reason === 'confirm') { ask(refusal.confirm ?? [], again, del ? tr('Delete') : tr('Save anyway')); return }
       asks.value = null; const target = !del ? (refusal?.field ?? (refusal?.key ? keyTarget(refusal.key) : undefined)) : undefined
       outcome.value = { ...failure(refusal?.reason ?? 'error', errorText(err), del), ...(target ? { target } : {}) }
     }
@@ -113,16 +134,25 @@ export const useEditor = defineStore('editor', () => {
     if (pendingRevSync?.albumId === startId) {
       const ok = await syncCoverRevisions(pendingRevSync.albumId, pendingRevSync.changeId)
       if (album.value?.id !== startId) return
-      if (!ok) { outcome.value = failure('error', 'Cover was saved, but Shelf could not read the new file revisions. Try Save again.'); return }
+      if (!ok) { outcome.value = failure('error', tr('Cover was saved, but Shelf could not read the new file revisions. Try Save again.')); return }
+    }
+    const art = { ...trackCovers.value }
+    if (Object.keys(art).some((id) => !readable.value.some((t) => t.id === Number(id)))) {
+      outcome.value = failure('error', tr('A track with a staged cover is unavailable. Reopen the album and try again.'))
+      return
     }
     const c = cover.value, snapStage = cloneStage(stage.value), snapCover = c ? { ...c } : null
-    const body = saveBody(readable.value, snapStage, confirm, c ? { ...(c.upload ? { upload: c.upload } : {}), ...(c.delete ? { delete: true } : {}) } : undefined)
-    await submit('save', body, save, false, { albumId: startId, coverOnly: false, stage: snapStage, cover: snapCover, sent: { changes: changes(snapStage), tracks: body.tracks.length } })
+    const body = saveBody(readable.value, snapStage, confirm, c ? { ...(c.upload ? { upload: c.upload } : {}), ...(c.delete ? { delete: true } : {}) } : undefined, art)
+    await submit('save', body, save, false, { albumId: startId, coverOnly: false, stage: snapStage, cover: snapCover, trackCovers: art, sent: { changes: changes(snapStage), tracks: body.tracks.length } })
   }
-  async function saveCoverAlone(upload: string, confirm: string[] = []) {
-    if (!album.value) return
-    const body = saveBody(readable.value, {}, confirm, { upload })
-    await submit('save', body, (c) => saveCoverAlone(upload, c), false, { albumId: album.value.id, coverOnly: true, stage: {}, cover: cover.value ? { ...cover.value } : null, sent: { changes: 0, tracks: body.tracks.length } })
+  async function saveCoverAlone(upload: string, track?: number, confirm: string[] = []) {
+    if (!album.value || saving.value) return
+    const body = saveBody(readable.value, {}, confirm, track ? undefined : { upload }, track ? { [track]: { upload } } : {})
+    const previous = track && trackCovers.value[track]
+    await submit('save', body, (c) => saveCoverAlone(upload, track, c), false, {
+      albumId: album.value.id, coverOnly: true, stage: {}, cover: track ? null : cover.value,
+      trackCovers: previous && track ? { [track]: previous } : {}, sent: { changes: 0, tracks: body.tracks.length },
+    })
   }
   const remove = (confirm: string[] = []) => submit('delete', { confirm }, remove, true)
 
@@ -138,12 +168,16 @@ export const useEditor = defineStore('editor', () => {
       const wasCoverOnly = !!job?.coverOnly, info = job?.sent ?? { changes: 0, tracks: 0 }
       if (isCurrent) { outcome.value = { ok: true, reason: '', message: '', ...info, changes: wasCoverOnly ? 0 : info.changes, cover: c.cover }; coverRev.value++; moved = { change: c.id, album: album.value!.id } }
       if (targetId !== undefined) {
-        const cur = held.value[targetId] ?? { stage: {}, cover: null }, clearCover = !job || sameCover(cur.cover, job.cover)
+        const cur = held.value[targetId] ?? empty(), clearCover = !job || sameCover(cur.cover, job.cover)
+        const keep = { ...cur.trackCovers }
+        for (const [id, submitted] of Object.entries(job?.trackCovers ?? {})) {
+          if (sameCover(keep[Number(id)] ?? null, submitted)) delete keep[Number(id)]
+        }
+        holdFor(targetId, { trackCovers: keep, ...(clearCover ? { cover: null } : {}) })
         if (wasCoverOnly) {
-          if (clearCover) holdFor(targetId, { cover: null })
-          if (!(await syncCoverRevisions(targetId, c.id)) && album.value?.id === targetId) outcome.value = failure('error', 'Cover saved, but Shelf could not read the new file revisions. Press Save to retry reading them.')
+          if (!(await syncCoverRevisions(targetId, c.id)) && album.value?.id === targetId) outcome.value = failure('error', tr('Cover saved, but Shelf could not read the new file revisions. Press Save to retry reading them.'))
         } else {
-          holdFor(targetId, { stage: job ? reconcileStage(cur.stage, job.stage) : {}, ...(clearCover ? { cover: null } : {}) })
+          holdFor(targetId, { stage: job ? reconcileStage(cur.stage, job.stage) : {} })
           if (isCurrent) { await refresh(c, targetId); if (album.value?.id === targetId) void loadSuggestions() }
         }
       }
@@ -172,7 +206,7 @@ export const useEditor = defineStore('editor', () => {
 
   return {
     album, loading, error, trackId, cursor, noteOn, suggestions, suggestError, saving, deleting, gone, outcome, asks, askKey,
-    held, stage, cover, tracks, readable, selected, scope, staged, kept, coverUrl,
+    held, stage, cover, trackCovers, tracks, readable, selected, scope, staged, kept, coverUrl, artworkUrl,
     open, close, reload, loadSuggestions, suggestionsChanged, edit, drop, add, take, refusedOn, stageCover, discard, fixable, applyFix,
     save, saveCoverAlone, remove, ask, confirmAsks, cancelAsks, applyChange, recheck, follow, afterReverse,
   }

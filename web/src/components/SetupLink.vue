@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 defineProps<{ part: string; name: string }>()
 
 function guide(part: string) {
@@ -11,5 +12,5 @@ function guide(part: string) {
 </script>
 
 <template>
-  <a class="key" :href="`https://github.com/tikhonp/shelf/blob/main/docs/${guide(part)}`" target="_blank" rel="noreferrer">Set up {{ name }}</a>
+  <a class="key" :href="`https://github.com/tikhonp/shelf/blob/main/docs/${guide(part)}`" target="_blank" rel="noreferrer">{{ tr('Set up {0}', name) }}</a>
 </template>

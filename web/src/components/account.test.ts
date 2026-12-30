@@ -177,7 +177,7 @@ test.each([0, 1, 3])('the sign-out key protects %i staged edits', async (count) 
   const auth = useAuth()
   auth.provider = 'simple'; auth.account = { id: 1, username: 'Alice' }
   const editor = useEditor()
-  editor.held = Object.fromEntries(Array.from({ length: count }, (_, i) => [i + 1, { stage: {}, cover: { upload: 'cover' } }]))
+  editor.held = Object.fromEntries(Array.from({ length: count }, (_, i) => [i + 1, { trackCovers: {}, stage: {}, cover: { upload: 'cover' } }]))
   const w = mount(AccountSettings)
   await flushPromises()
   const account = w.get('[aria-label="Account"]')

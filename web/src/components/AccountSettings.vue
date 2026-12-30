@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { noun, tr } from '../lib/i18n'
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, errorText } from '../api/client'
 import { usePhone } from '../lib/async'
@@ -15,10 +16,10 @@ const key = ref<'on' | 'half' | 'off'>('on'), keys = ref<Passkey[]>([])
 const current = ref(''), password = ref(''), confirm = ref(''), proof = ref(''), keyName = ref('')
 const renaming = ref(''), newName = ref(''), error = ref(''), notice = ref(''), busy = ref(false), part = ref<'account' | 'passkeys' | 'password'>('passkeys')
 const pending = ref<{ at: string; question: string; sub?: string; label: string; action: () => Promise<void> } | null>(null)
-const lines = computed(() => [auth.account?.username?.toUpperCase() ?? '', `${keys.value.length} ${keys.value.length === 1 ? 'PASSKEY' : 'PASSKEYS'}`])
+const lines = computed(() => [auth.account?.username?.toUpperCase() ?? '', `${keys.value.length} ${keys.value.length === 1 ? tr('PASSKEY') : tr('PASSKEYS')}`])
 
-const passkeyError = (e: unknown) => e instanceof DOMException && e.name === 'NotAllowedError' ? 'Passkey prompt canceled.'
-  : e instanceof DOMException && e.name === 'InvalidStateError' ? 'This device already has a passkey for this account. Add one from another device.' : errorText(e)
+const passkeyError = (e: unknown) => e instanceof DOMException && e.name === 'NotAllowedError' ? tr('Passkey prompt canceled.')
+  : e instanceof DOMException && e.name === 'InvalidStateError' ? tr('This device already has a passkey for this account. Add one from another device.') : errorText(e)
 async function run(fn: () => Promise<void>, at: typeof part.value = 'passkeys') {
   error.value = ''; notice.value = ''; busy.value = true; part.value = at
   try { await fn() } catch (e) { error.value = passkeyError(e) } finally { busy.value = false }
@@ -38,7 +39,7 @@ const confirmAction = (usePasskey = false) => run(async () => {
   await action(); cancel()
 })
 async function changePassword() {
-  if (password.value !== confirm.value) throw new Error('Passwords do not match')
+  if (password.value !== confirm.value) throw new Error(tr('Passwords do not match'))
   await accountCall('/password', { current_password: current.value, password: password.value })
   current.value = ''; password.value = ''; confirm.value = ''; auth.expired()
 }
@@ -48,67 +49,67 @@ const remove = async (id: string) => { await accountCall(`/passkeys/${encodeURIC
 async function rename(id: string, name: string) {
   await accountCall(`/passkeys/${encodeURIComponent(id)}/name`, { name })
   const k = keys.value.find((x) => x.id === id); if (k) k.name = name
-  renaming.value = ''; notice.value = 'Passkey name saved.'
+  renaming.value = ''; notice.value = tr('Passkey name saved.')
 }
 </script>
 
 <template>
   <template v-if="auth.provider === 'simple'">
-    <PartCard name="Account" lamp="ok" note="Shelf sign-in" :lines="lines">
-      <button class="keyout" type="button" :data-on="key" :disabled="busy" aria-label="Sign out of Shelf" @click="signOut"><KeySwitch :width="120" :on="key !== 'off'" :half="key === 'half'" /><span class="ko-name" aria-hidden="true">Sign out</span></button>
-      <div v-if="key === 'half'" class="note ko-ask" role="group" aria-label="Sign out with staged edits">
-        <strong>Sign out with {{ editor.kept }} staged {{ editor.kept === 1 ? 'edit' : 'edits' }}?</strong>
-        <span class="sub">They are in the Library and haven't been saved. Signing out drops them.</span>
-        <div class="line g10 wrap act-row"><button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="key = 'on'">Keep editing</button><button class="key sun" :class="{ sm: !phone }" type="button" :disabled="busy" @click="leave">Sign out</button></div>
+    <PartCard :name="tr('Account')" lamp="ok" :note="tr('Shelf sign-in')" :lines="lines">
+      <button class="keyout" type="button" :data-on="key" :disabled="busy" :aria-label="tr('Sign out of Shelf')" @click="signOut"><KeySwitch :width="120" :on="key !== 'off'" :half="key === 'half'" /><span class="ko-name" aria-hidden="true">{{ tr('Sign out') }}</span></button>
+      <div v-if="key === 'half'" class="note ko-ask" role="group" :aria-label="tr('Sign out with staged edits')">
+        <strong>{{ tr('Sign out with {0} staged {1}?', editor.kept, noun(editor.kept, 'edit')) }}</strong>
+        <span class="sub">{{ tr('They are in the Library and haven\'t been saved. Signing out drops them.') }}</span>
+        <div class="line g10 wrap act-row"><button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="key = 'on'">{{ tr('Keep editing') }}</button><button class="key sun" :class="{ sm: !phone }" type="button" :disabled="busy" @click="leave">{{ tr('Sign out') }}</button></div>
       </div>
       <p v-if="error && part === 'account'" class="bad-text" role="alert">{{ error }}</p>
     </PartCard>
-    <PartCard name="Passkeys" :lamp="keys.length ? 'ok' : 'off'" :note="phone ? `${keys.length} on this account` : 'Sign in without the password'" :lines="[]">
+    <PartCard :name="tr('Passkeys')" :lamp="keys.length ? 'ok' : 'off'" :note="phone ? tr('{0} on this account', keys.length) : tr('Sign in without the password')" :lines="[]">
       <div class="col g14 account-content">
         <p v-if="error && part === 'passkeys'" class="bad-text" role="alert">{{ error }}</p>
         <p v-if="notice && part === 'passkeys'" class="t2" role="status">{{ notice }}</p>
-        <p v-if="!keys.length">No passkeys added.</p>
-        <ul v-else class="passkeys" aria-label="Passkeys">
+        <p v-if="!keys.length">{{ tr('No passkeys added.') }}</p>
+        <ul v-else class="passkeys" :aria-label="tr('Passkeys')">
           <li v-for="k in keys" :key="k.id" class="passkey-row">
             <svg v-if="!phone" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="11" cy="17" r="8" fill="var(--key)" stroke="var(--key-edge)" stroke-width="1.5" /><circle cx="11" cy="17" r="3" fill="var(--win-2)" /><path d="M19 15h13v4h-3v4h-3v-4h-7z" fill="var(--key)" stroke="var(--key-edge)" stroke-width="1.5" /></svg>
-            <form v-if="renaming === k.id" class="pk-rename" @submit.prevent="attempt({ at: k.id, question: `Rename ${k.name}?`, label: 'Rename' }, () => rename(k.id, newName))">
-              <label class="lbl-f">Passkey name<input v-model="newName" class="input" maxlength="64" required /></label>
-              <div class="line g10 pk-keys"><button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="renaming = ''">Cancel</button><button class="key" :class="{ sm: !phone }" type="submit" :disabled="busy">Save</button></div>
+            <form v-if="renaming === k.id" class="pk-rename" @submit.prevent="attempt({ at: k.id, question: tr('Rename {0}?', k.name), label: tr('Rename') }, () => rename(k.id, newName))">
+              <label class="lbl-f">{{ tr('Passkey name') }}<input v-model="newName" class="input" maxlength="64" required /></label>
+              <div class="line g10 pk-keys"><button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="renaming = ''">{{ tr('Cancel') }}</button><button class="key" :class="{ sm: !phone }" type="submit" :disabled="busy">{{ tr('Save') }}</button></div>
             </form>
             <template v-else>
-              <span class="col grow"><span class="pk-name">{{ k.name }}</span><span class="sub">Added {{ shortDay(k.created_at) }} · {{ k.last_used_at ? `used ${shortDay(k.last_used_at)}` : 'not used yet' }}</span></span>
+              <span class="col grow"><span class="pk-name">{{ k.name }}</span><span class="sub">{{ tr('Added {0} · {1}', shortDay(k.created_at), k.last_used_at ? tr('used {0}', shortDay(k.last_used_at)) : tr('not used yet')) }}</span></span>
               <div class="line g10 pk-keys">
-                <button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="startRename(k)">Rename</button>
-                <button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="renaming = ''; attempt({ at: k.id, question: `Remove ${k.name}?`, sub: 'Removing a passkey signs you out here.', label: 'Remove' }, () => remove(k.id))">Remove</button>
+                <button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="startRename(k)">{{ tr('Rename') }}</button>
+                <button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="renaming = ''; attempt({ at: k.id, question: tr('Remove {0}?', k.name), sub: tr('Removing a passkey signs you out here.'), label: tr('Remove') }, () => remove(k.id))">{{ tr('Remove') }}</button>
               </div>
             </template>
             <form v-if="pending?.at === k.id" class="note pk-ask" :aria-label="pending.question" @submit.prevent="confirmAction()">
-              <div class="col g8 pk-ask-t"><strong>{{ pending.question }}</strong><span v-if="pending.sub" class="sub">{{ pending.sub }}</span><label class="lbl-f">Password<input v-model="proof" class="input" type="password" autocomplete="current-password" /></label></div>
-              <div class="line g10 wrap pk-ask-keys"><button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="cancel">Cancel</button><span class="grow"></span><button v-if="passkeys && keys.length" class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="confirmAction(true)">Confirm with a passkey</button><button class="key sun" :class="{ sm: !phone }" type="submit" :disabled="busy || !proof">{{ pending.label }}</button></div>
+              <div class="col g8 pk-ask-t"><strong>{{ pending.question }}</strong><span v-if="pending.sub" class="sub">{{ pending.sub }}</span><label class="lbl-f">{{ tr('Password') }}<input v-model="proof" class="input" type="password" autocomplete="current-password" /></label></div>
+              <div class="line g10 wrap pk-ask-keys"><button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="cancel">{{ tr('Cancel') }}</button><span class="grow"></span><button v-if="passkeys && keys.length" class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="confirmAction(true)">{{ tr('Confirm with a passkey') }}</button><button class="key sun" :class="{ sm: !phone }" type="submit" :disabled="busy || !proof">{{ pending.label }}</button></div>
             </form>
           </li>
         </ul>
-        <form v-if="passkeys" class="pk-add" @submit.prevent="attempt({ at: 'add', question: 'Add a passkey?', label: 'Add passkey' }, () => add(keyName))">
-          <label class="lbl-f grow">New passkey name<input v-model="keyName" class="input" maxlength="64" placeholder="Work laptop" required /></label>
-          <button class="key" :class="{ block: phone }" type="submit" :disabled="busy">Add passkey</button>
+        <form v-if="passkeys" class="pk-add" @submit.prevent="attempt({ at: 'add', question: tr('Add a passkey?'), label: tr('Add passkey') }, () => add(keyName))">
+          <label class="lbl-f grow">{{ tr('New passkey name') }}<input v-model="keyName" class="input" maxlength="64" :placeholder="tr('Work laptop')" required /></label>
+          <button class="key" :class="{ block: phone }" type="submit" :disabled="busy">{{ tr('Add passkey') }}</button>
         </form>
-        <p v-else>Passkeys are unavailable in this browser.</p>
+        <p v-else>{{ tr('Passkeys are unavailable in this browser.') }}</p>
         <form v-if="pending?.at === 'add'" class="note pk-ask" :aria-label="pending.question" @submit.prevent="confirmAction()">
-          <div class="col g8 pk-ask-t"><strong>{{ pending.question }}</strong><label class="lbl-f">Password<input v-model="proof" class="input" type="password" autocomplete="current-password" /></label></div>
-          <div class="line g10 wrap pk-ask-keys"><button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="cancel">Cancel</button><span class="grow"></span><button v-if="passkeys && keys.length" class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="confirmAction(true)">Confirm with a passkey</button><button class="key sun" :class="{ sm: !phone }" type="submit" :disabled="busy || !proof">{{ pending.label }}</button></div>
+          <div class="col g8 pk-ask-t"><strong>{{ pending.question }}</strong><label class="lbl-f">{{ tr('Password') }}<input v-model="proof" class="input" type="password" autocomplete="current-password" /></label></div>
+          <div class="line g10 wrap pk-ask-keys"><button class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="cancel">{{ tr('Cancel') }}</button><span class="grow"></span><button v-if="passkeys && keys.length" class="key" :class="{ sm: !phone }" type="button" :disabled="busy" @click="confirmAction(true)">{{ tr('Confirm with a passkey') }}</button><button class="key sun" :class="{ sm: !phone }" type="submit" :disabled="busy || !proof">{{ pending.label }}</button></div>
         </form>
       </div>
     </PartCard>
-    <PartCard name="Password" lamp="ok" note="8 to 128 characters" :lines="[]">
+    <PartCard :name="tr('Password')" lamp="ok" :note="tr('8 to 128 characters')" :lines="[]">
       <form class="col g14 account-content" @submit.prevent="run(changePassword, 'password')">
         <p v-if="error && part === 'password'" class="bad-text" role="alert">{{ error }}</p>
         <input type="text" name="username" :value="auth.account?.username" autocomplete="username" hidden />
         <div class="pw-fields">
-          <label class="lbl-f">Current<input v-model="current" class="input" type="password" autocomplete="current-password" required /></label>
-          <label class="lbl-f">New<input v-model="password" class="input" type="password" autocomplete="new-password" minlength="8" required /></label>
-          <label class="lbl-f">New, again<input v-model="confirm" class="input" type="password" autocomplete="new-password" minlength="8" required /></label>
+          <label class="lbl-f">{{ tr('Current') }}<input v-model="current" class="input" type="password" autocomplete="current-password" required /></label>
+          <label class="lbl-f">{{ tr('New') }}<input v-model="password" class="input" type="password" autocomplete="new-password" minlength="8" required /></label>
+          <label class="lbl-f">{{ tr('New, again') }}<input v-model="confirm" class="input" type="password" autocomplete="new-password" minlength="8" required /></label>
         </div>
-        <div><button class="key" :class="{ block: phone }" type="submit" :disabled="busy"><LibTip title="Change password" note="Every session ends, this one too, and you sign in again with the new password.">Change password</LibTip></button></div>
+        <div><button class="key" :class="{ block: phone }" type="submit" :disabled="busy"><LibTip :title="tr('Change password')" :note="tr('Every session ends, this one too, and you sign in again with the new password.')">{{ tr('Change password') }}</LibTip></button></div>
       </form>
     </PartCard>
   </template>

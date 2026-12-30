@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
+import LocaleSwitch from '../components/LocaleSwitch.vue'
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Source, WrapperState } from '../api/types'
@@ -42,64 +44,64 @@ const apple = computed(() => sources.byId('applemusic')), qobuz = computed(() =>
 const others = computed(() => sources.list.filter((s) => s.id !== 'applemusic' && s.id !== 'qobuz'))
 const canSignIn = computed(() => !!apple.value?.enabled && status.wrapper?.state !== 'running')
 const appleLines = computed(() => {
-  if (!apple.value?.enabled) return ['NOT SET UP']
+  if (!apple.value?.enabled) return [tr('NOT SET UP')]
   const w = status.wrapper
-  return !w ? [status.wrapperAnswers ? 'READING THE WRAPPER' : "WRAPPER DOESN'T ANSWER"] : [stateWords[w.state], ...(w.storefront ? [`STOREFRONT ${w.storefront.toUpperCase()}`] : [])]
+  return !w ? [status.wrapperAnswers ? tr('READING THE WRAPPER') : tr('WRAPPER DOESN\'T ANSWER')] : [tr(stateWords[w.state]), ...(w.storefront ? [tr('STOREFRONT {0}', w.storefront.toUpperCase())] : [])]
 })
 const qobuzDetail = computed(() => (qobuz.value?.health.detail ?? {}) as { label?: string; proxy?: boolean })
-const qobuzNote = computed(() => qobuzDetail.value.label ? `${qobuzDetail.value.label} subscription · proxy ${qobuzDetail.value.proxy ? 'on' : 'off'}` : (qobuz.value?.enabled ? '' : 'No token'))
-const qobuzLines = computed(() => !qobuz.value?.enabled ? ['NOT SET UP'] : [qobuz.value.health.ok ? 'TOKEN WORKS' : (qobuz.value.health.message || 'TOKEN FAILED').toUpperCase()])
+const qobuzNote = computed(() => qobuzDetail.value.label ? tr('{0} subscription · proxy {1}', qobuzDetail.value.label, qobuzDetail.value.proxy ? tr('on') : tr('off')) : (qobuz.value?.enabled ? '' : tr('No token')))
+const qobuzLines = computed(() => !qobuz.value?.enabled ? [tr('NOT SET UP')] : [qobuz.value.health.ok ? tr('TOKEN WORKS') : (qobuz.value.health.message || tr('TOKEN FAILED')).toUpperCase()])
 const navidromeLines = computed(() => {
-  const s = status.scan; if (!s) return []; if (!s.enabled) return ['NOT SET UP']; if (!s.ok) return [(s.message || "DOESN'T ANSWER").toUpperCase()]
-  return [`ONLINE · ${s.latency_ms} MS`, s.scanning ? `SCANNING · ${s.count}` : s.last_scan ? `LAST SCAN ${ago(s.last_scan, now.value).toUpperCase()}` : 'NO SCAN YET']
+  const s = status.scan; if (!s) return []; if (!s.enabled) return [tr('NOT SET UP')]; if (!s.ok) return [(s.message || tr('DOESN\'T ANSWER')).toUpperCase()]
+  return [tr('ONLINE · {0} MS', s.latency_ms), s.scanning ? tr('SCANNING · {0}', s.count) : s.last_scan ? tr('LAST SCAN {0}', ago(s.last_scan, now.value).toUpperCase()) : tr('NO SCAN YET')]
 })
 const navidromeLamp = computed(() => (!status.scan?.enabled ? 'off' : status.scan.ok ? 'ok' : 'bad'))
-const telegramLines = computed(() => !status.telegram ? [] : !status.telegram.enabled ? ['NOT SET UP'] : [status.telegram.connected ? 'CONNECTED' : 'NOT CONNECTED', `ANSWERS ${count(status.telegram.users, 'user')}`.toUpperCase()])
+const telegramLines = computed(() => !status.telegram ? [] : !status.telegram.enabled ? [tr('NOT SET UP')] : [status.telegram.connected ? tr('CONNECTED') : tr('NOT CONNECTED'), tr('ANSWERS {0}', count(status.telegram.users, 'user')).toUpperCase()])
 const telegramLamp = computed(() => (!status.telegram?.enabled ? 'off' : status.telegram.connected ? 'ok' : 'bad'))
 const mbDown = computed(() => status.musicbrainz?.ok === false)
 const libraryLamp = computed(() => (library.index?.error ? 'bad' : library.index?.indexing ? 'run' : mbDown.value ? 'warn' : 'ok'))
 const libraryLines = computed(() => {
   const i = library.index; if (!i) return []; if (i.error) return [i.error.toUpperCase()]
   const mb = status.musicbrainz
-  return [i.indexing ? `INDEXING · ${i.read} FILES READ` : 'INDEXED', `${count(i.albums, 'album')} · ${count(i.tracks, 'track')}`.toUpperCase(), ...(mb ? [mb.ok ? `MUSICBRAINZ ANSWERS · ${mb.latency_ms} MS` : mb.message.toUpperCase()] : [])]
+  return [i.indexing ? tr('INDEXING · {0} FILES READ', i.read) : tr('INDEXED'), `${count(i.albums, 'album')} · ${count(i.tracks, 'track')}`.toUpperCase(), ...(mb ? [mb.ok ? tr('MUSICBRAINZ ANSWERS · {0} MS', mb.latency_ms) : mb.message.toUpperCase()] : [])]
 })
-const otherLines = (s: Source) => [s.enabled ? (s.health.ok ? 'WORKS' : (s.health.message ?? 'FAILED').toUpperCase()) : 'NOT SET UP']
+const otherLines = (s: Source) => [s.enabled ? (s.health.ok ? tr('WORKS') : (s.health.message ?? tr('FAILED')).toUpperCase()) : tr('NOT SET UP')]
 </script>
 
 <template>
   <SignIn v-if="signingIn && phone" @close="closeSignIn" />
   <div v-else :class="phone ? 'stack' : 'status-scroll col g16'">
     <NoticeSlot v-if="!phone && downloads.enabled" class="desk-col" />
-    <component :is="phone ? 'section' : 'div'" :class="phone ? 'win' : 'col g16 desk-col'" :aria-label="phone ? 'Status' : undefined">
-      <div v-if="phone" class="tb"><h1>Status</h1><span class="stripes"></span><button type="button" class="wbtn" aria-label="Check again" title="Check again" @click="status.check({ musicbrainz: true })"><Icon name="scan" /></button></div>
+    <component :is="phone ? 'section' : 'div'" :class="phone ? 'win' : 'col g16 desk-col'" :aria-label="phone ? tr('Status') : undefined">
+      <div v-if="phone" class="tb"><h1>{{ tr('Status') }}</h1><span class="stripes"></span><LocaleSwitch /><button type="button" class="wbtn" :aria-label="tr('Check again')" :title="tr('Check again')" @click="status.check({ musicbrainz: true })"><Icon name="scan" /></button></div>
       <div :class="phone ? 'vscroll' : 'col g16'">
         <template v-if="downloads.enabled">
           <PartCard v-if="qobuz" name="Qobuz" :lamp="sourceLamp(qobuz)" :note="qobuzNote" :lines="qobuzLines">
             <template v-if="!qobuz.enabled" #text><SetupLink part="qobuz" name="Qobuz" /></template>
             <template v-else-if="!qobuz.health.ok" #text>
-              <div :class="phone ? 'col g4' : 'note replace'"><div class="col g4"><strong v-if="!phone" class="px small-h">Replace the token</strong><ol class="steps" :class="{ sub: !phone }"><li>Sign in at play.qobuz.com in a browser.</li><li>Copy the user auth token from the web player's local storage.</li><li>Put it in <code class="mono">SHELF_QOBUZ_TOKEN</code> and restart Shelf.</li></ol></div></div>
+              <div :class="phone ? 'col g4' : 'note replace'"><div class="col g4"><strong v-if="!phone" class="px small-h">{{ tr('Replace the token') }}</strong><ol class="steps" :class="{ sub: !phone }"><li>{{ tr('Sign in at play.qobuz.com in a browser.') }}</li><li>{{ tr('Copy the user auth token from the web player\'s local storage.') }}</li><li>{{ tr('Put it in') }} <code class="mono">SHELF_QOBUZ_TOKEN</code> {{ tr('and restart Shelf.') }}</li></ol></div></div>
             </template>
           </PartCard>
-          <PartCard v-if="apple" name="Apple Music" :lamp="sourceLamp(apple)" :note="phone ? 'The wrapper' : 'The wrapper, for decryption'" :lines="appleLines">
+          <PartCard v-if="apple" name="Apple Music" :lamp="sourceLamp(apple)" :note="phone ? tr('The wrapper') : tr('The wrapper, for decryption')" :lines="appleLines">
             <template v-if="!apple.enabled" #text><SetupLink part="applemusic" name="Apple Music" /></template>
             <template v-else-if="phone && canSignIn" #text><p class="t2">{{ apple.health.message }}</p></template>
-            <template v-if="apple.enabled" #keys><button v-if="canSignIn" type="button" class="key sun" @click="openSignIn"><Icon name="user" />Sign in</button><button type="button" class="key" @click="status.restart().then(status.applyWrapper).catch(() => {})">Restart</button></template>
+            <template v-if="apple.enabled" #keys><button v-if="canSignIn" type="button" class="key sun" @click="openSignIn"><Icon name="user" />{{ tr('Sign in') }}</button><button type="button" class="key" @click="status.restart().then(status.applyWrapper).catch(() => {})">{{ tr('Restart') }}</button></template>
             <LogView v-if="apple.enabled" wrapper />
           </PartCard>
           <PartCard v-for="s in others" :key="s.id" :name="s.name" :lamp="sourceLamp(s)" :lines="otherLines(s)"><SetupLink v-if="!s.enabled" :part="s.id" :name="s.name" /></PartCard>
         </template>
         <div :class="{ pair: !phone }">
-          <PartCard name="Navidrome" :lamp="navidromeLamp" :note="status.scan?.address" :lines="navidromeLines"><SetupLink v-if="status.scan?.enabled === false" part="navidrome" name="Navidrome" /><template v-if="status.scan?.enabled" #keys><button type="button" class="key" :disabled="status.scan.scanning" @click="status.startScan()">Scan now</button></template></PartCard>
+          <PartCard name="Navidrome" :lamp="navidromeLamp" :note="status.scan?.address" :lines="navidromeLines"><SetupLink v-if="status.scan?.enabled === false" part="navidrome" name="Navidrome" /><template v-if="status.scan?.enabled" #keys><button type="button" class="key" :disabled="status.scan.scanning" @click="status.startScan()">{{ tr('Scan now') }}</button></template></PartCard>
           <PartCard v-if="downloads.enabled" name="Telegram" :lamp="telegramLamp" :note="status.telegram?.username ? `@${status.telegram.username}` : ''" :lines="telegramLines"><SetupLink v-if="status.telegram?.enabled === false" part="telegram" name="Telegram" /></PartCard>
-          <PartCard v-if="library.index" name="Library" :lamp="libraryLamp" :lines="libraryLines"><template v-if="mbDown" #text><p class="t2">Editing and saving still work. Suggestions from MusicBrainz are missing until it answers.</p></template></PartCard>
+          <PartCard v-if="library.index" :name="tr('Library')" :lamp="libraryLamp" :lines="libraryLines"><template v-if="mbDown" #text><p class="t2">{{ tr('Editing and saving still work. Suggestions from MusicBrainz are missing until it answers.') }}</p></template></PartCard>
         </div>
         <AgentsPanel />
         <NoticeChoice v-if="downloads.enabled" />
         <DensityChoice v-if="!phone" />
         <AccountSettings />
-        <section v-if="phone" class="smod" aria-label="Theme">
-          <div class="smod-h"><h2>Theme</h2></div>
-          <div class="segk block" role="radiogroup" aria-label="Theme"><button type="button" role="radio" :aria-checked="!theme.day" @click="theme.day = false">Night</button><button type="button" role="radio" :aria-checked="theme.day" @click="theme.day = true">Day</button></div>
+        <section v-if="phone" class="smod" :aria-label="tr('Theme')">
+          <div class="smod-h"><h2>{{ tr('Theme') }}</h2></div>
+          <div class="segk block" role="radiogroup" :aria-label="tr('Theme')"><button type="button" role="radio" :aria-checked="!theme.day" @click="theme.day = false">{{ tr('Night') }}</button><button type="button" role="radio" :aria-checked="theme.day" @click="theme.day = true">{{ tr('Day') }}</button></div>
         </section>
         <BuildInfo :last="phone" />
       </div>

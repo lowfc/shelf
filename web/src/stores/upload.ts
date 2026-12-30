@@ -1,8 +1,9 @@
+import { tr } from '../lib/i18n'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ApiError, del, errorText, get, post, putChunk } from '../api/client'
 import type { LibraryAlbum, LibraryAlbumDetail, LibraryIndex, LibraryPage, UploadCheck, UploadChunkResult, UploadSession } from '../api/types'
-import { collectDropFiles, emptySelection, type PickedEntry, type PreparedUpload, prepareSelection, validateFolderName } from '../lib/upload'
+import { collectDropFiles, emptySelection, type PickedEntry, type PreparedUpload, prepareSelection, uploadCoverPath, validateFolderName } from '../lib/upload'
 import { useLibrary } from './library'
 
 type TrackTarget = Pick<LibraryAlbum, 'id' | 'title' | 'artist' | 'cover_v' | 'tracks' | 'folder'> & { disc: number; next: number }
@@ -21,6 +22,7 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve) 
 export const useUpload = defineStore('upload', () => {
   const target = shallowRef<TrackTarget | null>(null)
   const open = ref(false), phase = ref<UploadPhase>('pick'), selection = shallowRef<PreparedUpload | null>(null)
+  const readingCover = ref(false)
   const folderName = ref(''), coverPreviewUrl = ref(''), checking = ref(false), checkError = ref(''), checkOk = ref(false), canceling = ref(false)
   const session = ref<UploadSession | null>(null), filesDone = ref(0), filesTotal = ref(0), currentFile = ref('')
   const bytesSent = ref(0), bytesTotal = ref(0), error = ref(''), albums = shallowRef<LibraryAlbum[]>([]), indexFailed = ref(false), reindexing = ref(false)
@@ -35,7 +37,7 @@ export const useUpload = defineStore('upload', () => {
   const uploadDir = computed(() => useLibrary().index?.upload_dir || 'uploads')
   const coverNames = computed(() => useLibrary().index?.cover_names)
   const coverNamesKey = computed(() => (coverNames.value === undefined ? 'default' : `set:${coverNames.value.join('\0')}`))
-  const canStart = computed(() => phase.value === 'review' && !!selection.value && !selection.value.error && !checkError.value &&
+  const canStart = computed(() => phase.value === 'review' && !readingCover.value && !!selection.value && !selection.value.error && !checkError.value &&
     (!!target.value || (folderName.value.trim() !== '' && !checking.value && checkOk.value)))
 
   const setPreview = (file: File | null) => {
@@ -103,7 +105,7 @@ export const useUpload = defineStore('upload', () => {
         if (pendingDrop) { await pendingDrop; if (seq !== checkSeq) return }
         const res = await get<UploadCheck>(`/api/library/uploads/check?folder=${encodeURIComponent(folderName.value.trim())}`)
         if (seq !== checkSeq) return
-        checkOk.value = res.ok; checkError.value = res.ok ? '' : (res.error ?? 'Invalid folder name')
+        checkOk.value = res.ok; checkError.value = res.ok ? '' : (res.error ?? tr('Invalid folder name'))
       } catch (err) {
         if (seq !== checkSeq) return
         checkOk.value = false; checkError.value = errorText(err)
@@ -122,6 +124,20 @@ export const useUpload = defineStore('upload', () => {
     if (!prepared.error && folderName.value.trim()) scheduleCheck(true)
     else cancelFolderCheck()
   }
+  function pickCover(file: File) {
+    const sel = selection.value
+    if (!sel || !pickedEntries || sel.archive || target.value || sel.error || phase.value !== 'review') return
+    const name = uploadCoverPath(file, coverNames.value)
+    if (!name) throw new Error(tr('Navidrome has no matching cover filename for this image format.'))
+    const path = sel.defaultFolder ? `${sel.defaultFolder}/${name}` : name
+    const entries = pickedEntries.filter((e) => e.file !== sel.coverFile)
+    entries.push({ file, path })
+    const next = prepareSelection(entries, coverNames.value)
+    if (next.error || next.coverFile !== file) throw new Error(next.error || tr('Another image takes priority. Check the album files.'))
+    dropSeq++
+    pickedEntries = entries; selection.value = next
+    setPreview(file)
+  }
   function failSelection(msg: string) {
     if (active.value) return
     pickedEntries = null; cancelFolderCheck(); clearRun()
@@ -137,7 +153,7 @@ export const useUpload = defineStore('upload', () => {
       pickEntries(entries); if (openOnResult) open.value = true; return true
     } catch (err) {
       if (active.value || seq !== dropSeq) return false
-      failSelection(`Could not read dropped files${err instanceof Error && err.message ? `: ${err.message}` : ''}`)
+      failSelection(tr('Could not read dropped files{0}', err instanceof Error && err.message ? `: ${err.message}` : ''))
       if (openOnResult) open.value = true; return true
     }
   }
@@ -161,13 +177,13 @@ export const useUpload = defineStore('upload', () => {
       return
     }
     if (finished.indexed && finished.albums?.length) { finishIndexing(finished.albums); return }
-    phase.value = 'indexing'; currentFile.value = 'Indexing album'; indexPolls = indexErrors = 0; awaitingWalk = true; awaitingRetry = false; walkBaseline = baseline
+    phase.value = 'indexing'; currentFile.value = tr('Indexing album'); indexPolls = indexErrors = 0; awaitingWalk = true; awaitingRetry = false; walkBaseline = baseline
     scheduleIndexPoll(450)
   }
 
   async function start() {
     const sel = selection.value
-    if (canceling.value || !sel || sel.error || (phase.value !== 'review' && phase.value !== 'error')) return
+    if (readingCover.value || canceling.value || !sel || sel.error || (phase.value !== 'review' && phase.value !== 'error')) return
     error.value = ''; indexFailed.value = false; abortCtrl?.abort()
     const seq = ++runSeq, ctrl = (abortCtrl = new AbortController()), finishBaseline = readLastIndex(useLibrary().index)
     dropSeq++
@@ -197,7 +213,7 @@ export const useUpload = defineStore('upload', () => {
         sess = created; session.value = sess
       }
       while (sess.state === 'finishing') {
-        phase.value = 'finishing'; currentFile.value = target.value ? 'Matching album tags' : sess.archive ? 'Extracting archive' : 'Verifying files'
+        phase.value = 'finishing'; currentFile.value = target.value ? tr('Matching album tags') : sess.archive ? tr('Extracting archive') : tr('Verifying files')
         await sleep(1000, ctrl.signal); if (stale()) return
         const got: UploadSession = await get<UploadSession>(uploadUrl(sess.id), ctrl.signal); if (stale()) return
         sess = got; session.value = sess
@@ -213,7 +229,7 @@ export const useUpload = defineStore('upload', () => {
         if (stale()) return
         if (sf.size > 0 && sf.received >= sf.size) continue
         const file = bySource.get(sf.source_path)
-        if (!file) { if (sf.received >= sf.size) { filesDone.value++; continue } throw new Error(`Missing local file ${sf.source_path}`) }
+        if (!file) { if (sf.received >= sf.size) { filesDone.value++; continue } throw new Error(tr('Missing local file {0}', sf.source_path)) }
         currentFile.value = sf.dest_path.startsWith('.') ? sf.source_path : sf.dest_path
         let offset = sf.received
         for (;;) {
@@ -241,7 +257,7 @@ export const useUpload = defineStore('upload', () => {
       }
 
       if (stale()) return
-      phase.value = 'finishing'; currentFile.value = target.value ? 'Matching album tags' : sess.archive ? 'Extracting archive' : 'Verifying files'
+      phase.value = 'finishing'; currentFile.value = target.value ? tr('Matching album tags') : sess.archive ? tr('Extracting archive') : tr('Verifying files')
       const liveBaseline = readLastIndex(useLibrary().index)
       const finished = await post<UploadSession>(uploadUrl(sess.id, '/finish'), undefined, ctrl.signal)
       if (stale()) return
@@ -368,9 +384,9 @@ export const useUpload = defineStore('upload', () => {
   }
 
   return {
-    open, phase, target, beginTracks, chooseAgain, selection, folderName, coverPreviewUrl, checking, checkError, checkOk, canceling, session,
+    open, phase, target, beginTracks, chooseAgain, selection, folderName, coverPreviewUrl, readingCover, checking, checkError, checkOk, canceling, session,
     filesDone, filesTotal, currentFile, bytesSent, bytesTotal, error, albums, indexFailed, reindexing,
-    active, uploadDir, canStart, setFolderName, pickEntries, pickDrop, failSelection, start, cancel, reset,
+    active, uploadDir, canStart, setFolderName, pickEntries, pickCover, pickDrop, failSelection, start, cancel, reset,
     onIndexEvent, recheck, retryIndex,
   }
 })

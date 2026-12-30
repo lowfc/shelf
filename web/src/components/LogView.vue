@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { nextTick, onBeforeUnmount, ref, shallowRef, triggerRef, watch } from 'vue'
 import type { LogLine, WrapperLogLine } from '../api/types'
 import { clockSeconds } from '../lib/format'
@@ -65,14 +66,14 @@ const tone = (level: string) => (level === 'error' ? 'er' : level === 'warn' ? '
 
 <template>
   <details v-if="wrapper" class="tail" @toggle="onToggle">
-    <summary class="px t2">Wrapper log</summary>
-    <div class="term w-term" role="log" aria-label="Wrapper log, last lines">
-      <div v-if="!wLines.length" class="ts">No lines yet.</div>
+    <summary class="px t2">{{ tr('Wrapper log') }}</summary>
+    <div class="term w-term" role="log" :aria-label="tr('Wrapper log, last lines')">
+      <div v-if="!wLines.length" class="ts">{{ tr('No lines yet.') }}</div>
       <div v-for="l in wLines" :key="l.n"><span class="ts">{{ clockSeconds(l.time) }}</span>  {{ l.text }}</div>
     </div>
   </details>
-  <div v-else ref="box" class="term dl-term" role="log" aria-label="Download log" tabindex="0">
-    <div v-if="!lines.length" class="ts">No log lines yet.</div>
+  <div v-else ref="box" class="term dl-term" role="log" :aria-label="tr('Download log')" tabindex="0">
+    <div v-if="!lines.length" class="ts">{{ tr('No log lines yet.') }}</div>
     <div v-for="(l, i) in lines" :key="i"><span class="ts">{{ clockSeconds(l.time) }}</span>  <span :class="tone(l.level)">{{ l.text }}</span></div>
   </div>
 </template>

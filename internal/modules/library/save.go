@@ -49,6 +49,7 @@ type trackEdits struct {
 	ID       int64      `json:"id"`
 	Revision string     `json:"revision"`
 	Edits    []editJSON `json:"edits"`
+	Cover    *coverEdit `json:"cover,omitempty"`
 }
 
 type editJSON struct {
@@ -90,6 +91,9 @@ func (m *Module) save(c *echo.Context) error {
 	edits := 0
 	for _, t := range b.Tracks {
 		edits += len(t.Edits)
+		if t.Cover != nil {
+			edits++
+		}
 	}
 	if edits > maxEdits {
 		return echo.NewHTTPError(http.StatusBadRequest, "a save holds up to "+strconv.Itoa(maxEdits)+" edits")
@@ -185,6 +189,13 @@ func (m *Module) planSaveWithCache(ctx context.Context, row albumRow, files []*f
 		ch.Files = append(ch.Files, fc)
 		stored.Files = append(stored.Files, storedFile{Path: f.Path, Revision: t.Revision, Edits: t.Edits})
 		trackOf[abs] = t.ID
+	}
+	for i, t := range b.Tracks {
+		if t.Cover != nil {
+			if err := m.planTrackCover(ctx, *t.Cover, &ch.Files[i], &stored.Files[i], cache); err != nil {
+				return m.stopFor(err, trackOf)
+			}
+		}
 	}
 	if b.Cover != nil {
 		if err := m.planCover(ctx, row, files, b, &ch, &stored, cache); err != nil {
@@ -311,6 +322,35 @@ func (m *Module) trackNeedsCoverEdit(abs string, ce *coverEdit, emb []byte, cach
 	return true, nil
 }
 
+// A track override never plans a folder operation. Even when the album's
+// cover changes in the same Save, this file gets its explicit front picture.
+func (m *Module) planTrackCover(ctx context.Context, ce coverEdit, fc *tagio.FileChange, sf *storedFile, cache *tagio.ReadCache) error {
+	if (ce.Upload == "") == !ce.Delete || ce.EveryTrack {
+		return fmt.Errorf("%w: a track cover needs one upload or delete", tagio.ErrRefused)
+	}
+	ce.EveryTrack = true
+	_, emb, _, err := m.loadCoverEdit(ctx, &ce)
+	if err != nil {
+		return err
+	}
+	need, err := m.trackNeedsCoverEdit(fc.Path, &ce, emb, cache)
+	if err != nil {
+		return &tagio.FileError{Path: fc.Path, Err: err}
+	}
+	if !need {
+		return nil
+	}
+	var id string
+	if !ce.Delete {
+		if id, err = m.covers.put(emb); err != nil {
+			return err
+		}
+	}
+	fc.Cover = &tagio.Cover{Data: emb}
+	sf.Cover = &storedCover{ID: id}
+	return nil
+}
+
 func (m *Module) planCover(ctx context.Context, row albumRow, files []*file, b saveBody, ch *tagio.Change, stored *storedChange, cache *tagio.ReadCache) error {
 	ce := b.Cover
 	refuse := func(msg string) error { return fmt.Errorf("%w: %s", tagio.ErrRefused, msg) }
@@ -331,7 +371,7 @@ func (m *Module) planCover(ctx context.Context, row albumRow, files []*file, b s
 		}
 	}
 	for i := range ch.Files {
-		if ce.Delete && donePaths[stored.Files[i].Path] {
+		if b.Tracks[i].Cover != nil || (ce.Delete && donePaths[stored.Files[i].Path]) {
 			continue
 		}
 		need, err := m.trackNeedsCoverEdit(ch.Files[i].Path, ce, emb, cache)

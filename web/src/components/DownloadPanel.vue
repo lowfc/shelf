@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { errorText, get } from '../api/client'
@@ -22,7 +23,7 @@ async function openInLibrary(folder: string) {
   try {
     const page = await get<LibraryPage>(`/api/library/albums?limit=1&folder=${encodeURIComponent(folder)}`)
     if (page.albums[0]) await router.push({ name: 'album', params: { id: page.albums[0].id } })
-    else error.value = 'This folder is not in the index yet.'
+    else error.value = tr('This folder is not in the index yet.')
   } catch (err) { error.value = errorText(err) }
 }
 watch(() => props.id, async (id, old) => {
@@ -41,75 +42,75 @@ const seconds = computed(() => (d.value?.started_at ? (now.value - Date.parse(d.
 const two = (n: number) => String(n).padStart(2, '0')
 const delivered = computed(() => { const t = detail.value?.tracks.find((x) => x.codec); return t ? short(t.codec, t.bit_depth, t.sample_rate) : '—' })
 const pillClass = (s: DownloadStatus) => (s === 'running' ? 'run' : s)
-const pillText = computed(() => !d.value ? '' : d.value.status === 'partial' ? `${downloadResultWord(d.value)} · ${d.value.tracks_done} of ${d.value.tracks_total}` : downloadResultWord(d.value))
+const pillText = computed(() => !d.value ? '' : d.value.status === 'partial' ? tr('{0} · {1} of {2}', downloadResultWord(d.value), d.value.tracks_done, d.value.tracks_total) : downloadResultWord(d.value))
 const unavailableNote = computed(() => {
   const v = d.value; if (!v || v.status !== 'partial' || v.tracks_unavailable <= 0) return ''
   const src = sources.name(v.source)
-  return v.tracks_unavailable === 1 ? `1 track is not available on ${src}. Retry later if it becomes available.` : `${v.tracks_unavailable} tracks are not available on ${src}. Retry later if more tracks become available.`
+  return v.tracks_unavailable === 1 ? tr('1 track is not available on {0}. Retry later if it becomes available.', src) : tr('{0} tracks are not available on {1}. Retry later if more tracks become available.', v.tracks_unavailable, src)
 })
 const trackMap: Record<string, { led: string; text: string }> = { done: { led: 'ok', text: 'Done' }, skipped: { led: 'ok', text: 'Skipped' }, unavailable: { led: 'off', text: 'Unavailable' }, failed: { led: 'bad', text: 'Failed' }, running: { led: 'run blink', text: 'Downloading' } }
-const trackState = (t: DownloadTrack) => trackMap[t.status] ?? { led: 'off', text: active.value ? 'Queued' : 'Not fetched' }
+const trackState = (t: DownloadTrack) => trackMap[t.status] ?? { led: 'off', text: active.value ? tr('Queued') : tr('Not fetched') }
 </script>
 
 <template>
   <section class="win">
     <div class="tb">
-      <button v-if="phone" type="button" class="wbtn" aria-label="Back to Downloads" @click="emit('close')"><Icon name="back" /></button>
-      <component :is="phone ? 'h1' : 'h2'" class="num ell">Download {{ id }}</component><span class="stripes"></span>
-      <a v-if="d?.url" class="wbtn" :href="d.url" target="_blank" rel="noreferrer" :aria-label="`Open on ${sources.name(d.source)}`"><Icon name="open" /></a>
-      <button v-if="!phone" type="button" class="wbtn" aria-label="Close" @click="emit('close')"><Icon name="close" /></button>
+      <button v-if="phone" type="button" class="wbtn" :aria-label="tr('Back to Downloads')" @click="emit('close')"><Icon name="back" /></button>
+      <component :is="phone ? 'h1' : 'h2'" class="num ell">{{ tr('Download {0}', id) }}</component><span class="stripes"></span>
+      <a v-if="d?.url" class="wbtn" :href="d.url" target="_blank" rel="noreferrer" :aria-label="tr('Open on {0}', sources.name(d.source))"><Icon name="open" /></a>
+      <button v-if="!phone" type="button" class="wbtn" :aria-label="tr('Close')" @click="emit('close')"><Icon name="close" /></button>
     </div>
     <div class="vscroll win-scroll">
       <div v-if="panelError" class="note"><span class="led bad"></span><p>{{ panelError }}</p></div>
       <template v-else-if="d">
         <div class="line g14">
           <Cover :url="d.cover_url" :size="64" />
-          <div class="two g4 grow"><span class="ttl big"><span class="ell">{{ d.title || 'Reading the item' }}</span></span><span class="sub">{{ d.artist }}</span><span><span class="pill" :class="pillClass(d.status)">{{ pillText }}</span></span></div>
-          <button v-if="retryable" type="button" class="key sun" @click="downloads.retry(d.id)"><Icon name="retry" />Retry</button>
+          <div class="two g4 grow"><span class="ttl big"><span class="ell">{{ d.title || tr('Reading the item') }}</span></span><span class="sub">{{ d.artist }}</span><span><span class="pill" :class="pillClass(d.status)">{{ pillText }}</span></span></div>
+          <button v-if="retryable" type="button" class="key sun" @click="downloads.retry(d.id)"><Icon name="retry" />{{ tr('Retry') }}</button>
         </div>
-        <section v-if="active" class="deck" aria-label="Progress">
+        <section v-if="active" class="deck" :aria-label="tr('Progress')">
           <div class="deck-top"><span class="led rec blink"></span><span class="px">{{ resultWord(d.status) }}</span><span class="stripes"></span></div>
           <div class="line g14 wrap spin-row">
             <Lathe :size="phone ? 136 : 170" :progress="percent(d) / 100" :cover="d.cover_url" :spin="d.status === 'running'" />
-            <div class="lcd read" role="img" :aria-label="`${d.tracks_done} of ${d.tracks_total} tracks done, ${elapsed(seconds)} elapsed`">
-              <div class="lcd-big num">{{ two(d.tracks_done) }}/{{ two(d.tracks_total) }}</div><div class="lcd-l">TRACKS DONE</div>
-              <div class="lcd-big num time">{{ elapsed(seconds) }}</div><div class="lcd-l">ELAPSED</div>
+            <div class="lcd read" role="img" :aria-label="tr('{0} of {1} tracks done, {2} elapsed', d.tracks_done, d.tracks_total, elapsed(seconds))">
+              <div class="lcd-big num">{{ two(d.tracks_done) }}/{{ two(d.tracks_total) }}</div><div class="lcd-l">{{ tr('TRACKS DONE') }}</div>
+              <div class="lcd-big num time">{{ elapsed(seconds) }}</div><div class="lcd-l">{{ tr('ELAPSED') }}</div>
             </div>
           </div>
-          <button type="button" class="key block" @click="downloads.cancel(d.id)"><Icon name="close" />Cancel download</button>
+          <button type="button" class="key block" @click="downloads.cancel(d.id)"><Icon name="close" />{{ tr('Cancel download') }}</button>
         </section>
         <dl class="meta panel" :class="{ wide: !phone }">
-          <dt>Source</dt><dd><span class="src">{{ sources.name(d.source) }}</span></dd>
-          <dt>Asked by</dt><dd>{{ d.author || 'Unknown' }} · {{ originWord(d.origin, d.origin_user) }}</dd>
-          <dt>Format</dt><dd>{{ sources.formatLabel(d.source, d.format) }}</dd><dt>Started</dt><dd class="num">{{ clockSeconds(d.started_at) }}</dd>
-          <dt>Delivered</dt><dd class="num">{{ delivered }}</dd><dt>Finished</dt><dd class="num">{{ clockSeconds(d.finished_at) }}</dd>
-          <dt>Size</dt><dd class="num">{{ size(d.bytes) }}</dd><dt>Took</dt><dd class="num">{{ took(d.started_at, d.finished_at) }}</dd>
+          <dt>{{ tr('Source') }}</dt><dd><span class="src">{{ sources.name(d.source) }}</span></dd>
+          <dt>{{ tr('Asked by') }}</dt><dd>{{ d.author || tr('Unknown') }} · {{ originWord(d.origin, d.origin_user) }}</dd>
+          <dt>{{ tr('Format') }}</dt><dd>{{ sources.formatLabel(d.source, d.format) }}</dd><dt>{{ tr('Started') }}</dt><dd class="num">{{ clockSeconds(d.started_at) }}</dd>
+          <dt>{{ tr('Delivered') }}</dt><dd class="num">{{ delivered }}</dd><dt>{{ tr('Finished') }}</dt><dd class="num">{{ clockSeconds(d.finished_at) }}</dd>
+          <dt>{{ tr('Size') }}</dt><dd class="num">{{ size(d.bytes) }}</dd><dt>{{ tr('Took') }}</dt><dd class="num">{{ took(d.started_at, d.finished_at) }}</dd>
         </dl>
         <div v-if="d.error" class="note" role="status"><span class="led bad"></span><p>{{ d.error }}</p></div>
         <div v-else-if="unavailableNote" class="note" role="status"><span class="led warn"></span><p>{{ unavailableNote }}</p></div>
         <div v-if="d.folder || d.provenance_path" class="panel col g8">
-          <template v-if="d.folder"><span class="px t3 small-h">Release folder</span><code class="mono path">{{ d.folder }}</code></template>
-          <template v-if="d.provenance_path"><span class="px t3 small-h">Provenance file</span><code class="mono path">{{ d.provenance_path }}</code></template>
-          <button v-if="d.folder && (d.status === 'done' || d.status === 'partial')" type="button" class="key sm" @click="openInLibrary(d.folder)">Open in Library</button>
+          <template v-if="d.folder"><span class="px t3 small-h">{{ tr('Release folder') }}</span><code class="mono path">{{ d.folder }}</code></template>
+          <template v-if="d.provenance_path"><span class="px t3 small-h">{{ tr('Provenance file') }}</span><code class="mono path">{{ d.provenance_path }}</code></template>
+          <button v-if="d.folder && (d.status === 'done' || d.status === 'partial')" type="button" class="key sm" @click="openInLibrary(d.folder)">{{ tr('Open in Library') }}</button>
         </div>
         <section v-if="d.children.length" class="col">
-          <div class="sec-h"><h3 class="px">Albums</h3><span class="t3 sm num">{{ d.children.length }}</span></div>
+          <div class="sec-h"><h3 class="px">{{ tr('Albums') }}</h3><span class="t3 sm num">{{ d.children.length }}</span></div>
           <RouterLink v-for="c in d.children" :key="c.id" class="row kid plain" :to="`/downloads/${c.id}`"><Cover :url="c.cover_url" :size="36" /><span class="ell">{{ c.title || c.url }}</span><span class="pill" :class="pillClass(c.status)">{{ downloadResultWord(c) }}</span></RouterLink>
         </section>
         <section v-if="d.tracks.length" class="col">
-          <div class="sec-h"><h3 class="px">Tracks</h3><span class="t3 sm num">{{ d.tracks.length }}</span></div>
-          <div class="rows" role="table" aria-label="Tracks">
+          <div class="sec-h"><h3 class="px">{{ tr('Tracks') }}</h3><span class="t3 sm num">{{ d.tracks.length }}</span></div>
+          <div class="rows" role="table" :aria-label="tr('Tracks')">
             <div v-for="t in d.tracks" :key="t.position" class="row trk" role="row">
               <span role="cell" class="t3 num r xs">{{ t.position }}</span>
               <span role="cell" class="ell sm" :class="{ t3: t.status === 'unavailable' }" :title="t.path">{{ t.path ? baseName(t.path) : t.title }}</span>
-              <span role="cell" class="st"><span class="led" :class="trackState(t).led"></span>{{ trackState(t).text }}</span>
+              <span role="cell" class="st"><span class="led" :class="trackState(t).led"></span>{{ tr(trackState(t).text) }}</span>
               <span v-if="t.error" class="xs bad-text why">{{ t.error }}</span>
             </div>
           </div>
         </section>
         <LogView :download-id="id" />
       </template>
-      <div v-else class="col g12" aria-busy="true"><span class="sr">Loading</span><span class="sk"></span><span class="sk"></span></div>
+      <div v-else class="col g12" aria-busy="true"><span class="sr">{{ tr('Loading') }}</span><span class="sk"></span><span class="sk"></span></div>
     </div>
   </section>
 </template>

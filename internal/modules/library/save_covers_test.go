@@ -1298,3 +1298,69 @@ func TestReasonOf(t *testing.T) {
 		}
 	}
 }
+
+func TestTrackCover(t *testing.T) {
+	r := newRig(t)
+	first := r.add("folk/Blue/01.flac", "track.flac", blue("1", nil))
+	second := r.add("folk/Blue/02.flac", "track.flac", blue("2", nil))
+	original, folder, single := jpegOf(t, 63, 63), pngOf(t, 75, 75), jpegOf(t, 102, 102)
+	embedCover(t, first, original)
+	r.write("folk/Blue/cover.png", folder)
+	r.walk()
+	r.startJobs()
+	id := r.albums("").Albums[0].ID
+	d := r.open(id)
+	path := "/api/library/tracks/" + itoa(d.Tracks[1].ID) + "/cover"
+	save := "/api/library/albums/" + itoa(id) + "/save"
+	if !d.Tracks[0].HasCover || d.Tracks[1].HasCover || r.do(http.MethodGet, path).Code != 404 {
+		t.Fatal("track without embedded art inherited the album preview")
+	}
+	info := r.upload(single)
+	tracks := everyTrack(d)[1:]
+	for _, bad := range []coverEdit{{}, {Upload: "missing"}, {Upload: info.ID, Delete: true}, {Upload: info.ID, EveryTrack: true}} {
+		tracks[0].Cover = &bad
+		if rec := r.post(save, saveBody{Tracks: tracks}); rec.Code != 422 {
+			t.Fatalf("bad cover: got %d", rec.Code)
+		}
+	}
+	tracks[0].Cover = &coverEdit{Upload: info.ID}
+	change := r.saved(id, saveBody{Tracks: tracks})
+	if change.State != StateDone || !change.Cover || len(change.Files) != 1 || !bytes.Equal(front(t, second), single) || !bytes.Equal(front(t, first), original) || !bytes.Equal(r.shown(id), folder) {
+		t.Fatalf("track save affected the wrong files: %+v", change)
+	}
+	if rec := r.do(http.MethodGet, path); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/jpeg" || !bytes.Equal(rec.Body.Bytes(), single) {
+		t.Fatal("wrong preview")
+	}
+	if rec := r.do(http.MethodGet, path+"?size=128"); rec.Code != 200 || rec.Header().Get("ETag") == "" {
+		t.Fatal("missing track thumbnail")
+	}
+	tracks[0].Cover = &coverEdit{Delete: true}
+	if rec := r.post(save, saveBody{Tracks: tracks}); rec.Code != http.StatusConflict {
+		t.Fatalf("stale revision: %d %s", rec.Code, rec.Body)
+	}
+	if undo := r.reversed(KindUndo, change.ID); undo.State != StateDone || front(t, second) != nil || r.do(http.MethodGet, path).Code != 404 {
+		t.Fatal("undo left an embedded picture")
+	}
+	r.reversed(KindRedo, change.ID)
+	if !bytes.Equal(front(t, second), single) {
+		t.Fatal("redo lost the picture")
+	}
+
+	// Track choices take precedence over a simultaneous album edit.
+	tracks = everyTrack(r.open(id))
+	tracks[0].Cover = &coverEdit{Delete: true}
+	big := r.upload(pngOf(t, 1100, 660))
+	tracks[1].Cover = &coverEdit{Upload: big.ID}
+	album := jpegOf(t, 222, 222)
+	both := r.saved(id, saveBody{Tracks: tracks, Cover: &coverEdit{Upload: r.upload(album).ID}})
+	if both.State != StateDone || front(t, first) != nil || !bytes.Equal(r.shown(id), album) {
+		t.Fatalf("overrides: %+v", both)
+	}
+	if w, h := size(t, front(t, second)); w != 1000 || h != 600 {
+		t.Fatalf("embedded size: %dx%d", w, h)
+	}
+	r.reversed(KindUndo, both.ID)
+	if !bytes.Equal(front(t, first), original) || !bytes.Equal(front(t, second), single) || !bytes.Equal(r.shown(id), folder) {
+		t.Fatal("undo did not restore all pictures")
+	}
+}

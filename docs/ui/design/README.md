@@ -130,6 +130,7 @@ NODE_PATH=web/node_modules node scripts/export-album-history.js docs/ui/design/b
 Keep the three-bar mark, blue-grey panels, amber actions and teal status text. Give artwork and titles visual priority. Use single-color surfaces and clear separators. Reserve shadows for overlays. Use the [project glossary](../../../AGENTS.md#glossary) for on-screen text.
 
 - The phone comes first for search and download. The desktop uses the same parts with more room.
+- The EN/RU control sits next to Help in the desktop header. On narrow screens the header shows the language you can switch to. English is the default. Keep the route, current selection and unsaved edits when the language changes.
 - Night is the default theme. Day is a switch, and the app keeps the choice in `localStorage`.
 - Each element shows one thing. A compact view of a download shows the cover, a display with tracks done and the current track, and one lamp per track. Only the detail view adds a picture, the disc being cut.
 - Notifications never cover content. On the phone a notification such as Queued takes its own slot between the window and the tab bar, and the window gets shorter. On the desktop a result or a refusal takes the top of the side column, and Queued shows in the row and the queue. Download again also shows a queue notice in the side column.
@@ -252,7 +253,8 @@ See the [Library guide](../../tags.md) for the checks, suggestions and actions e
 - A tag that belongs to a single track is read-only at All tracks, with a muted background and a lock, and accepts typing once a track is selected. That covers Title, Track, ISRC, the track IDs, track gain and lyrics. On the phone the Title and Track rows don't open, and the other tags aren't shown.
 - A per-track ID keeps its suggestion at All tracks, because one press fills every track with its own ID.
 - A multi-value tag has one input per value, a remove button on each when there are two or more, and a plain Add value button (`.lf-add`). A single-value field looks the same as before. Pressing a suggestion on a multi-value tag adds it as another value, except on Artists, Album artists and Release type, where it replaces the list. Release type's inputs offer MusicBrainz's types from a `<datalist>`. A Save a file refuses shows its message under the row it names, after a red lamp.
-- Delete in the cover dialog stages, like Apply to album. Save cover alone is the one action that writes at once.
+- The cover dialog states whether it edits the album or the selected track and names the target next to a preview. Choose file, Paste, native paste and window drops share the preview. Apply to album, Apply to track and Delete stage the change. Save cover alone writes at once. The new album review uses the same input for files and folders.
+- When a user drops an image over the editor, indicate which cover will change. Keep mixed audio and image drops available for importing an album.
 - An added custom field shows the same staged look as other edits. A deleted one stays in its row, struck through, until Save.
 - All fields is a small switch in the Editor's title bar. On the phone, the same switch sets Compilation, and All fields doesn't exist.
 - The Save bar sits at the foot of the Editor on the desktop. On the phone it takes a slot above the tab bar, and so does the player. The desktop player sits at the foot of the track list. Both players appear only while a track plays.

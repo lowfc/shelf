@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import DetectError from '../components/DetectError.vue'
@@ -27,10 +28,12 @@ const leaveAsk = ref(false), keepEditingBtn = ref<HTMLButtonElement>(), pendingF
 let leaveResolve: ((allow: boolean) => void) | null = null, leaveReturnFocus: HTMLElement | null = null
 
 const leaveMessage = computed(() => {
-  const items = [inbox.hasValueDrafts && 'unsaved value edits', inbox.hasReplyDraft && 'an unsent Talkback reply', inbox.hasDeclineDraft && 'an unsent Decline reason'].filter(Boolean) as string[]
-  if (!items.length) return 'Leaving this proposal discards your unsaved changes.'
-  const joined = items.length === 1 ? items[0] : items.length === 2 ? `${items[0]} and ${items[1]}` : `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`
-  return `You have ${joined}. Leaving this proposal discards ${items.length === 1 && !inbox.hasValueDrafts ? 'it' : 'them'}.`
+  const items = [inbox.hasValueDrafts && tr('unsaved value edits'), inbox.hasReplyDraft && tr('an unsent Talkback reply'), inbox.hasDeclineDraft && tr('an unsent Decline reason')].filter(Boolean) as string[]
+  if (!items.length) return tr('Leaving this proposal discards your unsaved changes.')
+  const joined = items.length === 1 ? items[0] : items.length === 2 ? tr('{0} and {1}', items[0], items[1]) : tr('{0}, and {1}', items.slice(0, -1).join(', '), items.at(-1))
+  return items.length === 1 && !inbox.hasValueDrafts
+    ? tr('You have {0}. Leaving this proposal discards it.', joined)
+    : tr('You have {0}. Leaving this proposal discards them.', joined)
 })
 function resolveLeave(allow: boolean) {
   const done = leaveResolve, restore = !allow ? leaveReturnFocus : null
@@ -92,21 +95,21 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
 </script>
 
 <template>
-  <DetectError v-if="inbox.enabled === null && inbox.detectError" title="Inbox" :error="inbox.detectError" :busy="inbox.detecting" back-to="/library" win-class="ib-detect-err" @retry="retryDetect" />
+  <DetectError v-if="inbox.enabled === null && inbox.detectError" :title="tr('Inbox')" :error="inbox.detectError" :busy="inbox.detecting" back-to="/library" win-class="ib-detect-err" @retry="retryDetect" />
   <div v-else-if="phone" class="stack">
     <InboxDetail v-if="id" :key="id" ref="proposal" phone @close="close" />
-    <div v-if="id && help.note" class="win slot tall" role="note"><div class="lib-note"><span class="tip-head"><span class="grow bold">{{ help.note.title }}</span><button type="button" class="wbtn" aria-label="Close the note" @click="help.note = null"><Icon name="close" /></button></span><p class="t2">{{ help.note.text }}</p></div></div>
+    <div v-if="id && help.note" class="win slot tall" role="note"><div class="lib-note"><span class="tip-head"><span class="grow bold">{{ help.note.title }}</span><button type="button" class="wbtn" :aria-label="tr('Close the note')" @click="help.note = null"><Icon name="close" /></button></span><p class="t2">{{ help.note.text }}</p></div></div>
     <InboxBar v-if="id" :key="id" phone @files="(aid, focus) => proposal?.openFiles(aid, focus)" />
     <InboxList v-else ref="list" />
   </div>
   <main v-else v-vars="widths" class="lib-main ib-page">
     <InboxList ref="list" class="ib-list" :class="{ wide: !id }" :selected="id" />
-    <LibSplit v-if="id" label="proposal list" @move="moveList" />
+    <LibSplit v-if="id" :label="tr('proposal list')" @move="moveList" />
     <InboxDetail v-if="id" :key="id" ref="proposal" class="ib-main" @close="close" />
   </main>
-  <Modal v-if="leaveAsk" title="Discard unsaved changes?" role="alertdialog" led="warn" :closable="false" max-width="480px" describedby="ib-leave-d" @close="resolveLeave(false)">
+  <Modal v-if="leaveAsk" :title="tr('Discard unsaved changes?')" role="alertdialog" led="warn" :closable="false" max-width="480px" describedby="ib-leave-d" @close="resolveLeave(false)">
     <div id="ib-leave-d" class="col g10 ask-body"><p>{{ leaveMessage }}</p></div>
-    <div class="ask-keys"><button ref="keepEditingBtn" type="button" class="key" @click="resolveLeave(false)">Keep editing</button><button type="button" class="key sun" @click="resolveLeave(true)">Discard</button></div>
+    <div class="ask-keys"><button ref="keepEditingBtn" type="button" class="key" @click="resolveLeave(false)">{{ tr('Keep editing') }}</button><button type="button" class="key sun" @click="resolveLeave(true)">{{ tr('Discard') }}</button></div>
   </Modal>
 </template>
 

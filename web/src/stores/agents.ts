@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { listOf, type Connection, type Setup } from '../api/agents'
@@ -19,9 +20,9 @@ export const useAgents = defineStore('agents', () => {
     if (s.status === 'fulfilled') setup.value = s.value; else error.value ||= errorText(s.reason)
   }
   const mutate = async (fn: () => Promise<void>) => (await runBusy(busy, error, async () => { await fn(); return true })) ?? false
-  const create = (name: string, operations: string[]) => !canCreate.value ? ((error.value = 'Create connections with shelf manage agents add <name>.'), Promise.resolve(false))
+  const create = (name: string, operations: string[]) => !canCreate.value ? ((error.value = tr('Create connections with shelf manage agents add <name>.')), Promise.resolve(false))
     : mutate(async () => { const seq = ++createSeq, ans = await post<Omit<Created, 'renewed'>>('/api/inbox/connections', { name, operations }); if (seq === createSeq) created.value = { ...ans, renewed: false }; await load(); void inbox.detect() })
-  const renew = (id: number) => !canCreate.value ? ((error.value = `Get a new secret with shelf manage agents secret ${id}.`), Promise.resolve(false))
+  const renew = (id: number) => !canCreate.value ? ((error.value = tr('Get a new secret with shelf manage agents secret {0}.', id)), Promise.resolve(false))
     : mutate(async () => { const seq = ++createSeq, ans = await post<Omit<Created, 'renewed'>>(`/api/inbox/connections/${id}/secret`); if (seq === createSeq) created.value = { ...ans, renewed: true }; await load() })
   const revoke = (id: number) => mutate(async () => { await post(`/api/inbox/connections/${id}/revoke`); if (created.value?.connection.id === id) created.value = null; await load() })
   const forget = () => { ++createSeq; created.value = null }

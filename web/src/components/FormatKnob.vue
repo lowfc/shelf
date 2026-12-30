@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed } from 'vue'
 import type { Format } from '../api/types'
 import { knobAngles, menuFormats } from '../lib/formats'
@@ -13,10 +14,10 @@ const turn = () => emit('update:modelValue', list.value[(at.value + 1) % list.va
 </script>
 
 <template>
-  <Knob color="blue" :size="size ?? 64" :angle="angle" :label="`Switch format, now ${list[at]?.label}`" @press="turn" />
-  <div class="fmt-list" role="radiogroup" aria-label="Format">
+  <Knob color="blue" :size="size ?? 64" :angle="angle" :label="tr('Switch format, now {0}', list[at]?.label)" @press="turn" />
+  <div class="fmt-list" role="radiogroup" :aria-label="tr('Format')">
     <button v-for="f in list" :key="f.id" type="button" role="radio" :aria-checked="f.id === list[at]?.id" @click="emit('update:modelValue', f.id)">
-      <span class="led"></span>{{ f.label }}<span v-if="f.default" class="hint">default</span>
+      <span class="led"></span>{{ f.label }}<span v-if="f.default" class="hint">{{ tr('default') }}</span>
     </button>
   </div>
 </template>

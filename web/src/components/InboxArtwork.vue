@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, ref, watch } from 'vue'
 import { get } from '../api/client'
 import type { CoverUpload } from '../api/types'
@@ -17,14 +18,14 @@ watch(url, async (src, _, cleanup) => {
   const image = await get<CoverUpload>(src.split('?')[0] + '/info', controller.signal).catch(() => undefined)
   if (!controller.signal.aborted) info.value = image
 }, { immediate: true })
-const title = computed(() => props.label + ', ' + props.side.toLowerCase())
+const title = computed(() => props.label + ', ' + tr(props.side).toLowerCase())
 </script>
 
 <template>
   <div class="ib-art col g4 center sm">
-    <strong>{{ side }}</strong>
-    <button v-if="url" type="button" class="ib-cover-btn" :aria-label="'Inspect ' + title" @click="$emit('inspect', url, title, $event)"><Cover :url="url" :size="88" /></button>
-    <span v-else class="ib-empty t2">{{ url === undefined ? 'Unavailable' : side === 'Before' ? 'No cover' : 'Removed' }}</span>
+    <strong>{{ tr(side) }}</strong>
+    <button v-if="url" type="button" class="ib-cover-btn" :aria-label="tr('Inspect ') + title" @click="$emit('inspect', url, title, $event)"><Cover :url="url" :size="88" /></button>
+    <span v-else class="ib-empty t2">{{ url === undefined ? tr('Unavailable') : side === 'Before' ? tr('No cover') : tr('Removed') }}</span>
     <template v-if="info">
       <span v-if="info.width && info.height">{{ info.width }} × {{ info.height }}</span>
       <span class="t2">{{ info.mime.slice(6).toUpperCase() }} · {{ size(info.size) }}</span>

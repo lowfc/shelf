@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { Op, ProposalSummary } from '../api/agents'
@@ -22,9 +23,9 @@ const inbox = useInbox(), agents = useAgents(), route = useRoute(), router = use
 const root = ref<HTMLElement>(), searchEl = ref<InstanceType<typeof SearchField>>(), row = ref(-1), lastOpen = ref(0)
 const searchText = ref(inbox.filters.q ?? '')
 let searchTimer: ReturnType<typeof setTimeout> | undefined
-const states: { id: StateFilter; label: string }[] = [{ id: 'pending', label: 'Pending' }, { id: 'reviewed', label: 'Reviewed' }, { id: 'withdrawn', label: 'Withdrawn' }, { id: 'all', label: 'All' }]
-const kinds: { id: Filters['kind']; label: string }[] = [{ id: '', label: 'Tags and covers' }, { id: 'tag', label: 'Tags' }, { id: 'cover', label: 'Covers' }]
-const agentOptions = computed(() => [{ id: 0, label: 'Every agent' }, ...agents.connections.map((c) => ({ id: c.id, label: c.revoked_at ? `${c.name} (revoked)` : c.name }))])
+const states = computed<{ id: StateFilter; label: string }[]>(() => [{ id: 'pending', label: tr('Pending') }, { id: 'reviewed', label: tr('Reviewed') }, { id: 'withdrawn', label: tr('Withdrawn') }, { id: 'all', label: tr('All') }])
+const kinds = computed<{ id: Filters['kind']; label: string }[]>(() => [{ id: '', label: tr('Tags and covers') }, { id: 'tag', label: tr('Tags') }, { id: 'cover', label: tr('Covers') }])
+const agentOptions = computed(() => [{ id: 0, label: tr('Every agent') }, ...agents.connections.map((c) => ({ id: c.id, label: c.revoked_at ? tr('{0} (revoked)', c.name) : c.name }))])
 const set = (over: Partial<Filters>, replace = false) => void router[replace ? 'replace' : 'push']({ path: route.path, query: filtersToQuery({ ...inbox.filters, ...over }) })
 const query = computed(() => filtersToQuery(inbox.filters))
 const activeQuery = computed(() => (inbox.filters.q ?? '').trim())
@@ -45,7 +46,7 @@ const submitSearch = () => {
 }
 const clearSearch = () => { clearTimeout(searchTimer); searchTimer = undefined; searchText.value = ''; set({ q: '' }, true) }
 onBeforeUnmount(() => { clearTimeout(searchTimer); searchTimer = undefined })
-const albumName = computed(() => { const a = inbox.proposals.find((p) => p.album.id === inbox.filters.album || p.album.current_id === inbox.filters.album)?.album; return a ? `${a.title} · ${a.artist}` : `Album ${inbox.filters.album}` })
+const albumName = computed(() => { const a = inbox.proposals.find((p) => p.album.id === inbox.filters.album || p.album.current_id === inbox.filters.album)?.album; return a ? `${a.title} · ${a.artist}` : tr('Album {0}', inbox.filters.album) })
 const cover = (p: ProposalSummary) => proposalCover(p.album, p.fields)
 const second = (p: ProposalSummary) => [p.album.artist, [...new Set((p.fields ?? []).map((f) => opLabel(f as Op)))].join(', ') || summaryText(p.summary)].filter(Boolean).join(' · ')
 const pill = (p: ProposalSummary) => inbox.filters.state === 'all' || (p.state === 'pending' && p.changes_requested)
@@ -94,33 +95,33 @@ defineExpose({ focusRow, focusSearch: () => searchEl.value?.focus(), step, openR
 <template>
   <section ref="root" class="win" aria-labelledby="ib-h">
     <div class="tb">
-      <RouterLink v-if="phone" class="wbtn" to="/library" aria-label="Back to the library" title="Library"><Icon name="back" /></RouterLink>
-      <h1 id="ib-h">Inbox</h1><span class="stripes"></span>
-      <RouterLink class="wbtn txt fdbtn" to="/inbox/memory"><Icon name="archive" /><LibTip title="Memory" :note="inboxNotes.memory">Memory</LibTip></RouterLink>
+      <RouterLink v-if="phone" class="wbtn" to="/library" :aria-label="tr('Back to the library')" :title="tr('Library')"><Icon name="back" /></RouterLink>
+      <h1 id="ib-h">{{ tr('Inbox') }}</h1><span class="stripes"></span>
+      <RouterLink class="wbtn txt fdbtn" to="/inbox/memory"><Icon name="archive" /><LibTip :title="tr('Memory')" :note="tr(inboxNotes.memory)">{{ tr('Memory') }}</LibTip></RouterLink>
     </div>
     <div class="top pad col g8">
       <RouterLink v-if="inbox.ruleNotice" class="link line g8 start ib-rules" to="/inbox/memory?status=proposed"><span class="led warn" aria-hidden="true"></span>{{ inbox.ruleNotice }}</RouterLink>
-      <SearchField ref="searchEl" :model-value="searchText" label="Search the inbox" :placeholder="phone ? 'Album, artist or field' : 'Search'" @update:model-value="onSearch" @submit="submitSearch" @clear="clearSearch" />
+      <SearchField ref="searchEl" :model-value="searchText" :label="tr('Search the inbox')" :placeholder="phone ? tr('Album, artist or field') : tr('Search')" @update:model-value="onSearch" @submit="submitSearch" @clear="clearSearch" />
     </div>
-    <Rotary :options="states" :model-value="inbox.filters.state" label="State" @update:model-value="set({ state: $event })" />
+    <Rotary :options="states" :model-value="inbox.filters.state" :label="tr('State')" @update:model-value="set({ state: $event })" />
     <div class="ib-filters">
-      <PickMenu label="Agent" :options="agentOptions" :value="inbox.filters.connection ?? 0" @pick="(id) => set({ connection: id || null })" />
-      <PickMenu label="Kind" :options="kinds" :value="inbox.filters.kind" @pick="(id) => set({ kind: id })" />
-      <span v-if="inbox.filters.album" class="ib-chip"><span class="ell">{{ albumName }}</span><button type="button" class="link" aria-label="Show every album" @click="set({ album: null })">Every album</button></span>
+      <PickMenu :label="tr('Agent')" :options="agentOptions" :value="inbox.filters.connection ?? 0" @pick="(id) => set({ connection: id || null })" />
+      <PickMenu :label="tr('Kind')" :options="kinds" :value="inbox.filters.kind" @pick="(id) => set({ kind: id })" />
+      <span v-if="inbox.filters.album" class="ib-chip"><span class="ell">{{ albumName }}</span><button type="button" class="link" :aria-label="tr('Show every album')" @click="set({ album: null })">{{ tr('Every album') }}</button></span>
     </div>
-    <div v-if="inbox.listError" class="pad col g8 ib-list-err" role="alert"><p class="bad-text">{{ inbox.listError }}</p><div class="line g8"><button type="button" class="key sm" :disabled="inbox.listLoading" @click="inbox.retryList()">Retry</button></div></div>
+    <div v-if="inbox.listError" class="pad col g8 ib-list-err" role="alert"><p class="bad-text">{{ inbox.listError }}</p><div class="line g8"><button type="button" class="key sm" :disabled="inbox.listLoading" @click="inbox.retryList()">{{ tr('Retry') }}</button></div></div>
     <div v-if="!inbox.listLoading && inbox.proposals.length === 0 && !inbox.listError" class="empty">
-      <h2>{{ activeQuery ? 'No matches' : inbox.filters.state === 'pending' && !inbox.ruleNotice ? 'Nothing to review' : 'No proposals' }}</h2>
-      <p>{{ activeQuery ? `Nothing matches "${activeQuery}".` : 'Proposals from a connected agent show here. Connect one on Status.' }}</p>
-      <button v-if="activeQuery" type="button" class="key sm" @click="clearSearch">Clear search</button>
+      <h2>{{ activeQuery ? tr('No matches') : inbox.filters.state === 'pending' && !inbox.ruleNotice ? tr('Nothing to review') : tr('No proposals') }}</h2>
+      <p>{{ activeQuery ? tr('Nothing matches "{0}".', activeQuery) : tr('Proposals from a connected agent show here. Connect one on Status.') }}</p>
+      <button v-if="activeQuery" type="button" class="key sm" @click="clearSearch">{{ tr('Clear search') }}</button>
     </div>
-    <ul v-else class="rows ib-rows" aria-label="Proposals">
+    <ul v-else class="rows ib-rows" :aria-label="tr('Proposals')">
       <li v-for="(p, n) in inbox.proposals" :key="p.id" class="row ib-row" :class="{ cur: selected === p.id, kc: n === row }">
         <Cover :url="cover(p)" :size="phone ? 62 : 46" />
         <RouterLink class="two plain" :data-proposal-id="p.id" :to="{ path: `/inbox/${p.id}`, query }" :aria-current="selected === p.id ? 'page' : undefined">
           <span class="ttl"><span class="ell">{{ p.album.title }}</span></span><span class="sub ell">{{ second(p) }}</span><span class="sub ell t3">{{ p.connection.name }} · {{ finishedAt(p.updated_at, now) }}</span>
         </RouterLink>
-        <span class="col g4 r"><span v-if="p.has_conflicts" class="pill partial">Conflict</span><span v-if="p.confidence != null" class="lcd ib-sure num" :aria-label="`Confidence ${p.confidence}%`"><LibTip title="Confidence" :note="inboxNotes.confidence">{{ p.confidence }}%</LibTip></span><span v-if="pill(p)" class="pill" :class="stateClass(p.state, p.changes_requested)">{{ stateWord(p) }}</span></span>
+        <span class="col g4 r"><span v-if="p.has_conflicts" class="pill partial">{{ tr('Conflict') }}</span><span v-if="p.confidence != null" class="lcd ib-sure num" :aria-label="tr('Confidence {0}%', p.confidence)"><LibTip :title="tr('Confidence')" :note="tr(inboxNotes.confidence)">{{ p.confidence }}%</LibTip></span><span v-if="pill(p)" class="pill" :class="stateClass(p.state, p.changes_requested)">{{ stateWord(p) }}</span></span>
       </li>
       <li v-if="inbox.next !== null" class="ib-more"><ScrollMore :load="inbox.moreList" :count="inbox.proposals.length" :busy="inbox.listLoading || !!inbox.listError" /></li>
     </ul>

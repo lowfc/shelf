@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { RouterLink } from 'vue-router'
 import { useDownloads } from '../stores/downloads'
 import { useSources } from '../stores/sources'
@@ -13,8 +14,8 @@ const two = (n: number) => String(n).padStart(2, '0')
   <div class="col g6">
     <div v-for="(d, i) in downloads.queued" :key="d.id" class="spine">
       <Cover class="band" :url="d.cover_url" :size="56" /><span class="no">{{ two(i + 1) }}</span>
-      <RouterLink class="two plain" :to="`/downloads/${d.id}`"><span class="ttl"><span class="ell">{{ d.title || 'Reading the item' }}</span></span><span class="sub ell">{{ [d.artist, sources.name(d.source), sources.formatLabel(d.source, d.format)].filter(Boolean).join(' · ') }}</span></RouterLink>
-      <button type="button" class="key icon sm" :aria-label="`Cancel ${d.title}`" @click="downloads.cancel(d.id)"><Icon name="close" /></button>
+      <RouterLink class="two plain" :to="`/downloads/${d.id}`"><span class="ttl"><span class="ell">{{ d.title || tr('Reading the item') }}</span></span><span class="sub ell">{{ [d.artist, sources.name(d.source), sources.formatLabel(d.source, d.format)].filter(Boolean).join(' · ') }}</span></RouterLink>
+      <button type="button" class="key icon sm" :aria-label="tr('Cancel {0}', d.title)" @click="downloads.cancel(d.id)"><Icon name="close" /></button>
     </div>
   </div>
 </template>

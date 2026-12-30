@@ -1,4 +1,5 @@
-import { computed, ref } from 'vue'
+import { tr } from './i18n'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { UploadSkipped } from '../api/types'
 
 export interface PickedEntry { file: File; path: string }
@@ -48,6 +49,10 @@ function simpleGlobMatch(pattern: string, name: string): boolean {
   try { return new RegExp(`${re}$`).test(name.toLowerCase()) } catch { return false }
 }
 
+export function uploadCoverPath(file: File, patterns = defaultCoverNames): string {
+  return promotedCoverTarget(patterns, file.type === 'image/png' ? '.png' : '.jpg')
+}
+
 function promotedCoverTarget(patterns: string[], ext: string): string {
   if (!patterns.length) return ''
   const def = `cover${ext}`
@@ -65,24 +70,24 @@ function promotedCoverTarget(patterns: string[], ext: string): string {
 }
 
 function skipReason(segs: string[]): string | null {
-  if (segs[0]?.toLowerCase() === '__macosx' || segs.some((s) => s.startsWith('._'))) return 'macOS metadata'
+  if (segs[0]?.toLowerCase() === '__macosx' || segs.some((s) => s.startsWith('._'))) return tr('macOS metadata')
   const base = segs[segs.length - 1]!.toLowerCase()
-  if (base === '.ds_store' || base === 'thumbs.db' || base === 'desktop.ini') return 'System file'
-  if (base === 'shelf.txt') return 'Reserved by Shelf'
-  if (base === '.ndignore') return 'Reserved by Navidrome'
-  if (segs.some(dotEntry)) return 'Hidden file'
-  return extOf(base) === '.mp4' ? 'MP4 is not audio in Shelf' : null
+  if (base === '.ds_store' || base === 'thumbs.db' || base === 'desktop.ini') return tr('System file')
+  if (base === 'shelf.txt') return tr('Reserved by Shelf')
+  if (base === '.ndignore') return tr('Reserved by Navidrome')
+  if (segs.some(dotEntry)) return tr('Hidden file')
+  return extOf(base) === '.mp4' ? tr('MP4 is not audio in Shelf') : null
 }
 
 export function validateFolderName(raw: string): string {
   const name = raw.trim()
-  if (!name) return 'Folder name is required'
-  if (utf8.encode(name).length > 240) return 'Folder name is too long'
-  if (name === '.' || name === '..' || dotEntry(name)) return "Folder name can't start with a single dot"
-  if (name.includes('/') || name.includes('\\')) return "Folder name can't include slashes"
-  if (/[\x00-\x1f\x7f]/.test(name)) return 'Folder name contains invalid characters'
-  if (systemDirs.has(name.toLowerCase())) return 'Folder name is reserved'
-  return discFolderRe.test(name) ? "Folder name can't be a disc folder like CD 1" : ''
+  if (!name) return tr('Folder name is required')
+  if (utf8.encode(name).length > 240) return tr('Folder name is too long')
+  if (name === '.' || name === '..' || dotEntry(name)) return tr('Folder name can\'t start with a single dot')
+  if (name.includes('/') || name.includes('\\')) return tr('Folder name can\'t include slashes')
+  if (/[\x00-\x1f\x7f]/.test(name)) return tr('Folder name contains invalid characters')
+  if (systemDirs.has(name.toLowerCase())) return tr('Folder name is reserved')
+  return discFolderRe.test(name) ? tr('Folder name can\'t be a disc folder like CD 1') : ''
 }
 
 export const collectInputFiles = (list: FileList | File[]): PickedEntry[] => Array.from(list, (file) => ({ file, path: relPath(file) }))
@@ -126,14 +131,14 @@ export function prepareSelection(entries: PickedEntry[], coverNames?: string[], 
   let defaultFolder = ''
   const fail = (error: string, extra?: Partial<PreparedUpload>): PreparedUpload => ({ ...emptySelection(error), defaultFolder, ...extra })
   if (tracksOnly && (!entries.length || entries.some(({ path, file }) => path.includes('/') || !file.size || !audioExts.has(extOf(path)) || skipReason([path])))) {
-    return fail('Choose individual audio files. Folders, empty files, images and ZIP archives cannot be added as tracks.')
+    return fail(tr('Choose individual audio files. Folders, empty files, images and ZIP archives cannot be added as tracks.'))
   }
-  if (!entries.length) return fail('Select at least one audio file or a ZIP archive')
-  if (entries.length > maxRawEntries) return fail(`An album upload can inspect at most ${maxRawEntries} entries`)
+  if (!entries.length) return fail(tr('Select at least one audio file or a ZIP archive'))
+  if (entries.length > maxRawEntries) return fail(tr('An album upload can inspect at most {0} entries', maxRawEntries))
   if (entries.length === 1 && extOf(entries[0]!.path) === '.zip') {
     const { file } = entries[0]!
-    if (file.size <= 0) return fail('ZIP archive is empty', { archive: true })
-    if (file.size > maxTotalBytes) return fail('ZIP archive exceeds the 10 GB upload limit', { archive: true })
+    if (file.size <= 0) return fail(tr('ZIP archive is empty'), { archive: true })
+    if (file.size > maxTotalBytes) return fail(tr('ZIP archive exceeds the 10 GB upload limit'), { archive: true })
     return { ...emptySelection(), archive: true, defaultFolder: file.name.replace(/\.zip$/i, '').trim(), totalBytes: file.size, files: [{ file, sourcePath: file.name, destPath: file.name, audio: false, coverPromoted: false }], rawFiles: [{ path: file.name, size: file.size }] }
   }
 
@@ -145,25 +150,25 @@ export function prepareSelection(entries: PickedEntry[], coverNames?: string[], 
 
   for (const item of split) {
     const segs = defaultFolder ? item.segs.slice(1) : item.segs, rel = segs.join('/')
-    if (!segs.length || segs.some((s) => !s || s === '.' || s === '..' || s.includes('\\') || /[\x00-\x1f\x7f]/.test(s))) return fail(`Invalid file path: ${rel || item.file.name}`)
+    if (!segs.length || segs.some((s) => !s || s === '.' || s === '..' || s.includes('\\') || /[\x00-\x1f\x7f]/.test(s))) return fail(tr('Invalid file path: {0}', rel || item.file.name))
     rawFiles.push({ path: rel, size: item.file.size })
     const reason = skipReason(segs)
     if (reason) { skipped.push({ path: rel, reason }); continue }
-    if (segs.length > 2) return fail(`Nested subfolders deeper than one level are not supported: ${rel}`)
-    if (segs.length === 2 && systemDirs.has(segs[0]!.toLowerCase())) return fail(`Subfolder name is reserved: ${segs[0]}`)
+    if (segs.length > 2) return fail(tr('Nested subfolders deeper than one level are not supported: {0}', rel))
+    if (segs.length === 2 && systemDirs.has(segs[0]!.toLowerCase())) return fail(tr('Subfolder name is reserved: {0}', segs[0]))
     const key = rel.toLowerCase()
     if (tracksOnly && seen.has(key)) {
-      skipped.push({ path: rel, reason: 'Repeated filename in selection' })
+      skipped.push({ path: rel, reason: tr('Repeated filename in selection') })
       continue
     }
-    if (files.length >= maxFiles) return fail(`An album upload can hold at most ${maxFiles} files`)
-    if (totalBytes + item.file.size > maxTotalBytes) return fail('Album exceeds the 10 GB upload limit')
-    if (seen.has(key) || (segs.length === 1 && seenDirs.has(key))) return fail(`Duplicate file name: ${rel}`)
+    if (files.length >= maxFiles) return fail(tr('An album upload can hold at most {0} files', maxFiles))
+    if (totalBytes + item.file.size > maxTotalBytes) return fail(tr('Album exceeds the 10 GB upload limit'))
+    if (seen.has(key) || (segs.length === 1 && seenDirs.has(key))) return fail(tr('Duplicate file name: {0}', rel))
     if (segs.length === 1) seenRoot.add(key)
     else {
       const dirKey = segs[0]!.toLowerCase(), prevDir = seenDirs.get(dirKey)
-      if (seenRoot.has(dirKey)) return fail(`Duplicate file name: ${rel}`)
-      if (prevDir !== undefined && prevDir !== segs[0]!) return fail(`Inconsistent subfolder name: ${segs[0]}`)
+      if (seenRoot.has(dirKey)) return fail(tr('Duplicate file name: {0}', rel))
+      if (prevDir !== undefined && prevDir !== segs[0]!) return fail(tr('Inconsistent subfolder name: {0}', segs[0]))
       seenDirs.set(dirKey, segs[0]!)
     }
     seen.add(key)
@@ -175,8 +180,8 @@ export function prepareSelection(entries: PickedEntry[], coverNames?: string[], 
   }
 
   if (!tracksOnly) files.sort((a, b) => a.sourcePath.localeCompare(b.sourcePath, undefined, { numeric: true }))
-  if (audioCount === 0) return fail('No supported audio files found', { skipped })
-  const warnings = hasCue && audioCount === 1 ? ['CUE sheets are not split. Shelf will upload 1 audio track.'] : []
+  if (audioCount === 0) return fail(tr('No supported audio files found'), { skipped })
+  const warnings = hasCue && audioCount === 1 ? [tr('CUE sheets are not split. Shelf will upload 1 audio track.')] : []
   const patterns = coverNames === undefined ? defaultCoverNames : coverNames
   const rootImages: number[] = [], rootPromo: number[] = []
   files.forEach((f, i) => {
@@ -204,6 +209,11 @@ export const uploadMeterCells = (done: number, total: number) => {
 
 export function useFileDrop(disabled: () => boolean, onDrop: (dt: DataTransfer) => unknown) {
   const depth = ref(0), hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+  // A window-wide cover drop can finish outside the importer, or a browser
+  // can withhold the image type until drop. Clear either drag highlight.
+  const reset = () => { depth.value = 0 }
+  onMounted(() => window.addEventListener('drop', reset, true))
+  onBeforeUnmount(() => window.removeEventListener('drop', reset, true))
   return {
     dragging: computed(() => depth.value > 0),
     on: {

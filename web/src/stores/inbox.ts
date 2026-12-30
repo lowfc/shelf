@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
@@ -45,14 +46,14 @@ const isStaleDetail = (next: ProposalDetail, cur: ProposalDetail | null) =>
   !!cur && cur.id === next.id && (next.head !== cur.head ? next.head < cur.head : next.events.length < cur.events.length || next.acceptances.length < cur.acceptances.length || (cur.state === 'withdrawn' && next.state !== 'withdrawn'))
 
 function formatDraftText(draft: Draft, d: ProposalDetail | null): string {
-  if (draft.target?.type === 'cover') return draft.every_track ? 'Embed in every track' : 'Folder and tracks with a cover'
+  if (draft.target?.type === 'cover') return draft.every_track ? tr('Embed in every track') : tr('Folder and tracks with a cover')
   const entries = Object.entries(draft.tracks).map(([tid, vals]) => [Number(tid), typed(vals)] as const).sort(([a], [b]) => a - b), parts: string[] = []
   if (entries.length) {
     const first = entries[0]![1]
-    parts.push(entries.every(([, v]) => sameList(v, first)) ? (first.length ? first.join(' / ') : 'Removed')
-      : entries.map(([tid, vals]) => `${d ? trackLabel(d, tid) : `Track ${tid}`}: ${vals.length ? vals.join(' / ') : 'Removed'}`).join('; '))
+    parts.push(entries.every(([, v]) => sameList(v, first)) ? (first.length ? first.join(' / ') : tr('Removed'))
+      : entries.map(([tid, vals]) => `${d ? trackLabel(d, tid) : tr('Track {0}', tid)}: ${vals.length ? vals.join(' / ') : tr('Removed')}`).join('; '))
   }
-  if (draft.dropped.length) parts.push(`${count(draft.dropped.length, 'track')} left out`)
+  if (draft.dropped.length) parts.push(tr('{0} left out', count(draft.dropped.length, 'track')))
   return parts.join(' · ')
 }
 
@@ -98,8 +99,8 @@ function makeRunner(step: () => Promise<void>, stillValid: () => boolean = () =>
 
 export const useInbox = defineStore('inbox', () => {
   const enabled = ref<boolean | null>(null), info = ref<InboxInfo | null>(null), detecting = ref(false), detectError = ref('')
-  const ruleNotice = computed(() => info.value?.pending_rules ? `${count(info.value.pending_rules, 'Memory rule')} to confirm` : '')
-  const waiting = computed(() => [info.value?.pending ? `${count(info.value.pending, 'proposal')} to review` : '', ruleNotice.value].filter(Boolean).join(', '))
+  const ruleNotice = computed(() => info.value?.pending_rules ? tr('{0} to confirm', count(info.value.pending_rules, 'Memory rule')) : '')
+  const waiting = computed(() => [info.value?.pending ? tr('{0} to review', count(info.value.pending, 'proposal')) : '', ruleNotice.value].filter(Boolean).join(', '))
   const detectRunner = makeRunner(async () => {
     detecting.value = true
     try { info.value = await get<InboxInfo>('/api/inbox'); enabled.value = true; detectError.value = '' }
@@ -183,7 +184,7 @@ export const useInbox = defineStore('inbox', () => {
       if (!isStaleDetail(d, detail.value)) take(d)
       detailError.value = ''; detailMissing.value = false
     } catch (err) {
-      if (seq === detailSeq) { detailMissing.value = err instanceof ApiError && err.status === 404; detailError.value = detailMissing.value ? 'This proposal is no longer available.' : errorText(err) }
+      if (seq === detailSeq) { detailMissing.value = err instanceof ApiError && err.status === 404; detailError.value = detailMissing.value ? tr('This proposal is no longer available.') : errorText(err) }
     } finally { if (seq === detailSeq) { detailLoading.value = false; detailRefreshing.value = false } }
   }, () => detailId.value !== null)
   function loadDetail(coalesce = false) {
@@ -227,7 +228,7 @@ export const useInbox = defineStore('inbox', () => {
       }
       if (!fromSave && opsKeyOf(selected.value) !== prevOpsKey) selectionChanged = true
       if (d.head !== headSeen.value && Object.keys(drafts.value).length && !draftConflicts.value.length)
-        notice.value = `Revision ${d.head} arrived while you edited. Your values are kept; check them against it before you save.`
+        notice.value = tr('Revision {0} arrived while you edited. Your values are kept; check them against it before you save.', d.head)
       if (!Object.keys(drafts.value).length) headSeen.value = d.head
     }
     const ops = sorted(selected.value), allPending = sorted([...openOps])
@@ -264,7 +265,7 @@ export const useInbox = defineStore('inbox', () => {
       if (seq !== previewSeq) return
       const body = err instanceof ApiError ? err.body : undefined, code = errorCode(body)
       if (code === 'stale_revision' || code === 'decided_op') {
-        clearSelection(true); error.value = code === 'stale_revision' ? 'The proposal has a new revision. Check it before accepting.' : 'One of the selected fields has already been decided.'
+        clearSelection(true); error.value = code === 'stale_revision' ? tr('The proposal has a new revision. Check it before accepting.') : tr('One of the selected fields has already been decided.')
         if (recoveringKey !== key) { recoveringKey = key; void loadDetail() }; return
       }
       if (err instanceof ApiError && err.status === 422) {
@@ -300,7 +301,7 @@ export const useInbox = defineStore('inbox', () => {
     if (!draft.target) return []
     const op = headOp(opId); if (op && sameTarget(draft.target, targetOf(op))) return []
     const originalLabel = draft.label ?? opId, currentLabel = op ? opLabel(op) : 'removed'
-    return [{ opId, originalLabel, currentLabel, reason: !op ? 'removed from this revision' : !sameTargetKind(draft.target, targetOf(op)) ? `changed from ${originalLabel} to ${currentLabel}` : 'target tracks changed', text: formatDraftText(draft, detail.value) }]
+    return [{ opId, originalLabel, currentLabel, reason: !op ? tr('removed from this revision') : !sameTargetKind(draft.target, targetOf(op)) ? tr('changed from {0} to {1}', originalLabel, currentLabel) : tr('target tracks changed'), text: formatDraftText(draft, detail.value) }]
   }))
   const conflictByOp = computed(() => new Map(draftConflicts.value.map((c) => [c.opId, c])))
   const isConflicted = (opId: string) => conflictByOp.value.has(opId)
@@ -356,14 +357,14 @@ export const useInbox = defineStore('inbox', () => {
           remaining[id] = { ...draft, target: { ...draft.target, track_ids: savedIds }, dropped: draft.dropped.filter((tid) => valid.has(tid)) }
         } else remaining[id] = draft
       }
-      drafts.value = remaining; headSeen.value = savedRevision; notice.value = `Saved as revision ${savedRevision}. Nothing in the library changed.`
+      drafts.value = remaining; headSeen.value = savedRevision; notice.value = tr('Saved as revision {0}. Nothing in the library changed.', savedRevision)
       if (!isStaleDetail(answer, detail.value)) { ++detailSeq; detailRefreshing.value = false; take(answer, answer.head === savedRevision) }
       if (version !== refreshVersion) void loadDetail()
       return true
     } catch (err) {
       if (seq !== reviewSeq) return false
       const code = errorCode(err instanceof ApiError ? err.body : undefined)
-      error.value = code === 'stale_revision' ? 'The proposal changed while you edited. Your values are kept; check the new revision, then save again.' : errorText(err)
+      error.value = code === 'stale_revision' ? tr('The proposal changed while you edited. Your values are kept; check the new revision, then save again.') : errorText(err)
       if (code === 'stale_revision' || code === 'decided_op') await loadDetail(); return false
     } finally { if (savingReview === seq) savingReview = null; busy.value = false }
   }
@@ -381,7 +382,7 @@ export const useInbox = defineStore('inbox', () => {
 
   function refused(err: unknown, submittedKey: string) {
     if (!(err instanceof ApiError) || err.status >= 500) {
-      error.value = `${errorText(err)}. It may have gone through; press Accept again to retry the same request, which runs at most once.`; void loadDetail(); return
+      error.value = tr('{0}. It may have gone through; press Accept again to retry the same request, which runs at most once.', errorText(err)); void loadDetail(); return
     }
     attempt = null
     const body = err.body as { preview?: Preview; confirm?: Warning[]; refusal?: Refusal } | undefined, code = errorCode(body)
@@ -393,15 +394,15 @@ export const useInbox = defineStore('inbox', () => {
     if (code === 'confirm' && submittedKey === current.value && selection.value?.preview) {
       const extra = (body?.confirm ?? []).filter((w) => !warnings.value.some((x) => x.kind === w.kind))
       selection.value = { ...selection.value, preview: { ...selection.value.preview, warnings: [...selection.value.preview.warnings, ...extra] }, missing: (body?.confirm ?? []).map((w) => w.kind) }
-      confirm.value = confirm.value.filter((k) => !selection.value?.missing.includes(k)); error.value = 'Confirm each warning before you accept.'; return
+      confirm.value = confirm.value.filter((k) => !selection.value?.missing.includes(k)); error.value = tr('Confirm each warning before you accept.'); return
     }
     if (err.status === 422) {
       if (code === 'unchanged') { clearSelection(true); error.value = err.message; void loadDetail(); return }
       if (submittedKey === current.value) { ++previewSeq; previewing.value = false; setSelection({ preview: null, refusal: body?.refusal ?? { reason: code, error: err.message }, missing: [] }, submittedKey, opsKeyOf(selected.value)) }
       return
     }
-    error.value = code === 'stale_revision' ? 'The proposal has a new revision. It shows now; check it before you accept.'
-      : code === 'decided_op' ? 'Someone already decided one of the selected fields. The proposal shows its current state.' : err.message
+    error.value = code === 'stale_revision' ? tr('The proposal has a new revision. It shows now; check it before you accept.')
+      : code === 'decided_op' ? tr('Someone already decided one of the selected fields. The proposal shows its current state.') : err.message
     if (code === 'stale_revision' || code === 'decided_op' || code === 'stale_base') { clearSelection(true); void loadDetail() }
   }
 
@@ -413,7 +414,7 @@ export const useInbox = defineStore('inbox', () => {
     try {
       const answer = await post<AcceptAnswer>(`/api/inbox/proposals/${d.id}/accept`, { ...body, request_id: attempt.id })
       if (seq !== reviewSeq) return true
-      attempt = null; lastAccepted.value = answer; notice.value = 'Accepted. The library writes it in the background; the outcome shows below.'
+      attempt = null; lastAccepted.value = answer; notice.value = tr('Accepted. The library writes it in the background; the outcome shows below.')
       await loadDetail(); return true
     } catch (err) { if (seq === reviewSeq) refused(err, keyOf(body.revision, body.ops)); return false } finally { busy.value = false }
   }
@@ -425,7 +426,7 @@ export const useInbox = defineStore('inbox', () => {
     catch (err) {
       if (seq !== reviewSeq) return false
       const code = errorCode(err instanceof ApiError ? err.body : undefined)
-      error.value = code === 'stale_revision' ? 'The proposal has a new revision. It shows now; your text is kept.' : errorText(err)
+      error.value = code === 'stale_revision' ? tr('The proposal has a new revision. It shows now; your text is kept.') : errorText(err)
       if (code === 'stale_revision' || code === 'decided_op') await loadDetail(); return false
     } finally { busy.value = false }
   }
@@ -439,15 +440,15 @@ export const useInbox = defineStore('inbox', () => {
   })
   const declineCount = computed(() => declineTargets.value.length)
   const decline = (remaining: boolean, reason: string) => !detail.value || (!remaining && !pendingSelected.value.length) ? Promise.resolve(false)
-    : act('decline', remaining ? { revision: detail.value.head, remaining: true, reason } : { revision: detail.value.head, ops: sorted(pendingSelected.value), reason }, 'Declined. Nothing in the library changed.')
+    : act('decline', remaining ? { revision: detail.value.head, remaining: true, reason } : { revision: detail.value.head, ops: sorted(pendingSelected.value), reason }, tr('Declined. Nothing in the library changed.'))
   function declineRest(reason: string, snapshot?: DeclineSnapshot) {
     const d = detail.value; if (!d) return Promise.resolve(false)
-    if (snapshot) return snapshot.ops.length ? act('decline', { revision: snapshot.revision, ops: sorted(snapshot.ops), reason }, 'Declined. Nothing in the library changed.') : Promise.resolve(false)
+    if (snapshot) return snapshot.ops.length ? act('decline', { revision: snapshot.revision, ops: sorted(snapshot.ops), reason }, tr('Declined. Nothing in the library changed.')) : Promise.resolve(false)
     if (!declineCount.value) return Promise.resolve(false)
-    return act('decline', !shown.value.length ? { revision: d.head, remaining: true, reason } : { revision: d.head, ops: sorted(rest.value), reason }, 'Declined. Nothing in the library changed.')
+    return act('decline', !shown.value.length ? { revision: d.head, remaining: true, reason } : { revision: d.head, ops: sorted(rest.value), reason }, tr('Declined. Nothing in the library changed.'))
   }
-  const requestChanges = (body: string) => (detail.value && body.trim() ? act('request-changes', { revision: detail.value.head, comment: body }, 'Changes requested. The agent sees it on its next run.') : Promise.resolve(false))
-  const comment = (body: string) => (body.trim() ? act('comments', { body }, 'Comment added.') : Promise.resolve(false))
+  const requestChanges = (body: string) => (detail.value && body.trim() ? act('request-changes', { revision: detail.value.head, comment: body }, tr('Changes requested. The agent sees it on its next run.')) : Promise.resolve(false))
+  const comment = (body: string) => (body.trim() ? act('comments', { body }, tr('Comment added.')) : Promise.resolve(false))
 
   const byAlbum = ref<Record<number, ProposalDetail[]>>({}), albumRequests = new Map<number, number>()
   let activeAlbum: number | null = null

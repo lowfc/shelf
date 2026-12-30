@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { vVars } from '../lib/async'
-import { count } from '../lib/format'
+import { count, numberText } from '../lib/format'
 import { checkGenreValue, partAtCaret, suggestGenres, type GenrePart } from '../lib/genres'
 import { useLibrary } from '../stores/library'
 
@@ -219,7 +220,7 @@ function onKey(e: KeyboardEvent) {
             class="pop genre-pop"
             :class="{ up, at: fixed }"
             role="listbox"
-            aria-label="Library genres"
+            :aria-label="tr('Library genres')"
             @pointerdown.prevent
             @mousedown.prevent
           >
@@ -235,7 +236,7 @@ function onKey(e: KeyboardEvent) {
               @click="pick(g.name)"
             >
               <span class="ell">{{ g.name }}</span>
-              <span class="hint num" :title="count(g.albums, 'album')">{{ g.albums.toLocaleString('en-US') }}</span>
+              <span class="hint num" :title="count(g.albums, 'album')">{{ numberText(g.albums) }}</span>
             </button>
           </div>
         </Teleport>
@@ -245,17 +246,17 @@ function onKey(e: KeyboardEvent) {
     <p v-for="issue in issues" :key="`${issue.part.start}:${issue.part.text}`" class="lf-note genre-hint" :class="`genre-${issue.status}`" role="status">
       <span class="led" :class="issue.status === 'new' ? '' : 'warn'" aria-hidden="true"></span>
       <span v-if="issue.status === 'new'">
-        <template v-if="valueCheck.multi">"{{ issue.part.text }}" is a new genre, not in library yet.</template>
-        <template v-else>New genre, not in library yet.</template>
+        <template v-if="valueCheck.multi">{{ tr('"{0}" is a new genre, not in library yet.', issue.part.text) }}</template>
+        <template v-else>{{ tr('New genre, not in library yet.') }}</template>
       </span>
       <span v-else-if="issue.status === 'case'">
-        <template v-if="valueCheck.multi">"{{ issue.part.text }}" is not in library. Library uses </template>
-        <template v-else>Not in library. Library uses </template>
+        <template v-if="valueCheck.multi">{{ tr('"{0}" is not in library. Library uses', issue.part.text) + ' ' }} </template>
+        <template v-else>{{ tr('Not in library. Library uses') + ' ' }} </template>
         <template v-for="(g, i) in issue.similar" :key="g.name"><template v-if="i">, </template><button type="button" class="link" @mousedown.prevent @click="replacePart(issue.part, g.name)">{{ g.name }}</button> ({{ count(g.albums, 'album') }})</template>.
       </span>
       <span v-else>
-        <template v-if="valueCheck.multi">"{{ issue.part.text }}" is not in library. Possible typo? Library has </template>
-        <template v-else>Not in library. Possible typo? Library has </template>
+        <template v-if="valueCheck.multi">{{ tr('"{0}" is not in library. Possible typo? Library has', issue.part.text) + ' ' }} </template>
+        <template v-else>{{ tr('Not in library. Possible typo? Library has') + ' ' }} </template>
         <template v-for="(g, i) in issue.similar" :key="g.name"><template v-if="i">, </template><button type="button" class="link" @mousedown.prevent @click="replacePart(issue.part, g.name)">{{ g.name }}</button> ({{ count(g.albums, 'album') }})</template>.
       </span>
     </p>

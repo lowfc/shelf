@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { useInbox } from './inbox'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
@@ -49,7 +50,7 @@ export const useMemory = defineStore('memory', () => {
       const body = err instanceof ApiError ? (err.body as Record<string, unknown> | undefined) : undefined
       if (errorCode(body) === 'stale_memory') {
         const now = [body?.document, body?.current, body?.memory].find(isDoc); if (now) replace(now); else await load()
-        return { ok: false, stale: true, error: 'Someone changed this while you edited. It shows the saved version now; your text is kept, so save again to replace it.' }
+        return { ok: false, stale: true, error: tr('Someone changed this while you edited. It shows the saved version now; your text is kept, so save again to replace it.') }
       }
       return { ok: false, error: errorText(err) }
     }

@@ -31,6 +31,7 @@ func (m *Module) routes(api *echo.Group) {
 	api.GET("/library/albums", m.list)
 	api.GET("/library/albums/:id", m.get)
 	api.GET("/library/tracks/:id/audio", m.audio)
+	api.GET("/library/tracks/:id/cover", m.trackCover)
 	api.POST("/library/albums/:id/save", m.save)
 	api.POST("/library/albums/:id/delete", m.deleteAlbum)
 	api.GET("/library/changes/:id", m.getChange)
@@ -355,6 +356,7 @@ type trackJSON struct {
 	Standard []keyJSON     `json:"standard"`
 	Extended []keyJSON     `json:"extended"`
 	Pictures []pictureJSON `json:"pictures"`
+	HasCover bool          `json:"has_cover,omitempty"`
 }
 
 type detailJSON struct {
@@ -439,7 +441,8 @@ func (m *Module) openAlbum(ctx context.Context, id int64) (detailJSON, openedAlb
 		for _, k := range extended {
 			tj.Extended = append(tj.Extended, keyJSON{Key: k, Values: tf.Tags[k]})
 		}
-		opened.front[old.ID] = tf.HasFrontCover()
+		tj.HasCover = tf.HasFrontCover()
+		opened.front[old.ID] = tj.HasCover
 		for _, p := range tf.Pictures {
 			tj.Pictures = append(tj.Pictures, pictureJSON{Type: p.Type, MIME: p.MIME, Description: p.Description})
 		}

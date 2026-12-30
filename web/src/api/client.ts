@@ -1,3 +1,5 @@
+import { serverMessage } from '../lib/messages'
+
 let unauthorized: (() => void) | undefined
 let paused: (() => boolean) | undefined
 export const setAuthHandling = (onUnauthorized: () => void, isPaused: () => boolean) => { unauthorized = onUnauthorized; paused = isPaused }
@@ -33,4 +35,4 @@ export const del = <T>(path: string) => request<T>(path, { method: 'DELETE' })
 export const upload = <T>(path: string, file: Blob) => request<T>(path, { method: 'POST', headers: { 'Content-Type': file.type }, body: file })
 export const putChunk = <T>(path: string, chunk: Blob, signal?: AbortSignal) =>
   request<T>(path, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: chunk, signal })
-export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err))
+export const errorText = (err: unknown) => serverMessage(err instanceof Error ? err.message : String(err))

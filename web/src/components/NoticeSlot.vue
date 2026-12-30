@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { usePhone } from '../lib/async'
@@ -30,12 +31,12 @@ onBeforeUnmount(() => clearTimeout(timer))
       <span class="led" :class="notice.lamp"></span>
       <h2 class="ell">{{ notice.title }}</h2>
       <span class="stripes"></span>
-      <button type="button" class="wbtn" aria-label="Dismiss" @click="downloads.notice = null"><Icon name="close" /></button>
+      <button type="button" class="wbtn" :aria-label="tr('Dismiss')" @click="downloads.notice = null"><Icon name="close" /></button>
     </div>
     <div class="line g12 body">
       <Cover :url="notice.cover" :size="42" :round="notice.round" />
       <div class="two grow"><span class="ell bold">{{ notice.text }}</span><span class="sub ell">{{ notice.sub }}</span></div>
-      <RouterLink v-if="notice.to" class="key sm" :to="notice.to">View</RouterLink>
+      <RouterLink v-if="notice.to" class="key sm" :to="notice.to">{{ tr('View') }}</RouterLink>
     </div>
   </div>
 </template>

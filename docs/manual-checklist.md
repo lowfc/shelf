@@ -65,6 +65,14 @@ Set `SHELF_DOWNLOADS_ENABLED=true` and check that earlier download history reapp
 - Revoke a connection (or delete its creating account) and verify requests fail.
 - Verify agent tokens cannot call ordinary write routes, cookies cannot call agent routes, and traversal paths (`/api/agent/v1/../../library/albums/1/save`, literal or encoded) are rejected.
 
+## Language and cover editing
+
+- On a fresh browser profile, check the English sign-in and Library. Switch to Russian beside Help, reload and switch back. Try a narrow phone, both themes, a long album name, an active search and an unsaved field. Song names and the draft must stay unchanged.
+- Choose All tracks, then paste an image without opening the dialog. Check the album name and cancel. Try a window drop, the file picker and Paste with clipboard permission denied. Confirm that a text paste still edits a field.
+- Select a track without art, add an image and stage it. Reopen the preview, revert, and repeat with Save cover alone. Verify the track's embedded image, the original folder cover, the other files, and Undo and Redo.
+- Stage an album cover and a different track image in the same Save. Verify that only the target track gets the override. Open an album cover issue from a selected track and check the target in the dialog.
+- During new album review, replace the cover twice. Check the track list, folder name, preview and final root picture. A combined drop of audio and artwork still starts an album upload.
+
 ## Album History and tag editor
 
 - **Album History.** Desktop History cap opens `/library/<id>?view=history` with relative times, full date on hover, Undo run showing only that album's files, and Download row at the bottom. Phone opens History page with Undo in the bottom slot and Inbox deep-links.

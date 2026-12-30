@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 import { nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch, type Directive, type Ref } from 'vue'
 import { ApiError, errorText } from '../api/client'
 import type { Item, ItemStatus, SaveRefusal, Source, Wrapper } from '../api/types'
@@ -140,13 +141,13 @@ export interface StateText { led: string; text: string }
 const waitStates = new Set(['signed_out', 'awaiting_code', 'signing_in', 'starting'])
 export const sourceLamp = (s: Source, switchedOff = false): Lamp =>
   !s.enabled || switchedOff ? 'off' : s.health.ok ? 'ok' : waitStates.has((s.health.detail as Partial<Wrapper> | undefined)?.state ?? '') ? 'warn' : 'bad'
-export const sourceState = (s: Source, switchedOff: boolean) => !s.enabled ? 'Not set up' : switchedOff ? 'Off' : s.health.ok ? 'On' : s.health.message || "Doesn't work"
+export const sourceState = (s: Source, switchedOff: boolean) => !s.enabled ? tr('Not set up') : switchedOff ? tr('Off') : s.health.ok ? tr('On') : s.health.message || tr('Doesn\'t work')
 export const percent = (st?: Pick<ItemStatus, 'tracks_done' | 'tracks_total'>) => st?.tracks_total ? Math.min(100, Math.round(((st.tracks_done ?? 0) / st.tracks_total) * 100)) : 0
 export function stateText(st?: ItemStatus): StateText | null {
   if (!st) return null
-  if (st.state === 'in_library') return { led: 'ok', text: 'In library' }
-  if (st.state === 'queued') return { led: '', text: 'Queued' }
-  if (st.state === 'running') return { led: 'run blink', text: `Downloading ${percent(st)}%` }
-  if (st.state === 'partial') return { led: 'warn', text: isIncompleteOnly({ status: 'partial', tracks_failed: st.tracks_failed ?? 0, tracks_unavailable: st.tracks_unavailable ?? 0, error: st.error }) ? 'Incomplete' : 'Done with errors' }
-  return st.state === 'failed' ? { led: 'bad', text: 'Failed' } : null
+  if (st.state === 'in_library') return { led: 'ok', text: tr('In library') }
+  if (st.state === 'queued') return { led: '', text: tr('Queued') }
+  if (st.state === 'running') return { led: 'run blink', text: tr('Downloading {0}%', percent(st)) }
+  if (st.state === 'partial') return { led: 'warn', text: isIncompleteOnly({ status: 'partial', tracks_failed: st.tracks_failed ?? 0, tracks_unavailable: st.tracks_unavailable ?? 0, error: st.error }) ? tr('Incomplete') : tr('Done with errors') }
+  return st.state === 'failed' ? { led: 'bad', text: tr('Failed') } : null
 }

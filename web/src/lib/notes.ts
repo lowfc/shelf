@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 import type { LibraryChange } from '../api/types'
 import { longDate } from './format'
 import { runNote } from './history'
@@ -41,9 +42,9 @@ const fixes: Record<string, string> = {
   replaygain: 'Measures each track with one decode, and writes track and album gain to -18 LUFS. It replaces gains already there.',
 }
 
-export const fieldNote = (field: string) => fields[field] ?? ''
-export const issueNote = (kind: string) => issues[kind] ?? ''
-export const fixNote = (fix: string) => fixes[fix] ?? ''
+export const fieldNote = (field: string) => tr(fields[field] ?? '')
+export const issueNote = (kind: string) => tr(issues[kind] ?? '')
+export const fixNote = (fix: string) => tr(fixes[fix] ?? '')
 export const scopeNote = 'What an edit reaches. Select a track to edit that track alone.'
 export const inboxNotes = {
   memory: 'What agents keep between runs: your rules, the preferences they inferred and their notes. Every connection shares it.',
@@ -62,12 +63,12 @@ export const inboxNotes = {
   accept: 'Writes the fields that are on as one change, which History can undo. If the preview changed since you opened it, Shelf shows the new one and asks again.',
 }
 export const reviewNote = (confidence: number | null | undefined, cabled: boolean) => [
-  'Accept writes the fields that are on, and History can undo it. Decline declines the ones that are off.',
-  cabled ? 'The red cable joins fields that switch on and off together.' : '', 'Press a field to edit its value.',
-  confidence != null ? `${confidence}% is the agent's own confidence.` : '',
+  tr('Accept writes the fields that are on, and History can undo it. Decline declines the ones that are off.'),
+  cabled ? tr('The red cable joins fields that switch on and off together.') : '', tr('Press a field to edit its value.'),
+  confidence != null ? tr('{0}% is the agent\'s own confidence.', confidence) : '',
 ].filter(Boolean).join(' ')
 export const historyNote = (open?: LibraryChange) => [
-  'Each row is a change to this album, newest first. Open one to see its tags before and after, and its key above the tab bar.',
-  'Undo puts the tags back and Redo writes them again. A field changed since then stays as it is.',
-  open?.run ? runNote(open) : '', open ? `This change started ${longDate(open.created_at)}.` : '',
+  tr('Each row is a change to this album, newest first. Open one to see its tags before and after, and its key above the tab bar.'),
+  tr('Undo puts the tags back and Redo writes them again. A field changed since then stays as it is.'),
+  open?.run ? runNote(open) : '', open ? tr('This change started {0}.', longDate(open.created_at)) : '',
 ].filter(Boolean).join(' ')

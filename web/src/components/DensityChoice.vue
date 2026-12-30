@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionName, tr } from '../lib/i18n'
 import { computed } from 'vue'
 import { useDownloads } from '../stores/downloads'
 import { useSettings, type Density } from '../stores/settings'
@@ -7,10 +8,10 @@ import PartCard from './PartCard.vue'
 
 const settings = useSettings(), downloads = useDownloads()
 const levels = computed<{ id: Density; label: string; about: string }[]>(() => {
-  const lists = downloads.enabled ? 'search results, track lists and History' : 'the album list, track lists and History'
+  const lists = downloads.enabled ? tr('search results, track lists and History') : tr('the album list, track lists and History')
   return [
-    { id: 'comfortable', label: 'Comfortable', about: `Taller rows and larger covers in ${lists}.` },
-    { id: 'compact', label: 'Compact', about: `Shorter rows and smaller covers in ${lists}.` },
+    { id: 'comfortable', label: tr('Comfortable'), about: tr('Taller rows and larger covers in {0}.', lists) },
+    { id: 'compact', label: tr('Compact'), about: tr('Shorter rows and smaller covers in {0}.', lists) },
   ]
 })
 const about = computed(() => levels.value.find((l) => l.id === settings.density)?.about)
@@ -25,35 +26,35 @@ const libRows = [
 </script>
 
 <template>
-  <PartCard name="Density" note="In this browser" :lines="[]">
+  <PartCard :name="tr('Density')" :note="tr('In this browser')" :lines="[]">
     <div class="col g8 choice">
-      <div class="segk block" role="radiogroup" aria-label="Density">
+      <div class="segk block" role="radiogroup" :aria-label="tr('Density')">
         <button v-for="l in levels" :key="l.id" type="button" role="radio" :aria-checked="settings.density === l.id" @click="settings.density = l.id">{{ l.label }}</button>
       </div>
       <p class="t2 sm">{{ about }}</p>
     </div>
     <div class="col g4 preview" inert>
-      <span class="px t3 small-h">Preview</span>
+      <span class="px t3 small-h">{{ tr('Preview') }}</span>
       <div v-if="downloads.enabled" class="rows hist-rows sample">
-        <div class="row thead g-hist"><span>Finished</span><span>Title</span><span class="opt">Source</span><span class="opt">Kind</span><span>Result</span><span class="r opt">Took</span><span class="r opt">Size</span><span></span></div>
+        <div class="row thead g-hist"><span>{{ tr('Finished') }}</span><span>{{ tr('Title') }}</span><span class="opt">{{ tr('Source') }}</span><span class="opt">{{ tr('Kind') }}</span><span>{{ tr('Result') }}</span><span class="r opt">{{ tr('Took') }}</span><span class="r opt">{{ tr('Size') }}</span><span></span></div>
         <div v-for="s in dlRows" :key="s.title" class="row g-hist">
-          <span class="t2 num sm">{{ s.at }}</span>
-          <span class="two"><span class="ttl small"><span class="ell">{{ s.title }}</span></span><span class="sub ell">{{ s.note }}</span></span>
-          <span class="two opt"><span class="src">{{ s.source }}</span><span class="xs t3">Web</span></span>
-          <span class="t2 sm opt">Album</span>
-          <span><span class="pill" :class="s.pill">{{ s.result }}</span></span>
-          <span class="r num t2 sm opt">{{ s.took }}</span><span class="r num t2 sm opt">{{ s.size }}</span>
-          <span class="r"><span v-if="s.retry" class="key sm"><Icon name="retry" size="s" />Retry</span></span>
+          <span class="t2 num sm">{{ tr(s.at) }}</span>
+          <span class="two"><span class="ttl small"><span class="ell">{{ actionName(s.title) }}</span></span><span class="sub ell">{{ tr(s.note) }}</span></span>
+          <span class="two opt"><span class="src">{{ s.source }}</span><span class="xs t3">{{ tr('Web') }}</span></span>
+          <span class="t2 sm opt">{{ tr('Album') }}</span>
+          <span><span class="pill" :class="s.pill">{{ tr(s.result) }}</span></span>
+          <span class="r num t2 sm opt">{{ tr(s.took) }}</span><span class="r num t2 sm opt">{{ tr(s.size) }}</span>
+          <span class="r"><span v-if="s.retry" class="key sm"><Icon name="retry" size="s" />{{ tr('Retry') }}</span></span>
         </div>
       </div>
       <div v-else class="rows sample">
-        <div class="row thead g-ah"><span>When</span><span>Change</span><span class="r">Tags</span><span>State</span><span></span></div>
+        <div class="row thead g-ah"><span>{{ tr('When') }}</span><span>{{ tr('Change') }}</span><span class="r">{{ tr('Tags') }}</span><span>{{ tr('State') }}</span><span></span></div>
         <div v-for="s in libRows" :key="s.title" class="row g-ah">
-          <span class="t2 num sm">{{ s.at }}</span>
-          <span class="two"><span class="ttl small"><span class="ell">{{ s.title }}</span></span><span class="sub ell">{{ s.note }}</span></span>
-          <span class="num sm r">{{ s.tags }}</span>
-          <span><span class="pill" :class="s.pill">{{ s.state }}</span></span>
-          <span class="r"><span v-if="s.undo" class="key sm">Undo</span></span>
+          <span class="t2 num sm">{{ tr(s.at) }}</span>
+          <span class="two"><span class="ttl small"><span class="ell">{{ actionName(s.title) }}</span></span><span class="sub ell">{{ tr(s.note) }}</span></span>
+          <span class="num sm r">{{ tr(s.tags) }}</span>
+          <span><span class="pill" :class="s.pill">{{ tr(s.state) }}</span></span>
+          <span class="r"><span v-if="s.undo" class="key sm">{{ tr('Undo') }}</span></span>
         </div>
       </div>
     </div>

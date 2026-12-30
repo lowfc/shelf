@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 import type { LibraryIssue, LibraryTrack, Suggestion, Suggestions, TagKey } from '../api/types'
 import { sameList } from './async'
 
@@ -8,7 +9,7 @@ export type Stage = Record<number, Record<Target, Staged>>
 export interface MainField { field: string; label: string; perTrack?: boolean; multi?: boolean; flag?: boolean; choices?: string[] }
 export interface FieldView { values: string[]; mixed: boolean; staged: boolean; was: { values: string[]; mixed: boolean } | null; readOnly: boolean }
 export interface CoverEdit { upload?: string; delete?: boolean }
-export interface SaveBody { tracks: { id: number; revision: string; edits: { field?: string; key?: string; values: string[]; anchor?: string }[] }[]; confirm: string[]; cover?: CoverEdit }
+export interface SaveBody { tracks: { id: number; revision: string; cover?: CoverEdit; edits: { field?: string; key?: string; values: string[]; anchor?: string }[] }[]; confirm: string[]; cover?: CoverEdit }
 export interface Offers { shown: Suggestion[]; rivals: Suggestion[]; held: string }
 export interface KnownField { name: string; key: string; multi: boolean }
 export interface TagRow { key: string; group: 'standard' | 'extended'; target: Target; fields: string[]; perTrack: boolean; multi: boolean; custom: boolean }
@@ -19,7 +20,7 @@ export const releaseTypes = [
 ]
 const typeNames: Record<string, string> = { ep: 'EP', spokenword: 'Spoken word', 'dj-mix': 'DJ-mix', 'mixtape/street': 'Mixtape/Street', none: 'No release type' }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-export const releaseTypeName = (t: string) => typeNames[t] ?? (releaseTypes.includes(t) ? cap(t) : t)
+export const releaseTypeName = (t: string) => typeNames[t] || releaseTypes.includes(t) ? tr(typeNames[t] ?? cap(t)) : t
 
 export const mainFields: MainField[] = [
   { field: 'title', label: 'Title', perTrack: true }, { field: 'artist', label: 'Artist' },
@@ -75,14 +76,19 @@ export function accept(stage: Stage, all: LibraryTrack[], scope: LibraryTrack[],
 
 const placeholder = (e: Staged) => e.values.length > 0 && e.values.every((v) => v === '')
 export const changes = (stage: Stage) => new Set(Object.values(stage).flatMap((e) => Object.keys(e).filter((t) => !placeholder(e[t]!)))).size
-export function saveBody(tracks: LibraryTrack[], stage: Stage, confirm: string[] = [], cover?: CoverEdit): SaveBody {
+export function saveBody(tracks: LibraryTrack[], stage: Stage, confirm: string[] = [], cover?: CoverEdit, trackCovers: Record<number, CoverEdit> = {}): SaveBody {
   const out: SaveBody = { tracks: [], confirm, ...(cover ? { cover } : {}) }
   for (const t of tracks) {
     const edits = Object.entries(stage[t.id] ?? {}).filter(([, e]) => !placeholder(e)).map(([target, e]) => ({
       ...(target.startsWith('key:') ? { key: target.slice(4) } : { field: target }),
       values: e.values.filter((v) => v !== ''), ...(e.anchor ? { anchor: e.anchor } : {}),
     }))
-    if (edits.length > 0 || cover) out.tracks.push({ id: t.id, revision: t.revision, edits })
+    const art = trackCovers[t.id]
+    if (edits.length > 0 || cover || art) {
+      const row: SaveBody['tracks'][number] = { id: t.id, revision: t.revision, edits }
+      if (art) row.cover = art.delete ? { delete: true } : { upload: art.upload }
+      out.tracks.push(row)
+    }
   }
   return out
 }
@@ -169,24 +175,24 @@ const releaseId = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
 export const pastedRelease = (value: string) => releaseId.exec(value)?.[0].toLowerCase() ?? null
 export const tagKey = (typed: string) => typed.trim().toUpperCase()
 export const isGuide = (kind: string) => kind === 'no_releasedate' || kind.startsWith('guide_')
-export const wasText = (w?: { values: string[]; mixed?: boolean } | null) => (!w ? '' : w.mixed ? 'Was mixed' : w.values.length ? `Was ${w.values.join(', ')}` : 'Was empty')
+export const wasText = (w?: { values: string[]; mixed?: boolean } | null) => (!w ? '' : w.mixed ? tr('Was mixed') : w.values.length ? tr('Was {0}', w.values.join(', ')) : tr('Was empty'))
 
 const issuesMeta: Record<string, [string, (n: string) => string]> = {
-  missing_tag: ['Missing required tag', (n) => `A track has no ${n}, so Navidrome shows a placeholder.`],
-  split_album: ['Split album', () => 'Two albums in this folder share a name, and Navidrome shows them apart.'],
-  values_differ: ['Values differ across tracks', (n) => `${n} differ across the tracks.`],
-  tags_disagree: ['Tags disagree', (n) => `Two tags feed ${n} with different values.`],
-  reissue_year: ['Navidrome shows a reissue year', () => 'Navidrome shows a year later than the original date. Choose the date you want in the date fields.'],
-  no_releasedate: ['No RELEASEDATE', () => 'The fix adds the tag and keeps the year Navidrome shows.'],
-  various_artists: ['Various Artists without the compilation flag', () => 'The album artist is Various Artists, and a track lacks the flag.'],
-  artist_split: ['Wrong artist split', () => "The MusicBrainz artist IDs don't match the artists Navidrome splits from the tags."],
-  two_releases: ['IDs from two releases', () => 'The tracks hold MusicBrainz IDs of two releases.'],
-  no_cover: ['No cover', () => 'Open the cover to add one.'],
-  bad_cover: ['Damaged cover', () => "ffmpeg can't read it. Repair stages a clean copy."],
-  guide_albumartists: ['No ALBUMARTISTS', () => 'At least one track lacks separate album artist names.'],
-  guide_replaygain: ['No ReplayGain', () => 'At least one track has no ReplayGain or R128 track gain.'],
+  missing_tag: ['Missing required tag', (n) => tr('A track has no {0}, so Navidrome shows a placeholder.', n)],
+  split_album: ['Split album', () => tr('Two albums in this folder share a name, and Navidrome shows them apart.')],
+  values_differ: ['Values differ across tracks', (n) => tr('{0} differ across the tracks.', n)],
+  tags_disagree: ['Tags disagree', (n) => tr('Two tags feed {0} with different values.', n)],
+  reissue_year: ['Navidrome shows a reissue year', () => tr('Navidrome shows a year later than the original date. Choose the date you want in the date fields.')],
+  no_releasedate: ['No RELEASEDATE', () => tr('The fix adds the tag and keeps the year Navidrome shows.')],
+  various_artists: ['Various Artists without the compilation flag', () => tr('The album artist is Various Artists, and a track lacks the flag.')],
+  artist_split: ['Wrong artist split', () => tr('The MusicBrainz artist IDs don\'t match the artists Navidrome splits from the tags.')],
+  two_releases: ['IDs from two releases', () => tr('The tracks hold MusicBrainz IDs of two releases.')],
+  no_cover: ['No cover', () => tr('Open the cover to add one.')],
+  bad_cover: ['Damaged cover', () => tr('ffmpeg can\'t read it. Repair stages a clean copy.')],
+  guide_albumartists: ['No ALBUMARTISTS', () => tr('At least one track lacks separate album artist names.')],
+  guide_replaygain: ['No ReplayGain', () => tr('At least one track has no ReplayGain or R128 track gain.')],
 }
-export const issueName = (kind: string) => issuesMeta[kind]?.[0] ?? kind
+export const issueName = (kind: string) => issuesMeta[kind] ? tr(issuesMeta[kind][0]) : kind
 export const issueDetail = (i: LibraryIssue) => { const n = (i.fields ?? []).map(fieldLabel).join(', '); return issuesMeta[i.kind]?.[1](n) ?? n }
 
 const irregularFields: Record<string, string> = {
@@ -198,11 +204,11 @@ const irregularFields: Record<string, string> = {
 }
 export function fieldLabel(field: string): string {
   const main = mainFields.find((f) => f.field === field)?.label ?? irregularFields[field]
-  if (main) return main
-  if (field.startsWith('musicbrainz_') && field.endsWith('id')) return `MusicBrainz ${field.slice(12, -2)} ID`
-  if (field.startsWith('replaygain_')) return `ReplayGain ${field.slice(11).replace(/_/g, ' ')}`
-  if (field.startsWith('r128_')) return `R128 ${field.slice(5).replace(/_/g, ' ')}`
-  if (field.endsWith('sort')) return `${cap(field.slice(0, -4))} sort`
-  if (field.endsWith('total')) return `${cap(field.slice(0, -5))} total`
-  return cap(field.replace(/_/g, ' '))
+  if (main) return tr(main)
+  if (field.startsWith('musicbrainz_') && field.endsWith('id')) return tr('MusicBrainz {0} ID', field.slice(12, -2))
+  if (field.startsWith('replaygain_')) return tr('ReplayGain {0}', field.slice(11).replace(/_/g, ' '))
+  if (field.startsWith('r128_')) return tr('R128 {0}', field.slice(5).replace(/_/g, ' '))
+  if (field.endsWith('sort')) return tr('{0} sort', tr(cap(field.slice(0, -4))))
+  if (field.endsWith('total')) return tr('{0} total', tr(cap(field.slice(0, -5))))
+  return tr(cap(field.replace(/_/g, ' ')))
 }

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
+import LocaleSwitch from './LocaleSwitch.vue'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { sourceLamp, useNow, usePhone } from '../lib/async'
@@ -21,25 +23,25 @@ const route = useRoute(), router = useRouter(), phone = usePhone(), now = useNow
 const events = useEvents(), theme = useTheme(), settings = useSettings(), help = useHelp(), bulk = useBulk(), inbox = useInbox(), upload = useUpload()
 
 const tabs = computed<{ to: string; label: string; icon: IconName }[]>(() => [
-  { to: '/library', label: 'Library', icon: 'library' },
-  ...(inbox.enabled && !phone.value ? [{ to: '/inbox', label: 'Inbox', icon: 'inbox' as IconName }] : []),
-  ...(downloads.enabled ? [{ to: '/search', label: 'Search', icon: 'search' as IconName }, { to: '/downloads', label: 'Downloads', icon: 'download' as IconName }] : []),
-  { to: '/status', label: 'Status', icon: 'status' },
+  { to: '/library', label: tr('Library'), icon: 'library' },
+  ...(inbox.enabled && !phone.value ? [{ to: '/inbox', label: tr('Inbox'), icon: 'inbox' as IconName }] : []),
+  ...(downloads.enabled ? [{ to: '/search', label: tr('Search'), icon: 'search' as IconName }, { to: '/downloads', label: tr('Downloads'), icon: 'download' as IconName }] : []),
+  { to: '/status', label: tr('Status'), icon: 'status' },
 ])
 const isOn = (to: string) => route.path.startsWith(to) || (to === '/library' && phone.value && route.path.startsWith('/inbox'))
 function lampFor(to: string): string {
-  if (to === '/downloads') return downloads.busy ? 'downloads in progress' : ''
+  if (to === '/downloads') return downloads.busy ? tr('downloads in progress') : ''
   if (to === '/status') return status.attention.join(', ')
   const waiting = inbox.waiting
-  return to === '/library' ? [bulk.working ? 'bulk run in progress' : '', upload.active ? 'upload in progress' : '', phone.value ? waiting : ''].filter(Boolean).join(', ') : to === '/inbox' ? waiting : ''
+  return to === '/library' ? [bulk.working ? tr('bulk run in progress') : '', upload.active ? tr('upload in progress') : '', phone.value ? waiting : ''].filter(Boolean).join(', ') : to === '/inbox' ? waiting : ''
 }
 const section = computed(() => tabs.value.find((t) => isOn(t.to))?.to), current = computed(() => downloads.running[0])
 const two = (n: number) => String(n).padStart(2, '0')
-const lastScan = computed(() => { const s = status.scan; return !s?.enabled ? '' : s.scanning ? 'SCANNING' : s.last_scan ? `LAST SCAN ${ago(s.last_scan, now.value).toUpperCase()}` : 'NEVER SCANNED' })
-const checked = computed(() => (status.checkedAt ? `Checked ${Math.max(0, Math.round((now.value - status.checkedAt) / 1000))} s ago` : ''))
+const lastScan = computed(() => { const s = status.scan; return !s?.enabled ? '' : s.scanning ? tr('SCANNING') : s.last_scan ? tr('LAST SCAN {0}', ago(s.last_scan, now.value).toUpperCase()) : tr('NEVER SCANNED') })
+const checked = computed(() => (status.checkedAt ? tr('Checked {0} s ago', Math.max(0, Math.round((now.value - status.checkedAt) / 1000))) : ''))
 const lamps = computed(() => [
-  ...(downloads.enabled ? sources.list.map((s) => ({ id: s.id, cls: sourceLamp(s), title: s.health.ok ? `${s.name} works` : s.health.message || s.name })) : []),
-  ...(status.scan?.enabled ? [{ id: 'navidrome', cls: status.scan.ok ? 'ok' : 'bad', title: status.scan.ok ? 'Navidrome answers' : "Navidrome doesn't answer" }] : []),
+  ...(downloads.enabled ? sources.list.map((s) => ({ id: s.id, cls: sourceLamp(s), title: s.health.ok ? tr('{0} works', s.name) : s.health.message || s.name })) : []),
+  ...(status.scan?.enabled ? [{ id: 'navidrome', cls: status.scan.ok ? 'ok' : 'bad', title: status.scan.ok ? tr('Navidrome answers') : tr('Navidrome doesn\'t answer') }] : []),
 ])
 const lampWords = computed(() => lamps.value.map((l) => l.title).join(', '))
 
@@ -109,21 +111,22 @@ onBeforeUnmount(() => {
   <div class="rs desk" :class="{ day: theme.day, console: !phone, compact: !phone && settings.density === 'compact', 'shell-phone': phone, 'shell-desk': !phone }">
     <header v-if="!phone" class="menubar">
       <RouterLink class="brand" to="/" aria-label="Music Shelf"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-name">Music Shelf</span></RouterLink>
-      <nav class="tabs" aria-label="Main">
+      <nav class="tabs" :aria-label="tr('Main')">
         <RouterLink v-for="t in tabs" :key="t.to" class="mb-item" :class="{ on: isOn(t.to) }" :to="t.to" :aria-current="isOn(t.to) ? 'page' : undefined"><Icon :name="t.icon" />{{ t.label }}<template v-if="lampFor(t.to)"><span class="led" :title="lampFor(t.to)"></span><span class="sr">, {{ lampFor(t.to) }}</span></template></RouterLink>
       </nav>
       <div class="mb-right">
         <RouterLink v-if="section === '/search' && current" class="mb-item now" to="/downloads"><span class="led rec blink"></span><span class="num">{{ two(current.tracks_done) }}/{{ two(current.tracks_total) }}</span> <span class="ell">{{ current.title }}</span></RouterLink>
-        <template v-if="section === '/downloads' && lastScan"><span class="vfd small mb-scan">{{ lastScan }}</span><button type="button" class="key sm" :disabled="status.scan?.scanning" :title="lastScan" @click="status.startScan()"><Icon name="scan" size="s" />Scan now</button></template>
-        <template v-if="section === '/status'"><span class="checked sm">{{ checked }}</span><button type="button" class="key sm" :title="checked || 'Check again'" @click="status.check({ musicbrainz: true })">Check again</button></template>
+        <template v-if="section === '/downloads' && lastScan"><span class="vfd small mb-scan">{{ lastScan }}</span><button type="button" class="key sm" :disabled="status.scan?.scanning" :title="lastScan" @click="status.startScan()"><Icon name="scan" size="s" />{{ tr('Scan now') }}</button></template>
+        <template v-if="section === '/status'"><span class="checked sm">{{ checked }}</span><button type="button" class="key sm" :title="checked || tr('Check again')" @click="status.check({ musicbrainz: true })">{{ tr('Check again') }}</button></template>
         <span v-if="lamps.length" class="leds" role="img" :aria-label="lampWords"><span v-for="l in lamps" :key="l.id" class="led" :class="l.cls" :title="l.title"></span></span>
-        <button type="button" class="key sm icon" aria-label="Help" title="Help" @click="help.sheet = keyPageForRoute(route.name) === 'library' ? 'guide' : 'keys'">?</button>
-        <button type="button" class="key sm icon" :aria-label="theme.day ? 'Switch to Night' : 'Switch to Day'" :title="theme.day ? 'Switch to Night' : 'Switch to Day'" @click="theme.day = !theme.day"><Icon :name="theme.day ? 'moon' : 'sun'" /></button>
+        <LocaleSwitch />
+        <button type="button" class="key sm icon" :aria-label="tr('Help')" :title="tr('Help')" @click="help.sheet = keyPageForRoute(route.name) === 'library' ? 'guide' : 'keys'">?</button>
+        <button type="button" class="key sm icon" :aria-label="theme.day ? tr('Switch to Night') : tr('Switch to Day')" :title="theme.day ? tr('Switch to Night') : tr('Switch to Day')" @click="theme.day = !theme.day"><Icon :name="theme.day ? 'moon' : 'sun'" /></button>
         <span class="vfd num mb-clock">{{ clock(now) }}</span>
       </div>
     </header>
     <slot />
-    <nav v-if="phone" class="dock" aria-label="Main">
+    <nav v-if="phone" class="dock" :aria-label="tr('Main')">
       <RouterLink v-for="t in tabs" :key="t.to" :class="{ on: isOn(t.to) }" :to="t.to" :aria-current="isOn(t.to) ? 'page' : undefined"><Icon :name="t.icon" />{{ t.label }}<template v-if="lampFor(t.to)"><span class="led" :title="lampFor(t.to)"></span><span class="sr">, {{ lampFor(t.to) }}</span></template></RouterLink>
     </nav>
     <HelpModal v-if="!phone" />

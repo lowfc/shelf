@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, ref } from 'vue'
 import type { Format } from '../api/types'
 import { usePopup } from '../lib/async'
@@ -13,12 +14,12 @@ usePopup(ref(true), (t) => !!root.value?.parentElement?.contains(t), (byEsc) => 
 </script>
 
 <template>
-  <div ref="root" class="pop" role="menu" :aria-label="`${source} format`">
-    <div class="pop-h">{{ source }} format</div>
+  <div ref="root" class="pop" role="menu" :aria-label="tr('{0} format', source)">
+    <div class="pop-h">{{ tr('{0} format', source) }}</div>
     <button v-for="f in list" :key="f.id" type="button" role="menuitemradio" :aria-checked="f.id === current" :class="{ hl: f.id === current }" @click="emit('pick', f)">
       <span class="ck"><Icon v-if="f.id === current" name="check" /></span>
       <span class="two"><span class="bold">{{ f.label }}</span><span class="about">{{ f.description }}</span></span>
-      <span class="hint">{{ f.default ? 'Default' : '' }}</span>
+      <span class="hint">{{ f.default ? tr('Default') : '' }}</span>
     </button>
   </div>
 </template>

@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { isTyping, usePhone } from './async'
+import { tr } from './i18n'
 
 export interface KeySpec {
   key: string
@@ -272,7 +273,7 @@ export function pagesGroup(opts: { inbox?: boolean; downloads?: boolean } = {}):
     rows.push(['Downloads', ['P', 'D']])
   }
   rows.push(['Status', ['P', 'T']])
-  rows.push(['Tab by position', ['P', `1 to ${tabCount}`]])
+  rows.push(['Tab by position', ['P', tr('1 to {0}', tabCount)]])
   return g('Pages', ...rows)
 }
 

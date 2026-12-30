@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 import type { Quality, Track } from '../api/types'
 
 export interface Tape { text: string; cls: '' | 'hi' | 'master' | 'atmos' | 'lossy' }
@@ -18,13 +19,13 @@ export function libraryTape(quality: string): Tape {
   if (!m) return { text: quality, cls: quality ? 'lossy' : '' }
   const [, bits, rate] = m
   if (Number(bits) > 16 || Number(rate) > 48) { const text = `Hi-Res ${bits}/${rate}`; return { text, cls: tapeClass(text) } }
-  return { text: bits === '16' && rate === '44.1' ? 'CD 16/44.1' : 'Lossless', cls: '' }
+  return { text: bits === '16' && rate === '44.1' ? 'CD 16/44.1' : tr('Lossless'), cls: '' }
 }
 
 export function words(q?: Quality): string {
   if (!q) return ''
   const codec = (q.codec ?? '').toUpperCase()
-  return q.bit_depth && q.sample_rate ? `${codec} ${q.bit_depth}-bit ${q.sample_rate / 1000} kHz` : (q.badge ?? codec)
+  return q.bit_depth && q.sample_rate ? tr('{0} {1}-bit {2} kHz', codec, q.bit_depth, q.sample_rate / 1000) : (q.badge ?? codec)
 }
 
 export const short = (codec: string, bitDepth: number, sampleRate: number) =>
@@ -32,5 +33,5 @@ export const short = (codec: string, bitDepth: number, sampleRate: number) =>
 
 export function sameQuality(tracks: Track[]): string {
   const first = tracks[0]?.quality?.badge
-  return !first || tracks.some((t) => t.quality?.badge !== first) ? '' : `All ${first}`
+  return !first || tracks.some((t) => t.quality?.badge !== first) ? '' : tr('All {0}', first)
 }

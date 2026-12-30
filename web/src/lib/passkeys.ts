@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 import { accountCall, useAuth, type AuthStatus } from '../stores/auth'
 
 const decode = (v: string) => Uint8Array.from(atob(v.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)).buffer
@@ -13,7 +14,7 @@ export async function addPasskey(name: string) {
   pk.challenge = decode(pk.challenge as unknown as string); pk.user.id = decode(pk.user.id as unknown as string)
   pk.excludeCredentials = pk.excludeCredentials?.map((c) => ({ ...c, id: decode(c.id as unknown as string) }))
   const cred = await navigator.credentials.create({ publicKey: pk }) as PublicKeyCredential | null
-  if (!cred) throw new Error('Passkey registration was canceled')
+  if (!cred) throw new Error(tr('Passkey registration was canceled'))
   await accountCall(`/passkeys/finish?name=${encodeURIComponent(name)}`, serialize(cred))
 }
 export async function passkeyLogin(apply = true, signal?: AbortSignal): Promise<AuthStatus> {
@@ -21,7 +22,7 @@ export async function passkeyLogin(apply = true, signal?: AbortSignal): Promise<
   pk.challenge = decode(pk.challenge as unknown as string)
   pk.allowCredentials = pk.allowCredentials?.map((c) => ({ ...c, id: decode(c.id as unknown as string) }))
   const cred = await navigator.credentials.get({ publicKey: pk, signal }) as PublicKeyCredential | null
-  if (!cred) throw new Error('Passkey sign-in was canceled')
+  if (!cred) throw new Error(tr('Passkey sign-in was canceled'))
   const v = await accountCall<AuthStatus>('/passkey/finish', serialize(cred))
   if (apply) useAuth().signedIn(v)
   return v

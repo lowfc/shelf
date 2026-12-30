@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { useId } from 'vue'
 import { RouterLink } from 'vue-router'
 import { usePhone } from '../lib/async'
@@ -14,13 +15,13 @@ const id = useId()
   <div :class="phone ? 'stack' : 'page'">
     <section class="win detect-err" :class="winClass" :aria-labelledby="id">
       <div class="tb">
-        <RouterLink v-if="phone && backTo" class="wbtn" :to="backTo" aria-label="Back to the library" title="Library"><Icon name="back" /></RouterLink>
+        <RouterLink v-if="phone && backTo" class="wbtn" :to="backTo" :aria-label="tr('Back to the library')" :title="tr('Library')"><Icon name="back" /></RouterLink>
         <h1 :id="id">{{ title }}</h1>
         <span class="stripes"></span>
       </div>
       <div class="pad col g8" role="alert">
         <p class="bad-text">{{ error }}</p>
-        <div class="line g8"><button type="button" class="key sm" :disabled="busy" @click="$emit('retry')">Retry</button></div>
+        <div class="line g8"><button type="button" class="key sm" :disabled="busy" @click="$emit('retry')">{{ tr('Retry') }}</button></div>
       </div>
     </section>
   </div>

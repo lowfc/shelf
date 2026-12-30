@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { ref, useId } from 'vue'
 import { useFocusTrap, vVars } from '../lib/async'
 import Icon from './Icon.vue'
@@ -20,7 +21,7 @@ useFocusTrap(dialog, () => emit('close'), { fallback: closeBtn, initialSelector:
         <h2 v-if="title" :id="tid" class="ell">{{ title }}</h2>
         <span class="stripes"></span>
         <slot name="caps" />
-        <button v-if="closable" ref="closeBtn" type="button" class="wbtn" :aria-label="closeLabel" @click="emit('close')"><Icon name="close" /></button>
+        <button v-if="closable" ref="closeBtn" type="button" class="wbtn" :aria-label="tr(closeLabel)" @click="emit('close')"><Icon name="close" /></button>
       </div>
       <slot />
     </section>

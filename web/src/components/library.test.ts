@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createMemoryHistory } from 'vue-router'
 import App from '../App.vue'
+import { initLocale, setLocale } from '../lib/i18n'
+import { useEditor } from '../stores/editor'
 import type { LibraryAlbum, LibraryAlbumDetail, LibraryChange, LibraryTrack } from '../api/types'
 import { createAppRouter } from '../router'
 import { useLibrary } from '../stores/library'
@@ -1039,7 +1041,7 @@ test('on the phone the History cap sits before Delete and opens the album\'s His
   const { w, router, calls } = await phoneAt('/library/7', phoneRoutes())
   const caps = w.find('[aria-labelledby=la-t] .tb').findAll('button').map((b) => b.text() || b.attributes('aria-label'))
   expect(w.get('[aria-labelledby=la-t] .tb').classes()).toContain('album-tb')
-  expect(caps).toEqual(['Back to the list', 'History', 'Delete', '?'])
+  expect(caps).toEqual(['Back to the list', 'History', 'Delete', 'EN', 'RU', '?'])
   await w.find('[aria-labelledby=la-t] .tb').findAll('button').find((b) => b.text() === 'History')!.trigger('click')
   await flushPromises()
   expect(router.currentRoute.value.fullPath).toBe('/library/7?view=history')
@@ -1639,4 +1641,76 @@ test.each([false, true])('album covers remember the view and open the same edito
   expect(localStorage.getItem('shelf.albumView')).toBe('list')
   expect(w.get(phone ? '.list-phone' : '.lib-list').text()).toContain('Blue')
   w.unmount()
+})
+
+test('the language switch beside Help preserves drafts, song metadata and the current page', async () => {
+  await initLocale()
+  const { w, router } = await at('/library/7', { '/api/library/albums/7': detail({ title: 'Save', artist: 'Delete' }) })
+  try {
+    expect(w.get('.mb-right .locale-switch + button').text()).toBe('?')
+    await w.get('#lf-album').setValue('Artist {0}')
+    await button(w, 'Русский').trigger('click')
+    await vi.waitFor(() => expect(document.documentElement.lang).toBe('ru'))
+    expect(router.currentRoute.value.fullPath).toBe('/library/7')
+    expect(w.get('.tabs').text()).toContain('Медиатека')
+    expect(w.get('.lib-head').text()).toContain('Save')
+    expect(w.get('.lib-head').text()).toContain('Delete')
+    expect(w.get('.lib-tracks').text()).toContain('Все треки (2)')
+    expect(w.get('.lib-save').text()).toContain('Сохранить')
+    expect(w.get('.lib-fields').text()).toContain('Исполнитель альбома')
+    expect((w.get('#lf-album').element as HTMLInputElement).value).toBe('Artist {0}')
+    expect(w.get('input[type="search"], .listing-tools input').attributes('placeholder')).toContain('Альбом')
+    await button(w, 'Справка').trigger('click')
+    expect(w.get('[role=dialog]').text()).toContain('Руководство по тегам')
+    await button(w, 'Закрыть').trigger('click')
+    await button(w, 'English').trigger('click')
+    expect(w.get('.lib-save').text()).toContain('Save')
+    expect(localStorage.getItem('shelf.locale')).toBe('en')
+  } finally { w.unmount(); await setLocale('en') }
+})
+
+test('dropping on the window targets the selected track without starting an album upload or a Save', async () => {
+  const route = '/api/library/covers'
+  const { w, calls } = await at('/library/7', { [route]: { id: 'art', width: 200, height: 200 } })
+  try {
+    await w.get('.lib-tracks .row:not(.all) .lib-open').trigger('click')
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+    const image = new File(['pixels'], 'cover.png', { type: 'image/png' })
+    Object.defineProperty(drop, 'dataTransfer', { value: { files: [image], types: ['Files'] } })
+    w.get('header').element.dispatchEvent(drop)
+    await flushPromises()
+    expect(drop.defaultPrevented).toBe(true)
+    expect(w.get('#dc-t').text()).toBe('Track cover')
+    expect(w.find('.up-body').exists()).toBe(false)
+    expect(calls.filter((c) => c.url === route)).toHaveLength(1)
+    expect(w.get('.art-preview img').attributes('src')).toContain('/covers/art')
+    await button(w, 'Apply to track').trigger('click')
+    await flushPromises()
+    expect(useEditor().trackCovers[1]?.upload).toBe('art')
+    expect(useEditor().cover).toBeNull()
+    await button(w, 'Open the track cover').trigger('click')
+    expect(w.get('.art-preview img').attributes('src')).toContain('/covers/art')
+    expect(w.get('.lib-thumb[aria-pressed=true]').text()).toContain('Staged cover')
+    expect(button(w, 'Save cover alone').attributes('disabled')).toBeUndefined()
+    await button(w, 'Close').trigger('click')
+    expect(w.get('.lib-save').text()).toContain('1 CHANGE')
+    expect(calls.some((c) => c.url.endsWith('/save'))).toBe(false)
+    await w.get('.lib-tracks .all .lib-open').trigger('click')
+    expect(w.get('.lib-cover img').attributes('src')).toContain('/albums/7/cover')
+    await button(w, 'Open the cover').trigger('click')
+    expect(w.get('#dc-t').text()).toBe('Album cover')
+    expect(w.find('.art-preview img[src*="/covers/art"]').exists()).toBe(false)
+  } finally { w.unmount() }
+})
+
+test('an album cover issue always opens the album dialog even while editing one track', async () => {
+  const { w } = await at('/library/7', { '/api/library/albums/7': detail({ issues: [{ kind: 'no_cover' }] }) })
+  try {
+    await w.get('.lib-tracks .row:not(.all) .lib-open').trigger('click')
+    expect(useEditor().trackId).toBe(1)
+    await w.get('.lib-iss button.key').trigger('click')
+    expect(useEditor().trackId).toBeNull()
+    expect(w.get('#dc-t').text()).toBe('Album cover')
+    expect(w.get('.art-options').text()).toContain('No cover')
+  } finally { w.unmount() }
 })

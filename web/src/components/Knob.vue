@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed } from 'vue'
 import { vVars } from '../lib/async'
 
@@ -8,7 +9,7 @@ const vars = computed(() => ({ '--s': `${props.size}px`, '--a': `${props.angle}d
 </script>
 
 <template>
-  <button v-vars="vars" type="button" class="knob" :class="color" :aria-label="label" title="Press to turn" @click="$emit('press')"><i></i></button>
+  <button v-vars="vars" type="button" class="knob" :class="color" :aria-label="label" :title="tr('Press to turn')" @click="$emit('press')"><i></i></button>
 </template>
 
 <style scoped>

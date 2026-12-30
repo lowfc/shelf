@@ -325,7 +325,7 @@ test('a session that ends inside the app shows the edits it kept and the same us
   ended = true
   const editor = useEditor()
   // Genre on two tracks of one album is one edit; a cover on another album is the second.
-  editor.held = { 4: { stage: { 11: { 'field:genre': { values: ['Jazz'] } }, 12: { 'field:genre': { values: ['Jazz'] } } } as never, cover: null }, 9: { stage: {}, cover: { upload: 'c' } } }
+  editor.held = { 4: { trackCovers: {}, stage: { 11: { 'field:genre': { values: ['Jazz'] } }, 12: { 'field:genre': { values: ['Jazz'] } } } as never, cover: null }, 9: { trackCovers: {}, stage: {}, cover: { upload: 'c' } } }
   useAuth().expired(); await flushPromises()
   const dialog = w.find('dialog')
   expect(dialog.find('h1').text()).toBe('Sign in again')

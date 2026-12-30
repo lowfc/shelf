@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed } from 'vue'
 import { useSettings, type NoticeLevel } from '../stores/settings'
 import PartCard from './PartCard.vue'
@@ -13,12 +14,12 @@ const about = computed(() => levels.find((l) => l.id === settings.notices)?.abou
 </script>
 
 <template>
-  <PartCard name="Notices" note="In this browser" :lines="[]">
+  <PartCard :name="tr('Notices')" :note="tr('In this browser')" :lines="[]">
     <div class="col g8 choice">
-      <div class="segk block" role="radiogroup" aria-label="Notices">
-        <button v-for="l in levels" :key="l.id" type="button" role="radio" :aria-checked="settings.notices === l.id" @click="settings.notices = l.id">{{ l.label }}</button>
+      <div class="segk block" role="radiogroup" :aria-label="tr('Notices')">
+        <button v-for="l in levels" :key="l.id" type="button" role="radio" :aria-checked="settings.notices === l.id" @click="settings.notices = l.id">{{ tr(l.label) }}</button>
       </div>
-      <p class="t2 sm">{{ about }}</p>
+      <p class="t2 sm">{{ tr(about ?? '') }}</p>
     </div>
   </PartCard>
 </template>

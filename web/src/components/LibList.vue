@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { actionName, tr } from '../lib/i18n'
+import LocaleSwitch from './LocaleSwitch.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { LibraryAlbum } from '../api/types'
 import { usePhone, usePopup } from '../lib/async'
 import { albumCoverUrl } from '../lib/covers'
-import { count } from '../lib/format'
+import { count, numberText } from '../lib/format'
 import { blurInside, stepList } from '../lib/keys'
 import { libraryTape } from '../lib/quality'
-import { sourceWords } from '../lib/source'
+import { sourceName, sourceWords } from '../lib/source'
 import { isGuide, issueName, releaseTypeName } from '../lib/tags'
 import { useBulk } from '../stores/bulk'
 import { useDownloads } from '../stores/downloads'
@@ -27,25 +29,25 @@ const phone = usePhone(), library = useLibrary(), bulk = useBulk(), downloads = 
 const settings = useSettings()
 const canChooseView = computed(() => phone.value || (props.wide && !bulk.selecting))
 const covers = computed(() => canChooseView.value && settings.covers)
-const viewLabel = computed(() => covers.value ? 'Show album list' : 'Show album covers')
+const viewLabel = computed(() => covers.value ? tr('Show album list') : tr('Show album covers'))
 const showSource = computed(() => !!downloads.enabled || (library.filters?.sources.length ?? 0) > 0 || library.albums.some((a) => !!a.source.id))
 const menu = ref(false), pop = ref<HTMLElement>(), root = ref<HTMLElement>(), searchEl = ref<InstanceType<typeof SearchField>>(), row = ref(library.listCursor), lastOpen = ref(0)
-const sorts: { id: LibrarySort; label: string }[] = [{ id: 'album', label: 'Album' }, { id: 'artist', label: 'Artist' }, { id: 'year', label: 'Year' }, { id: 'added', label: 'Added' }]
+const sorts = computed<{ id: LibrarySort; label: string }[]>(() => [{ id: 'album', label: tr('Album') }, { id: 'artist', label: tr('Artist') }, { id: 'year', label: tr('Year') }, { id: 'added', label: tr('Added') }])
 
 const filterName = computed(() =>
-  library.folder || (library.type ? releaseTypeName(library.type) : library.source === 'none' ? 'No known source' : library.source ? (library.filters?.sources.find((s) => s.id === library.source)?.name ?? library.source) : ({ all: 'All albums', issues: 'Problems', guide: 'Guide suggestions', no_mbid: 'No MusicBrainz ID' }[library.filter] ?? issueName(library.filter))),
+  library.folder || (library.type ? releaseTypeName(library.type) : library.source === 'none' ? tr('No known source') : library.source ? (library.source === 'upload' ? actionName('Upload') : library.filters?.sources.find((s) => s.id === library.source)?.name ?? library.source) : ({ all: tr('All albums'), issues: tr('Problems'), guide: tr('Guide suggestions'), no_mbid: tr('No MusicBrainz ID') }[library.filter] ?? issueName(library.filter))),
 )
 const filterGroups = computed(() => {
   const f = library.filters; if (!f) return []
   const kinds = (g: boolean) => f.kinds.filter((k) => isGuide(k.name) === g && k.albums > 0).map<FilterEntry>((k) => ({ label: issueName(k.name), filter: k.name, count: k.albums }))
   return [
-    { name: 'Show', entries: [{ label: 'All albums', filter: 'all', count: f.albums }, { label: 'Problems', filter: 'issues', count: f.issues }, { label: 'Guide suggestions', filter: 'guide', count: f.guide ?? 0 }] },
-    { name: 'Issues', entries: kinds(false) },
-    { name: 'Guide', entries: kinds(true) },
-    { name: 'MusicBrainz', entries: [{ label: 'No MusicBrainz ID', filter: 'no_mbid', count: f.no_mbid }] },
-    { name: 'Sources', entries: f.sources.length ? [...f.sources.map<FilterEntry>((s) => ({ label: s.name, filter: 'all', source: s.id, count: s.albums })), ...(f.no_source > 0 ? [{ label: 'No known source', filter: 'all', source: 'none', count: f.no_source }] : [])] : [] },
-    { name: 'Release type', entries: f.types.map<FilterEntry>((t) => ({ label: releaseTypeName(t.name), filter: 'all', type: t.name, count: t.albums })) },
-    { name: 'Folders', entries: f.folders.map<FilterEntry>((d) => ({ label: d.name, filter: 'all', folder: d.name, count: d.albums })) },
+    { name: tr('Show'), entries: [{ label: tr('All albums'), filter: 'all', count: f.albums }, { label: tr('Problems'), filter: 'issues', count: f.issues }, { label: tr('Guide suggestions'), filter: 'guide', count: f.guide ?? 0 }] },
+    { name: tr('Issues'), entries: kinds(false) },
+    { name: tr('Guide'), entries: kinds(true) },
+    { name: 'MusicBrainz', entries: [{ label: tr('No MusicBrainz ID'), filter: 'no_mbid', count: f.no_mbid }] },
+    { name: tr('Sources'), entries: f.sources.length ? [...f.sources.map<FilterEntry>((s) => ({ label: sourceName(s), filter: 'all', source: s.id, count: s.albums })), ...(f.no_source > 0 ? [{ label: tr('No known source'), filter: 'all', source: 'none', count: f.no_source }] : [])] : [] },
+    { name: tr('Release type'), entries: f.types.map<FilterEntry>((t) => ({ label: releaseTypeName(t.name), filter: 'all', type: t.name, count: t.albums })) },
+    { name: tr('Folders'), entries: f.folders.map<FilterEntry>((d) => ({ label: d.name, filter: 'all', folder: d.name, count: d.albums })) },
   ].filter((g) => g.entries.length)
 })
 const isOn = (e: FilterEntry) => e.filter === library.filter && (e.folder ?? '') === library.folder && (e.source ?? '') === library.source && (e.type ?? '') === library.type
@@ -54,7 +56,7 @@ usePopup(menu, (t) => !!pop.value?.contains(t) || !!(t as HTMLElement | null)?.c
 
 const firstIndex = computed(() => library.index && !library.index.ready && !library.albums.length)
 const none = computed(() => !library.loading && !library.error && !library.albums.length && !firstIndex.value)
-const noneWords = computed(() => { const q = library.appliedQuery; return q ? (library.filtering ? `Nothing under ${filterName.value} matches "${q}".` : `Nothing matches "${q}".`) : library.filtering ? `Nothing under ${filterName.value}.` : 'The music folder holds no albums.' })
+const noneWords = computed(() => { const q = library.appliedQuery; return q ? (library.filtering ? tr('Nothing under {0} matches "{1}".', filterName.value, q) : tr('Nothing matches "{0}".', q)) : library.filtering ? tr('Nothing under {0}.', filterName.value) : tr('The music folder holds no albums.') })
 
 watch([() => props.current, () => library.albums], () => {
   if (props.current) {
@@ -141,43 +143,44 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" class="win" :class="{ wide }" aria-labelledby="lib-t">
     <div class="tb">
-      <h1 id="lib-t">Library</h1>
+      <h1 id="lib-t">{{ tr('Library') }}</h1>
       <span v-if="!phone && library.total" class="lib-count num">{{ count(library.total, 'album') }}</span>
-      <RouterLink v-if="!phone" class="wbtn txt" to="/library/playlists">Playlists</RouterLink>
+      <RouterLink v-if="!phone" class="wbtn txt" to="/library/playlists">{{ tr('Playlists') }}</RouterLink>
       <span class="stripes"></span>
-      <span v-if="library.index?.indexing" class="led run blink" title="Indexing"></span>
-      <button v-if="phone" type="button" class="wbtn txt srcbtn" :aria-expanded="menu" aria-haspopup="menu" :aria-label="`Filter: ${filterName}`" @click="menu = !menu"><span class="ell name">{{ filterName }}</span><Icon name="chevron" class="chev" /></button>
+      <span v-if="library.index?.indexing" class="led run blink" :title="tr('Indexing')"></span>
+      <button v-if="phone" type="button" class="wbtn txt srcbtn" :aria-expanded="menu" aria-haspopup="menu" :aria-label="tr('Filter: {0}', filterName)" @click="menu = !menu"><span class="ell name">{{ library.filtering ? filterName : tr('All') }}</span><Icon name="chevron" class="chev" /></button>
       <button v-if="canChooseView" type="button" class="wbtn view-toggle" :aria-label="viewLabel" :title="viewLabel" @click="settings.covers = !settings.covers">
         <Icon :name="covers ? 'list' : 'grid'" />
       </button>
+      <LocaleSwitch v-if="phone" />
       <slot name="caps" />
     </div>
     <div class="listing-tools">
       <div class="top">
-        <SearchField ref="searchEl" :model-value="library.query" label="Search the library" placeholder="Album, artist or track" @update:model-value="library.search($event)" @submit="submitSearch" @clear="clearSearch">
+        <SearchField ref="searchEl" :model-value="library.query" :label="tr('Search the library')" :placeholder="tr('Album, artist or track')" @update:model-value="library.search($event)" @submit="submitSearch" @clear="clearSearch">
           <template #after>
-            <RouterLink v-if="phone" class="key tall playlists" to="/library/playlists">Playlists</RouterLink>
-            <button v-else type="button" class="key srcbtn tall" :aria-expanded="menu" aria-haspopup="menu" :aria-label="`Filter: ${filterName}`" @click="menu = !menu"><span class="ell">{{ filterName }}</span><Icon name="chevron" /></button>
+            <RouterLink v-if="phone" class="key tall playlists" to="/library/playlists">{{ tr('Playlists') }}</RouterLink>
+            <button v-else type="button" class="key srcbtn tall" :aria-expanded="menu" aria-haspopup="menu" :aria-label="tr('Filter: {0}', filterName)" @click="menu = !menu"><span class="ell">{{ filterName }}</span><Icon name="chevron" /></button>
           </template>
         </SearchField>
-        <div v-if="menu" ref="pop" class="pop filter-pop" role="menu" aria-label="Filter">
+        <div v-if="menu" ref="pop" class="pop filter-pop" role="menu" :aria-label="tr('Filter')">
           <template v-for="g in filterGroups" :key="g.name">
             <div class="pop-h">{{ g.name }}</div>
             <button v-for="e in g.entries" :key="e.label" type="button" role="menuitemradio" :aria-checked="isOn(e)" :class="{ hl: isOn(e) }" @click="pickFilter(e)">
-              <span class="ck"><Icon v-if="isOn(e)" name="check" /></span><span class="ell">{{ e.label }}</span><span class="hint num">{{ e.count.toLocaleString('en-US') }}</span>
+              <span class="ck"><Icon v-if="isOn(e)" name="check" /></span><span class="ell">{{ e.label }}</span><span class="hint num">{{ numberText(e.count) }}</span>
             </button>
           </template>
         </div>
       </div>
-      <div v-if="library.filter === 'issues'" class="rank t2">Most problems first</div>
-      <Rotary v-else :options="sorts" :model-value="library.sort" label="Sort by" @update:model-value="library.setSort($event)" />
+      <div v-if="library.filter === 'issues'" class="rank t2">{{ tr('Most problems first') }}</div>
+      <Rotary v-else :options="sorts" :model-value="library.sort" :label="tr('Sort by')" @update:model-value="library.setSort($event)" />
     </div>
 
-    <div v-if="firstIndex" class="state"><div class="lcd tight"><div class="line g10"><span class="lcd-big num">{{ library.index?.read ?? 0 }}</span><span class="lcd-l">FILES READ</span></div></div><p class="t2 center">Shelf is reading the music folder for the first time. Albums appear here when it ends.</p></div>
-    <div v-else-if="library.error" class="state"><p class="bad-text">{{ library.error }}</p><button type="button" class="key block" @click="library.load()">Try again</button></div>
-    <div v-else-if="none" class="state"><div class="lcd lcd-state"><div class="lcd-big">NO ALBUMS</div><div v-if="library.filtering" class="lcd-l">FILTER: {{ filterName.toUpperCase() }}</div></div><p class="t2 center">{{ noneWords }}</p><button v-if="library.filtering || library.appliedQuery" type="button" class="key block" @click="library.clear()">Clear filter and search</button><button v-else type="button" class="key sun block" @click="emit('upload')"><Icon name="upload" size="s" />Upload album</button></div>
+    <div v-if="firstIndex" class="state"><div class="lcd tight"><div class="line g10"><span class="lcd-big num">{{ library.index?.read ?? 0 }}</span><span class="lcd-l">{{ tr('FILES READ') }}</span></div></div><p class="t2 center">{{ tr('Shelf is reading the music folder for the first time. Albums appear here when it ends.') }}</p></div>
+    <div v-else-if="library.error" class="state"><p class="bad-text">{{ library.error }}</p><button type="button" class="key block" @click="library.load()">{{ tr('Try again') }}</button></div>
+    <div v-else-if="none" class="state"><div class="lcd lcd-state"><div class="lcd-big">{{ tr('NO ALBUMS') }}</div><div v-if="library.filtering" class="lcd-l">{{ tr('FILTER: {0}', filterName.toUpperCase()) }}</div></div><p class="t2 center">{{ noneWords }}</p><button v-if="library.filtering || library.appliedQuery" type="button" class="key block" @click="library.clear()">{{ tr('Clear filter and search') }}</button><button v-else type="button" class="key sun block" @click="emit('upload')"><Icon name="upload" size="s" />{{ tr('Upload album') }}</button></div>
 
-    <div v-else-if="covers" class="lib-list cover-grid" role="list" aria-label="Albums">
+    <div v-else-if="covers" class="lib-list cover-grid" role="list" :aria-label="tr('Albums')">
       <div v-for="({ a, cover, line, problems }, n) in albumRows" :key="a.id" class="album-tile" :class="{ kc: !phone && n === row }" role="listitem">
         <button type="button" class="lib-open two" :title="[a.title, line].filter(Boolean).join(' · ')" @click="open(a)">
           <Cover :url="cover" :size="220" />
@@ -189,35 +192,35 @@ onBeforeUnmount(() => {
       <ScrollMore v-if="library.hasMore" class="more" :load="library.more" :count="library.albums.length" :busy="library.loading" />
     </div>
 
-    <div v-else-if="phone" class="rows list-phone" role="list" aria-label="Albums">
+    <div v-else-if="phone" class="rows list-phone" role="list" :aria-label="tr('Albums')">
       <div v-for="{ a, tape, cover, line, problems } in albumRows" :key="a.id" class="row lib-prow" role="listitem">
         <Cover :url="cover" :size="62" />
-        <button type="button" class="lib-open two" @click="open(a)"><span class="ttl"><span class="ell">{{ a.title }}</span></span><span class="sub ell">{{ line }} · {{ count(a.tracks, 'track') }}</span><span class="q"><span class="stk" :class="tape.cls">{{ tape.text }}</span><span v-if="a.source.name" class="sub">{{ a.source.name }}</span></span></button>
+        <button type="button" class="lib-open two" @click="open(a)"><span class="ttl"><span class="ell">{{ a.title }}</span></span><span class="sub ell">{{ line }} · {{ count(a.tracks, 'track') }}</span><span class="q"><span class="stk" :class="tape.cls">{{ tape.text }}</span><span v-if="sourceName(a.source)" class="sub">{{ sourceName(a.source) }}</span></span></button>
         <span v-if="problems && library.filter === 'issues'" class="num" role="img" :aria-label="count(problems, 'problem')">{{ problems }}</span>
-        <span v-else-if="problems" class="led iss" role="img" aria-label="Has issues"></span>
+        <span v-else-if="problems" class="led iss" role="img" :aria-label="tr('Has issues')"></span>
       </div>
       <ScrollMore v-if="library.hasMore" class="more" :load="library.more" :count="library.albums.length" :busy="library.loading" />
     </div>
 
-    <div v-else class="lib-list" role="grid" aria-label="Albums">
+    <div v-else class="lib-list" role="grid" :aria-label="tr('Albums')">
       <div v-if="bulk.selecting" class="lib-h top-h">
-        <span class="num">{{ `${bulk.count.toLocaleString('en')} selected` }}</span>
-        <label class="low pick-all"><input class="lib-ck" type="checkbox" :checked="bulk.all" @change="bulk.toggleAll()" />Select all {{ library.total.toLocaleString('en') }}</label>
+        <span class="num">{{ tr('{0} selected', numberText(bulk.count)) }}</span>
+        <label class="low pick-all"><input class="lib-ck" type="checkbox" :checked="bulk.all" @change="bulk.toggleAll()" />{{ tr('Select all {0}', numberText(library.total)) }}</label>
       </div>
       <div class="row thead g-lib" :class="{ pick: bulk.selecting, 'no-src': !showSource }" role="row">
-        <span v-if="bulk.selecting"></span><span role="columnheader"><span class="sr">Cover</span></span><span role="columnheader">Album</span>
-        <span role="columnheader" class="lib-w">Artist</span><span role="columnheader" class="lib-w">Year</span><span role="columnheader" class="r lib-w">Tracks</span>
-        <span role="columnheader">Quality</span><span v-if="showSource" role="columnheader" class="lib-w">Source</span><span role="columnheader"><span class="sr">Issues</span></span>
+        <span v-if="bulk.selecting"></span><span role="columnheader"><span class="sr">{{ tr('Cover') }}</span></span><span role="columnheader">{{ tr('Album') }}</span>
+        <span role="columnheader" class="lib-w">{{ tr('Artist') }}</span><span role="columnheader" class="lib-w">{{ tr('Year') }}</span><span role="columnheader" class="r lib-w">{{ tr('Tracks') }}</span>
+        <span role="columnheader">{{ tr('Quality') }}</span><span v-if="showSource" role="columnheader" class="lib-w">{{ tr('Source') }}</span><span role="columnheader"><span class="sr">{{ tr('Issues') }}</span></span>
       </div>
       <div v-for="({ a, tape, cover, line, problems }, n) in albumRows" :key="a.id" class="row g-lib" :class="{ cur: a.id === current, kc: n === row, pick: bulk.selecting, 'no-src': !showSource }" role="row">
-        <input v-if="bulk.selecting" class="lib-ck" type="checkbox" :checked="bulk.has(a.id)" :aria-label="`Select ${a.title}`" @change="bulk.toggle(a.id)" />
+        <input v-if="bulk.selecting" class="lib-ck" type="checkbox" :checked="bulk.has(a.id)" :aria-label="tr('Select {0}', a.title)" @change="bulk.toggle(a.id)" />
         <Cover :url="cover" :size="46" />
         <button type="button" class="lib-open two" @click="open(a)"><span class="ttl"><span class="ell">{{ a.title }}</span></span><span class="sub ell lib-n">{{ line }}</span></button>
         <span class="sub ell lib-w">{{ a.artist }}</span><span class="t2 num sm lib-w">{{ a.year || '' }}</span><span class="t2 num sm r lib-w">{{ a.tracks }}</span>
-        <span class="lib-q"><span class="stk" :class="tape.cls">{{ tape.text }}</span><span class="sub num lib-n">{{ [a.source.name, count(a.tracks, 'track')].filter(Boolean).join(' · ') }}</span></span>
-        <span v-if="showSource" class="sub ell lib-w lib-src" :title="a.source.id ? sourceWords(a.source) : 'No known source'">{{ a.source.name || '—' }}</span>
+        <span class="lib-q"><span class="stk" :class="tape.cls">{{ tape.text }}</span><span class="sub num lib-n">{{ [sourceName(a.source), count(a.tracks, 'track')].filter(Boolean).join(' · ') }}</span></span>
+        <span v-if="showSource" class="sub ell lib-w lib-src" :title="a.source.id ? sourceWords(a.source) : tr('No known source')">{{ sourceName(a.source) || '—' }}</span>
         <span v-if="problems && library.filter === 'issues'" class="num" role="img" :aria-label="count(problems, 'problem')">{{ problems }}</span>
-        <span v-else-if="problems" class="led iss" role="img" aria-label="Has issues"></span>
+        <span v-else-if="problems" class="led iss" role="img" :aria-label="tr('Has issues')"></span>
       </div>
       <div v-if="library.hasMore" class="more"><ScrollMore :load="library.more" :count="library.albums.length" :busy="library.loading" /></div>
     </div>

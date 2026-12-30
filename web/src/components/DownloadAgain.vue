@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, ref } from 'vue'
 import type { Format } from '../api/types'
 import { defaultFormat } from '../lib/formats'
@@ -13,17 +14,17 @@ const format = computed(() => props.formats.find(f => f.id === picked.value) ?? 
 
 <template>
   <Teleport to=".rs">
-    <Modal title="Download again?" @close="emit('close')">
+    <Modal :title="tr('Download again?')" @close="emit('close')">
       <div class="col pad g12">
         <p class="bold wrap-title">{{ title }}</p>
-        <p>This item is in your library. Choose a format or keep the current selection. The source may skip complete files.</p>
+        <p>{{ tr('This item is in your library. Choose a format or keep the current selection. The source may skip complete files.') }}</p>
         <div v-if="format" class="panel line wrap g12">
           <FormatKnob :model-value="format.id" :formats="formats" @update:model-value="picked = $event" />
           <p class="t2 sm">{{ format.description }}</p>
         </div>
         <div class="line wrap g12">
-          <button type="button" class="key" @click="emit('close')">Cancel</button>
-          <button type="button" class="key sun" @click="emit('confirm', format)">Download again</button>
+          <button type="button" class="key" @click="emit('close')">{{ tr('Cancel') }}</button>
+          <button type="button" class="key sun" @click="emit('confirm', format)">{{ tr('Download again') }}</button>
         </div>
       </div>
     </Modal>

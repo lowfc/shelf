@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { serverMessage } from '../lib/messages'
+import { tr } from '../lib/i18n'
+import LocaleSwitch from './LocaleSwitch.vue'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fieldNote } from '../lib/notes'
@@ -23,7 +26,7 @@ const offers = computed(() => offersFor(editor.suggestions, props.field, editor.
 const notes = computed(() => (editor.suggestions?.notes ?? []).filter((n) => n.field === props.field && (!n.track || n.track === editor.trackId)))
 const choices = computed(() => ('choices' in f.value ? f.value.choices : undefined))
 const list = computed(() => (choices.value ? `pf-${props.field}-choices` : undefined))
-const scopeWords = computed(() => (editor.selected ? `TRACK ${String(editor.selected.track).padStart(2, '0')} ONLY` : `ALL ${editor.readable.length} TRACKS`))
+const scopeWords = computed(() => (editor.selected ? tr('TRACK {0} ONLY', String(editor.selected.track).padStart(2, '0')) : tr('ALL {0} TRACKS', editor.readable.length)))
 const was = computed(() => wasText(view.value.was))
 
 function setAt(i: number, v: string) {
@@ -37,40 +40,41 @@ const removeAt = (i: number) => editor.edit(props.field, view.value.values.filte
 <template>
   <section class="win" aria-labelledby="lf-t">
     <div class="tb">
-      <button type="button" class="wbtn" aria-label="Back to the album" @click="router.push({ query: libraryQuery(route.query, library.appliedQuery) })"><Icon name="back" /></button>
-      <h1 id="lf-t" class="ell">{{ f.label }}</h1>
+      <button type="button" class="wbtn" :aria-label="tr('Back to the album')" @click="router.push({ query: libraryQuery(route.query, library.appliedQuery) })"><Icon name="back" /></button>
+      <h1 id="lf-t" class="ell">{{ tr(f.label) }}</h1>
       <span class="stripes"></span>
-      <button v-if="note" type="button" class="wbtn q" aria-label="Note on this page" :aria-pressed="!!help.note" @click="help.note = help.note ? null : { title: f.label, text: note }">?</button>
+      <LocaleSwitch />
+      <button v-if="note" type="button" class="wbtn q" :aria-label="tr('Note on this page')" :aria-pressed="!!help.note" @click="help.note = help.note ? null : { title: tr(f.label), text: note }">?</button>
     </div>
     <div v-if="editor.album" class="vscroll pf-body">
       <div class="scope"><div class="lcd lib-scope"><span class="lcd-l ell">{{ scopeWords }}</span></div></div>
       <div class="col g8 pad">
-        <label v-if="isLong(view.values)" class="lbl-f">{{ f.label }}<textarea class="lib-ta" :value="view.values[0] ?? ''" :readonly="readOnly" @input="type(0, $event)"></textarea></label>
+        <label v-if="isLong(view.values)" class="lbl-f">{{ tr(f.label) }}<textarea class="lib-ta" :value="view.values[0] ?? ''" :readonly="readOnly" @input="type(0, $event)"></textarea></label>
         <template v-else-if="isGenre">
           <div v-for="(v, i) in rows" :key="i" class="col g4">
-            <label class="lbl-f" :for="`pf-genre-${i}`">{{ rows.length > 1 ? `${f.label} ${i + 1}` : f.label }}</label>
-            <GenreInput :id="`pf-genre-${i}`" :model-value="v" input-class="input" :placeholder="view.mixed ? 'Mixed' : 'Empty'" :readonly="readOnly" :exclude="rows.filter((_, n) => n !== i)" @update:model-value="setAt(i, $event)">
+            <label class="lbl-f" :for="`pf-genre-${i}`">{{ rows.length > 1 ? `${tr(f.label)} ${i + 1}` : tr(f.label) }}</label>
+            <GenreInput :id="`pf-genre-${i}`" :model-value="v" input-class="input" :placeholder="view.mixed ? tr('Mixed') : tr('Empty')" :readonly="readOnly" :exclude="rows.filter((_, n) => n !== i)" @update:model-value="setAt(i, $event)">
               <template v-if="multi && !readOnly && rows.length > 1" #after>
-                <button type="button" class="key sm icon" :aria-label="`Remove ${f.label} value ${i + 1}`" @click="removeAt(i)"><Icon name="close" /></button>
+                <button type="button" class="key sm icon" :aria-label="tr('Remove {0} value {1}', tr(f.label), i + 1)" @click="removeAt(i)"><Icon name="close" /></button>
               </template>
             </GenreInput>
           </div>
         </template>
         <div v-for="(v, i) in rows" v-else :key="i" class="line g8">
-          <label class="lbl-f grow">{{ rows.length > 1 ? `${f.label} ${i + 1}` : f.label }}<input class="input" :value="v" :placeholder="view.mixed ? 'Mixed' : 'Empty'" :list="list" :readonly="readOnly" @input="type(i, $event)" /></label>
-          <button v-if="multi && !readOnly && rows.length > 1" type="button" class="key sm icon rm" :aria-label="`Remove ${f.label} value ${i + 1}`" @click="removeAt(i)"><Icon name="close" /></button>
+          <label class="lbl-f grow">{{ rows.length > 1 ? `${tr(f.label)} ${i + 1}` : tr(f.label) }}<input class="input" :value="v" :placeholder="view.mixed ? tr('Mixed') : tr('Empty')" :list="list" :readonly="readOnly" @input="type(i, $event)" /></label>
+          <button v-if="multi && !readOnly && rows.length > 1" type="button" class="key sm icon rm" :aria-label="tr('Remove {0} value {1}', tr(f.label), i + 1)" @click="removeAt(i)"><Icon name="close" /></button>
         </div>
         <datalist v-if="list" :id="list"><option v-for="c in choices" :key="c" :value="c" /></datalist>
         <span v-if="was" class="lf-was">{{ was }}</span>
-        <p v-if="readOnly" class="lf-note"><Icon name="note" /><span>Shelf can't change this tag in this file.</span></p>
-        <p v-if="editor.refusedOn(field)" class="lf-note refused" role="alert"><span class="led bad" aria-hidden="true"></span><span>Not saved: {{ editor.refusedOn(field) }}</span></p>
-        <p v-for="n in notes" :key="n.message" class="lf-note"><Icon name="note" /><span>{{ n.message }}</span></p>
+        <p v-if="readOnly" class="lf-note"><Icon name="note" /><span>{{ tr('Shelf can\'t change this tag in this file.') }}</span></p>
+        <p v-if="editor.refusedOn(field)" class="lf-note refused" role="alert"><span class="led bad" aria-hidden="true"></span><span>{{ tr('Not saved: {0}', editor.refusedOn(field)) }}</span></p>
+        <p v-for="n in notes" :key="n.message" class="lf-note"><Icon name="note" /><span>{{ serverMessage(n.message) }}</span></p>
         <span v-if="!readOnly" class="lf-adds">
-          <button v-if="multi && !view.mixed" type="button" class="lf-add" @click="editor.edit(field, [...view.values, ''])"><Icon name="plus" size="s" />Add value</button>
-          <button v-if="view.staged" type="button" class="lf-add" @click="editor.drop(field)"><Icon name="revert" size="s" />Revert</button>
+          <button v-if="multi && !view.mixed" type="button" class="lf-add" @click="editor.edit(field, [...view.values, ''])"><Icon name="plus" size="s" />{{ tr('Add value') }}</button>
+          <button v-if="view.staged" type="button" class="lf-add" @click="editor.drop(field)"><Icon name="revert" size="s" />{{ tr('Revert') }}</button>
         </span>
       </div>
-      <div class="col g8 pad"><LibSugs :offers="offers" :label="f.label" block @use="editor.take($event, multi)" /></div>
+      <div class="col g8 pad"><LibSugs :offers="offers" :label="tr(f.label)" block @use="editor.take($event, multi)" /></div>
     </div>
   </section>
 </template>

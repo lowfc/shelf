@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { errorText } from '../api/client'
 import { useFocusTrap, useNow, usePhone } from '../lib/async'
@@ -47,41 +48,41 @@ onBeforeUnmount(() => { clearInterval(timer); password.value = '' })
 
 <template>
   <div :class="phone ? 'stack' : 'scrim'">
-    <section ref="dialogEl" class="win" :class="{ 'dlg sign-dlg': !phone }" role="dialog" aria-modal="true" aria-label="Apple Music sign-in">
+    <section ref="dialogEl" class="win" :class="{ 'dlg sign-dlg': !phone }" role="dialog" aria-modal="true" :aria-label="tr('Apple Music sign-in')">
       <div class="tb">
-        <button v-if="phone" type="button" class="wbtn" aria-label="Back to Status" @click="close"><Icon name="back" /></button>
-        <h2 class="ell">Apple Music sign-in</h2><span class="stripes"></span>
-        <button v-if="!phone" type="button" class="wbtn" aria-label="Close" @click="close"><Icon name="close" /></button>
+        <button v-if="phone" type="button" class="wbtn" :aria-label="tr('Back to Status')" @click="close"><Icon name="back" /></button>
+        <h2 class="ell">{{ tr('Apple Music sign-in') }}</h2><span class="stripes"></span>
+        <button v-if="!phone" type="button" class="wbtn" :aria-label="tr('Close')" @click="close"><Icon name="close" /></button>
       </div>
       <div class="vscroll body">
         <form v-if="step === 'credentials'" class="col g16" @submit.prevent="signIn">
-          <span class="px t3 small-h">Step 1 of 2</span><h3 class="ask">Sign the wrapper in to an Apple ID</h3>
+          <span class="px t3 small-h">{{ tr('Step 1 of 2') }}</span><h3 class="ask">{{ tr('Sign the wrapper in to an Apple ID') }}</h3>
           <label class="lbl-f">Apple ID<input v-model="username" class="input" type="email" autocomplete="username" required /></label>
-          <label class="lbl-f">Password<input v-model="password" class="input" type="password" autocomplete="current-password" required /></label>
-          <p class="t2 sm">Shelf passes the password to the wrapper and keeps no copy.</p>
+          <label class="lbl-f">{{ tr('Password') }}<input v-model="password" class="input" type="password" autocomplete="current-password" required /></label>
+          <p class="t2 sm">{{ tr('Shelf passes the password to the wrapper and keeps no copy.') }}</p>
           <p v-if="problem" class="bad-text sm" role="alert">{{ problem }}</p>
-          <button type="submit" class="key sun lg block" :disabled="sending || !username || !password">Sign in</button>
+          <button type="submit" class="key sun lg block" :disabled="sending || !username || !password">{{ tr('Sign in') }}</button>
         </form>
-        <div v-else-if="step === 'working'" class="col g12"><div class="lcd lcd-state"><div class="lcd-l line g10"><span class="led run blink"></span>SIGNING IN</div></div><p class="t2 center">Apple is checking the Apple ID.</p></div>
+        <div v-else-if="step === 'working'" class="col g12"><div class="lcd lcd-state"><div class="lcd-l line g10"><span class="led run blink"></span>{{ tr('SIGNING IN') }}</div></div><p class="t2 center">{{ tr('Apple is checking the Apple ID.') }}</p></div>
         <form v-else-if="step === 'code'" class="col g16" @submit.prevent="confirm">
-          <span class="px t3 small-h">Step 2 of 2</span><h3 class="ask">Enter the code sent to your Apple devices</h3>
-          <fieldset class="plain-set"><legend class="sr">Six-digit code</legend><div class="digits"><input v-for="(d, i) in digits" :key="i" ref="boxes" class="digit" inputmode="numeric" :autocomplete="i === 0 ? 'one-time-code' : 'off'" :aria-label="`Digit ${i + 1}`" :value="d" @input="typed(i, $event)" @paste="pasted(i, $event)" @keydown="back(i, $event)" /></div></fieldset>
-          <div class="line g12"><span class="vfd num">{{ countdown }}</span><Meter v-if="!phone" class="grow" :done="Math.ceil(left / 6)" :failed="0" :total="10" :running="false" :label="`${left} of 60 seconds left`" /><span v-else class="t2 sm">left to enter the code</span></div>
-          <p class="t2 sm">Pasting the whole code into the first box fills all six.</p>
+          <span class="px t3 small-h">{{ tr('Step 2 of 2') }}</span><h3 class="ask">{{ tr('Enter the code sent to your Apple devices') }}</h3>
+          <fieldset class="plain-set"><legend class="sr">{{ tr('Six-digit code') }}</legend><div class="digits"><input v-for="(d, i) in digits" :key="i" ref="boxes" class="digit" inputmode="numeric" :autocomplete="i === 0 ? 'one-time-code' : 'off'" :aria-label="tr('Digit {0}', i + 1)" :value="d" @input="typed(i, $event)" @paste="pasted(i, $event)" @keydown="back(i, $event)" /></div></fieldset>
+          <div class="line g12"><span class="vfd num">{{ countdown }}</span><Meter v-if="!phone" class="grow" :done="Math.ceil(left / 6)" :failed="0" :total="10" :running="false" :label="tr('{0} of 60 seconds left', left)" /><span v-else class="t2 sm">{{ tr('left to enter the code') }}</span></div>
+          <p class="t2 sm">{{ tr('Pasting the whole code into the first box fills all six.') }}</p>
           <p v-if="problem" class="bad-text sm" role="alert">{{ problem }}</p>
-          <button type="submit" class="key sun lg block" :disabled="sending || code.length !== 6">Confirm</button>
-          <button type="button" class="key flat block" @click="again">Send a new code</button>
+          <button type="submit" class="key sun lg block" :disabled="sending || code.length !== 6">{{ tr('Confirm') }}</button>
+          <button type="button" class="key flat block" @click="again">{{ tr('Send a new code') }}</button>
         </form>
         <div v-else-if="step === 'done'" class="col g16">
-          <div class="lcd lcd-state"><div class="lcd-big">SIGNED IN</div><div class="lcd-l">STOREFRONT {{ storefront }}</div></div>
-          <p class="center bold">Signed in, storefront {{ storefront }}</p><p class="t2 sm center">Apple Music can search and download again.</p>
-          <button type="button" class="key sun block" @click="emit('close')">Done</button>
+          <div class="lcd lcd-state"><div class="lcd-big">{{ tr('SIGNED IN') }}</div><div class="lcd-l">{{ tr('STOREFRONT {0}', storefront) }}</div></div>
+          <p class="center bold">{{ tr('Signed in, storefront {0}', storefront) }}</p><p class="t2 sm center">{{ tr('Apple Music can search and download again.') }}</p>
+          <button type="button" class="key sun block" @click="emit('close')">{{ tr('Done') }}</button>
         </div>
         <div v-else class="col g12">
-          <div class="lcd lcd-state"><div class="lcd-big" :class="{ num: step === 'timeout' }">{{ step === 'timeout' ? '0:00' : 'ERROR' }}</div><div class="lcd-l">{{ step === 'timeout' ? 'CODE TIMED OUT' : 'SIGN-IN FAILED' }}</div></div>
-          <template v-if="step === 'timeout'"><p class="center bold">The code wasn't entered in time. Try again.</p><p class="t2 sm center">The wrapper waits 60 seconds for the code.</p></template>
+          <div class="lcd lcd-state"><div class="lcd-big" :class="{ num: step === 'timeout' }">{{ step === 'timeout' ? '0:00' : tr('ERROR') }}</div><div class="lcd-l">{{ step === 'timeout' ? tr('CODE TIMED OUT') : tr('SIGN-IN FAILED') }}</div></div>
+          <template v-if="step === 'timeout'"><p class="center bold">{{ tr('The code wasn\'t entered in time. Try again.') }}</p><p class="t2 sm center">{{ tr('The wrapper waits 60 seconds for the code.') }}</p></template>
           <div v-else class="term">{{ failure }}</div>
-          <div class="line g12"><button type="button" class="key grow" @click="emit('close')">Close</button><button type="button" class="key sun grow" @click="tryAgain">Try again</button></div>
+          <div class="line g12"><button type="button" class="key grow" @click="emit('close')">{{ tr('Close') }}</button><button type="button" class="key sun grow" @click="tryAgain">{{ tr('Try again') }}</button></div>
         </div>
       </div>
     </section>

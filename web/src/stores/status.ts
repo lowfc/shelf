@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError, get, post } from '../api/client'
@@ -56,11 +57,11 @@ export const useStatus = defineStore('status', () => {
     const out: string[] = []
     if (useDownloads().enabled) {
       const s = useSources()
-      out.push(...s.failing.map((x) => x.health.message || `${x.name} doesn't work`))
-      if (s.noneReady && !out.length) out.push('No source is ready')
-      if (telegram.value?.enabled && !telegram.value.connected) out.push("The Telegram bot isn't connected")
+      out.push(...s.failing.map((x) => x.health.message || tr('{0} doesn\'t work', x.name)))
+      if (s.noneReady && !out.length) out.push(tr('No source is ready'))
+      if (telegram.value?.enabled && !telegram.value.connected) out.push(tr('The Telegram bot isn\'t connected'))
     }
-    if (scan.value?.enabled && !scan.value.ok) out.push("Navidrome doesn't answer")
+    if (scan.value?.enabled && !scan.value.ok) out.push(tr('Navidrome doesn\'t answer'))
     return out
   })
 

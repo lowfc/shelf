@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Format, ItemStatus, Quality, Ref } from '../api/types'
@@ -29,22 +30,22 @@ async function go(format?: Format, force = false) {
 
 <template>
   <template v-if="live?.state === 'in_library'">
-    <button type="button" class="key" :class="layout === 'wide' ? 'sm block' : ['icon', iconClass]" :disabled="busy" :aria-label="`Download again or change format for ${title}. In library`" title="In library. Download again or change format" @click="asking = true">
-      <Icon v-if="layout !== 'wide'" name="check" :size="layout === 'phone' ? 'l' : 's'" /><template v-if="layout === 'wide'">Download again</template>
+    <button type="button" class="key" :class="layout === 'wide' ? 'sm block' : ['icon', iconClass]" :disabled="busy" :aria-label="tr('Download again or change format for {0}. In library', title)" :title="tr('In library. Download again or change format')" @click="asking = true">
+      <Icon v-if="layout !== 'wide'" name="check" :size="layout === 'phone' ? 'l' : 's'" /><template v-if="layout === 'wide'">{{ tr('Download again') }}</template>
     </button>
     <DownloadAgain v-if="asking" :title="title" :formats="formats" @close="asking = false" @confirm="go($event, true)" />
   </template>
-  <RouterLink v-else-if="live?.state === 'running'" class="key icon px" :class="iconClass" :to="`/downloads/${live.download_id}`" :aria-label="`Downloading, ${percent(live)} percent. Open the download`">{{ percent(live) }}%</RouterLink>
-  <RouterLink v-else-if="live?.state === 'queued'" class="key icon" :class="iconClass" :to="`/downloads/${live.download_id}`" aria-label="Queued. Open the download"><Icon name="clock" /></RouterLink>
-  <button v-else-if="layout === 'phone'" type="button" class="key sun icon big" :disabled="busy" :aria-label="`Download ${title} in ${fallback?.label ?? ''}`" :title="`Download ${title} in ${fallback?.label ?? ''}`" @click="go()">
+  <RouterLink v-else-if="live?.state === 'running'" class="key icon px" :class="iconClass" :to="`/downloads/${live.download_id}`" :aria-label="tr('Downloading, {0} percent. Open the download', percent(live))">{{ percent(live) }}%</RouterLink>
+  <RouterLink v-else-if="live?.state === 'queued'" class="key icon" :class="iconClass" :to="`/downloads/${live.download_id}`" :aria-label="tr('Queued. Open the download')"><Icon name="clock" /></RouterLink>
+  <button v-else-if="layout === 'phone'" type="button" class="key sun icon big" :disabled="busy" :aria-label="tr('Download {0} in {1}', title, fallback?.label ?? '')" :title="tr('Download {0} in {1}', title, fallback?.label ?? '')" @click="go()">
     <Icon :name="live ? 'retry' : 'download'" size="l" />
   </button>
   <span v-else-if="layout === 'wide'" class="split block">
-    <button type="button" class="key sm" :disabled="busy" :aria-label="`Download ${title}`" @click="go()"><Icon name="download" size="s" />{{ live ? 'Retry' : 'Download' }}</button>
-    <button type="button" class="key sm" aria-label="Choose format" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu"><Icon name="chevron" size="s" /></button>
+    <button type="button" class="key sm" :disabled="busy" :aria-label="tr('Download {0}', title)" @click="go()"><Icon name="download" size="s" />{{ live ? tr('Retry') : tr('Download') }}</button>
+    <button type="button" class="key sm" :aria-label="tr('Choose format')" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu"><Icon name="chevron" size="s" /></button>
     <FormatMenu v-if="menu" :formats="formats" :source="sources.name(itemRef.source)" @pick="go($event)" @close="menu = false" />
   </span>
-  <button v-else type="button" class="key icon" :class="iconClass" :disabled="busy" :aria-label="`Download ${title}`" :title="`Download ${title}`" @click="go()"><Icon :name="live ? 'retry' : 'download'" size="s" /></button>
+  <button v-else type="button" class="key icon" :class="iconClass" :disabled="busy" :aria-label="tr('Download {0}', title)" :title="tr('Download {0}', title)" @click="go()"><Icon :name="live ? 'retry' : 'download'" size="s" /></button>
 </template>
 
 <style scoped>

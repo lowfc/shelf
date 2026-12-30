@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef, watch } from 'vue'
 import { ApiError, errorText, get, post } from '../api/client'
@@ -25,7 +26,7 @@ export const newRule = (): Rule => ({ id: nextId(), field: 'genre', operator: 'i
 export const newGroup = (): Group => ({ id: nextId(), group: 'all', children: [newRule()] })
 const incomplete = (n: Rule | Group): boolean => 'group' in n ? n.children.some(incomplete) : n.value === ''
 const identify = (n: Rule | Group) => { n.id = nextId(); if ('group' in n) n.children.forEach(identify) }
-const suggest = (title: string) => (title.trim().replace(/[\p{Cc}/\\]/gu, '-').replace(/^\.+/, '').trim() || 'New playlist') + '.nsp'
+const suggest = (title: string) => (title.trim().replace(/[\p{Cc}/\\]/gu, '-').replace(/^\.+/, '').trim() || tr('New playlist')) + '.nsp'
 const originalBytes = (raw: string) => Uint8Array.from(atob(raw), c => c.charCodeAt(0))
 
 export const usePlaylists = defineStore('playlists', () => {
@@ -77,7 +78,7 @@ export const usePlaylists = defineStore('playlists', () => {
   function load(file: Playlist, original?: File, copy = false) {
     abort('read')
     const { draft: source, ...meta } = file, value = source ? JSON.parse(JSON.stringify(source)) as Draft : undefined
-    const visibility = value && !meta.id ? (value.public === true ? 'Public' : value.public === false ? 'Private' : 'Unspecified') : ''
+    const visibility = value && !meta.id ? (value.public === true ? tr('Public') : value.public === false ? tr('Private') : tr('Unspecified')) : ''
     if (value) { identify(value.root); if (!meta.id) value.public = false }
     const filename = meta.filename || suggest(value?.name ?? ''), originalText = meta.original_base64 !== undefined ? decoder.decode(originalBytes(meta.original_base64)) : undefined
     session.value = { file: markRaw(meta), filename, draft: value, original: original && markRaw(original), originalText, initialDraft: value ? JSON.stringify(value) : '', initialFilename: filename, visibility, conflict: '', suggested: !meta.filename }
@@ -94,7 +95,7 @@ export const usePlaylists = defineStore('playlists', () => {
     try {
       const file = await get<Playlist>(`${endpoint}/${encodeURIComponent(id)}`, signal)
       if (signal.aborted) return
-      if (beforeDraft !== draftJson.value || beforeName !== session.value?.filename) readerError.value = 'Draft changed during reload. Your changes are still here.'
+      if (beforeDraft !== draftJson.value || beforeName !== session.value?.filename) readerError.value = tr('Draft changed during reload. Your changes are still here.')
       else {
         load(file)
         const { filename, name, status, message, summary } = file
@@ -108,7 +109,7 @@ export const usePlaylists = defineStore('playlists', () => {
     } catch (e) { if (!signal.aborted) readerError.value = errorText(e) }
   }
   async function importFile(file: File) {
-    if (file.size > 102400) throw new Error('File exceeds 100 KiB.')
+    if (file.size > 102400) throw new Error(tr('File exceeds 100 KiB.'))
     const bytes = new Uint8Array(await file.arrayBuffer()); let binary = ''
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
     return { ...await post<Playlist>(`${endpoint}/preview`, { original_base64: btoa(binary) }), filename: /\.nsp$/i.test(file.name) ? file.name : suggest(file.name) }
@@ -120,7 +121,7 @@ export const usePlaylists = defineStore('playlists', () => {
   function failed(e: unknown) {
     const body = e instanceof ApiError ? e.body as { reason?: string; errors?: Problem[] } | undefined : undefined, r = body?.reason
     let next: Problem = body?.errors?.[0] ?? { message: errorText(e), field: r === 'exists' ? 'filename' : undefined }
-    if (r === 'conflict' || r === 'missing') { if (session.value?.file.id) session.value.conflict = r; else next = { field: 'filename', message: 'The playlist folder changed. Check the filename and try saving again.' } }
+    if (r === 'conflict' || r === 'missing') { if (session.value?.file.id) session.value.conflict = r; else next = { field: 'filename', message: tr('The playlist folder changed. Check the filename and try saving again.') } }
     return next
   }
   async function preview() {
@@ -148,8 +149,8 @@ export const usePlaylists = defineStore('playlists', () => {
     try {
       const file = await post<Playlist>(s.file.id ? `${endpoint}/${s.file.id}/save` : endpoint, s.file.id ? { revision: s.file.revision, draft: s.draft } : { filename: s.filename, draft: s.draft })
       load(file); active.value = file.id
-      if (file.scan !== 'unchanged') notice.value = { file: file.filename, warning: file.warning ?? '', scan: file.scan === 'queue_failed' ? 'failed' : undefined, text: 'File saved. ' + (file.scan === 'queue_failed' ? 'Could not queue a scan.' : file.scan === 'queued' ? 'Scan queued.' : 'Scan in Navidrome to import it.') }
-      else if (!retry.value) notice.value = { file: file.filename, text: 'No changes to save.', warning: '' }
+      if (file.scan !== 'unchanged') notice.value = { file: file.filename, warning: file.warning ?? '', scan: file.scan === 'queue_failed' ? 'failed' : undefined, text: tr('File saved. ') + (file.scan === 'queue_failed' ? tr('Could not queue a scan.') : file.scan === 'queued' ? tr('Scan queued.') : tr('Scan in Navidrome to import it.')) }
+      else if (!retry.value) notice.value = { file: file.filename, text: tr('No changes to save.'), warning: '' }
       void list(); return true
     } catch (e) {
       saveProblem.value = failed(e)
@@ -161,9 +162,9 @@ export const usePlaylists = defineStore('playlists', () => {
   async function retryScan() {
     const cur = notice.value; if (busy.value || !retry.value || !cur) return
     const set = (scan: Notice['scan'], text: string) => { notice.value = { ...(notice.value ?? cur), scan, text } }
-    set('pending', 'Requesting scan…')
-    try { await post('/api/library/scan'); set('queued', 'Scan queued.') }
-    catch (e) { set('failed', 'File saved. Could not queue a scan. ' + errorText(e)) }
+    set('pending', tr('Requesting scan…'))
+    try { await post('/api/library/scan'); set('queued', tr('Scan queued.')) }
+    catch (e) { set('failed', tr('File saved. Could not queue a scan. ') + errorText(e)) }
   }
   function exportFile() {
     const s = session.value; if (!s) return

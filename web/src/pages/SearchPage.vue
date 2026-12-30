@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Item, Kind, Ref, SearchType } from '../api/types'
@@ -81,7 +82,7 @@ onMounted(() => { if (downloads.enabled === null) void downloads.detect() })
 </script>
 
 <template>
-  <DetectError v-if="downloads.enabled === null && downloads.detectError" title="Search" :error="downloads.detectError" :busy="downloads.detecting" back-to="/library" @retry="retryDetect" />
+  <DetectError v-if="downloads.enabled === null && downloads.detectError" :title="tr('Search')" :error="downloads.detectError" :busy="downloads.detecting" back-to="/library" @retry="retryDetect" />
   <template v-else-if="downloads.enabled">
     <div v-if="phone" class="stack">
       <ItemPanel v-if="openRef" :item-ref="openRef" @close="closePanel" @open="open" />
@@ -94,12 +95,12 @@ onMounted(() => { if (downloads.enabled === null) void downloads.detect() })
         <NoticeSlot />
         <ItemPanel v-if="openRef" :item-ref="openRef" @close="closePanel" @open="open" />
         <template v-else>
-          <section v-if="downloads.running.length" class="win dl-now" aria-label="Current download">
-            <div class="tb"><h2>Current download</h2><span class="stripes"></span></div>
+          <section v-if="downloads.running.length" class="win dl-now" :aria-label="tr('Current download')">
+            <div class="tb"><h2>{{ tr('Current download') }}</h2><span class="stripes"></span></div>
             <div class="vscroll col g12 pad"><DownloadDeck v-for="d in downloads.running" :key="d.id" :download="d" /></div>
           </section>
-          <section v-if="downloads.queued.length" class="win dl-queue" aria-label="Queue">
-            <div class="tb"><h2>Queue · {{ downloads.queued.length }}</h2><span class="stripes"></span></div>
+          <section v-if="downloads.queued.length" class="win dl-queue" :aria-label="tr('Queue')">
+            <div class="tb"><h2>{{ tr('Queue · {0}', downloads.queued.length) }}</h2><span class="stripes"></span></div>
             <div class="vscroll pad"><QueueShelf /></div>
           </section>
         </template>

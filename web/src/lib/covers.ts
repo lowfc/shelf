@@ -21,7 +21,7 @@ export function coverUrl(url: string | undefined, px: number, ratio = window.dev
     const fit = qobuzSizes.find((s) => s >= want) ?? 600
     return url.replace(/_(\d+|max|org)\.jpg$/, `_${fit}.jpg`)
   }
-  if (/^\/api\/library\/(albums\/\d+\/cover|covers\/[^/?]+)(\?|$)/.test(url) && !/[?&]size=/.test(url)) {
+  if (/^\/api\/library\/((albums|tracks)\/\d+\/cover|covers\/[^/?]+)(\?|$)/.test(url) && !/[?&]size=/.test(url)) {
     const fit = shelfSizes.find((s) => s >= want) ?? 1024
     const sep = url.includes('?') ? '&' : '?'
     return `${url}${sep}size=${fit}`

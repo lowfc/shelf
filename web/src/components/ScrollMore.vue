@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps<{ load: () => unknown; count: number; busy?: boolean }>()
@@ -34,8 +35,8 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <div ref="el" class="scroll-more">
-    <button v-if="stalled" type="button" class="key block" :disabled="reading || busy" @click="again">Load more</button>
-    <p v-else-if="reading || busy" class="t3 sm center" role="status">Loading more...</p>
+    <button v-if="stalled" type="button" class="key block" :disabled="reading || busy" @click="again">{{ tr('Load more') }}</button>
+    <p v-else-if="reading || busy" class="t3 sm center" role="status">{{ tr('Loading more...') }}</p>
   </div>
 </template>
 

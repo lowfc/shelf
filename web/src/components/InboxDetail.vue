@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
+import LocaleSwitch from './LocaleSwitch.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import type { Acceptance, Evidence } from '../api/agents'
@@ -67,7 +69,7 @@ const ops = computed(() => (d.value ? ordered(d.value.current.ops).filter((o) =>
 const hidden = computed(() => (d.value ? d.value.current.ops.filter((o) => held(d.value!, o.id)).length : 0))
 const name = (id: string) => opName(d.value?.current.ops ?? [], id, d.value?.ops)
 const superseded = computed(() => d.value?.ops.filter((o) => !d.value!.current.ops.some((c) => c.id === o.id)) ?? [])
-const groups = computed(() => Object.entries(fieldGroups).flatMap(([id, label]) => { const m = ops.value.filter((op) => fieldGroup(op) === id); return m.length ? [{ id: id as keyof typeof fieldGroups, label, ops: m }] : [] }))
+const groups = computed(() => Object.entries(fieldGroups).flatMap(([id, label]) => { const m = ops.value.filter((op) => fieldGroup(op) === id); return m.length ? [{ id: id as keyof typeof fieldGroups, label: tr(label), ops: m }] : [] }))
 const eligible = computed(() => ops.value.filter((op) => d.value && selectable(d.value, op.id)))
 const anyFolded = computed(() => groups.value.some((g) => folded.value[g.id]))
 const foldAll = () => (folded.value = Object.fromEntries(groups.value.map((g) => [g.id, !anyFolded.value])))
@@ -81,8 +83,8 @@ async function reveal(id: string) {
 }
 
 const byLine = computed(() => (d.value ? `${d.value.connection.name}${head.value ? ` · ${ago(head.value.created_at, now.value)}` : ''} · ` : ''))
-const editedBy = computed(() => (head.value && head.value.author !== d.value?.connection.name ? `, edited by ${head.value.author}` : ''))
-const toggleNote = () => (help.note = help.note ? null : { title: 'Review', text: reviewNote(d.value?.current.confidence, ops.value.some((op) => op.requires?.length)) })
+const editedBy = computed(() => (head.value && head.value.author !== d.value?.connection.name ? tr(', edited by {0}', head.value.author) : ''))
+const toggleNote = () => (help.note = help.note ? null : { title: tr('Review'), text: reviewNote(d.value?.current.confidence, ops.value.some((op) => op.requires?.length)) })
 
 const partialAcceptance = (a: Acceptance) => !!a.preview && !a.via_save && a.outcome.state === 'partial'
 const hasStoredPreview = (a: Acceptance) => !!a.preview && (a.via_save || a.outcome.state === 'done' || a.outcome.state === 'partial')
@@ -90,8 +92,8 @@ const records = computed(() => d.value?.acceptances.filter((a) => hasStoredPrevi
 const activeFileChoice = computed(() => (inbox.reviewRequired ? 'planned' : fileChoice.value ?? (eligible.value.length || !records.value.length ? 'planned' : records.value[0]!.id)))
 const record = computed(() => d.value?.acceptances.find((a) => a.id === activeFileChoice.value))
 const filePreview = computed(() => (record.value ? (hasStoredPreview(record.value) ? record.value.preview : null) : inbox.preview))
-const filesTitle = computed(() => (!record.value ? 'What Accept would write' : record.value.via_save ? 'Proposal fields written by Save' : partialAcceptance(record.value) ? 'Planned for this acceptance' : 'What Accept wrote'))
-const filesNote = computed(() => (record.value ? `Revision ${record.value.revision} · ${ago(record.value.created_at, now.value)}` : `Saved revision ${d.value?.head}`))
+const filesTitle = computed(() => (!record.value ? tr('What Accept would write') : record.value.via_save ? tr('Proposal fields written by Save') : partialAcceptance(record.value) ? tr('Planned for this acceptance') : tr('What Accept wrote')))
+const filesNote = computed(() => (record.value ? tr('Revision {0} · {1}', record.value.revision, ago(record.value.created_at, now.value)) : tr('Saved revision {0}', d.value?.head)))
 const acceptanceEvents = computed(() => new Map(d.value?.events.filter((e) => e.kind === 'accepted').map((e) => [e.acceptance_id ?? Number(e.data?.acceptance_id), e.id])))
 const thread = computed(() => (d.value?.events ?? []).map((event) => ({ event, acceptance: d.value?.acceptances.find((a) => acceptanceEvents.value.get(a.id) === event.id) })))
 const otherAcceptances = computed(() => d.value?.acceptances.filter((a) => !acceptanceEvents.value.has(a.id)) ?? [])
@@ -100,14 +102,14 @@ watch(() => [...inbox.selected].sort().join(','), () => (fileChoice.value = unde
 const cascadeText = computed(() => {
   const c = inbox.cascade; if (!c) return ''
   const moved = c.moved.map(name).join(', '), one = c.moved.length === 1
-  return c.on ? `${name(c.op)} needs ${moved}, so ${one ? 'it' : 'they'} switched on too.` : `${moved} ${one ? 'goes' : 'go'} with ${name(c.op)}, so ${one ? 'it' : 'they'} switched off too.`
+  return c.on ? tr('{0} needs {1}, so {2} switched on too.', name(c.op), moved, tr(one ? 'it' : 'they')) : tr('{0} {1} with {2}, so {3} switched off too.', moved, tr(one ? 'goes' : 'go'), name(c.op), tr(one ? 'it' : 'they'))
 })
 const kinds: Record<string, string> = { suggestion: 'Suggestion', memory: 'Memory', change: 'Change', event: 'Event', note: 'Note', link: 'Link' }
 const tapeValue = (e: Evidence) => e.text || e.url || [
   typeof e.field === 'string' && e.field ? fieldLabel(e.field) : '', typeof e.key === 'string' ? e.key : '', typeof e.anchor === 'string' ? e.anchor : '',
-  typeof e.change === 'number' && e.change > 0 ? `Change ${e.change}` : '', typeof e.event === 'number' && e.event > 0 ? `Event ${e.event}` : '',
-].filter(Boolean).join(' · ') || kinds[e.kind] || e.kind
-const tapeSource = (e: Evidence) => (typeof e.source === 'string' && e.source ? e.source : kinds[e.kind] ?? e.kind)
+  typeof e.change === 'number' && e.change > 0 ? tr('Change {0}', e.change) : '', typeof e.event === 'number' && e.event > 0 ? tr('Event {0}', e.event) : '',
+].filter(Boolean).join(' · ') || tr(kinds[e.kind] ?? e.kind)
+const tapeSource = (e: Evidence) => (typeof e.source === 'string' && e.source ? e.source : tr(kinds[e.kind] ?? e.kind))
 const href = (e: Evidence) => (e.kind === 'link' && typeof e.url === 'string' && /^https?:\/\//i.test(e.url) ? e.url : '')
 
 const askBlocked = computed(() => inbox.replyAsking && !hasPending.value)
@@ -126,102 +128,103 @@ const replyKey = (e: KeyboardEvent) => { if (matchKey(e, { key: 'Enter', mod: tr
 <template>
   <section class="win ib-detail" aria-labelledby="ibd-h">
     <div class="tb">
-      <button v-if="phone" type="button" class="wbtn" aria-label="Back to the inbox" @click="$emit('close')"><Icon name="back" /></button>
-      <h2 id="ibd-h" ref="heading" tabindex="-1" class="ell">{{ d?.album.title ?? 'Proposal' }}</h2><span class="stripes"></span>
-      <RouterLink v-if="albumId" class="wbtn txt" :to="`/library/${albumId}`"><LibTip title="Open album" :note="tip(inboxNotes.openAlbum)">Open album</LibTip></RouterLink>
-      <button v-if="phone && d" type="button" class="wbtn q" aria-label="Note on this page" :aria-pressed="!!help.note" @click="toggleNote">?</button>
-      <button v-if="!phone" type="button" class="wbtn" aria-label="Close the proposal" @click="$emit('close')"><Icon name="close" /></button>
+      <button v-if="phone" type="button" class="wbtn" :aria-label="tr('Back to the inbox')" @click="$emit('close')"><Icon name="back" /></button>
+      <h2 id="ibd-h" ref="heading" tabindex="-1" class="ell">{{ d?.album.title ?? tr('Proposal') }}</h2><span class="stripes"></span>
+      <RouterLink v-if="albumId" class="wbtn txt" :to="`/library/${albumId}`"><LibTip :title="tr('Open album')" :note="tip(tr(inboxNotes.openAlbum))">{{ tr('Open album') }}</LibTip></RouterLink>
+      <LocaleSwitch v-if="phone" />
+      <button v-if="phone && d" type="button" class="wbtn q" :aria-label="tr('Note on this page')" :aria-pressed="!!help.note" @click="toggleNote">?</button>
+      <button v-if="!phone" type="button" class="wbtn" :aria-label="tr('Close the proposal')" @click="$emit('close')"><Icon name="close" /></button>
     </div>
-    <p v-if="inbox.detailLoading && !d" class="t2 pad" role="status">Loading the proposal...</p>
+    <p v-if="inbox.detailLoading && !d" class="t2 pad" role="status">{{ tr('Loading the proposal...') }}</p>
     <div v-if="inbox.detailError" class="pad col g8 ib-detail-err" role="alert">
       <p :class="inbox.detailMissing ? 't2' : 'bad-text'">{{ inbox.detailError }}</p>
-      <div v-if="!inbox.detailMissing" class="line g8"><button type="button" class="key sm" :disabled="inbox.detailRefreshing" @click="inbox.loadDetail()">Retry</button></div>
+      <div v-if="!inbox.detailMissing" class="line g8"><button type="button" class="key sm" :disabled="inbox.detailRefreshing" @click="inbox.loadDetail()">{{ tr('Retry') }}</button></div>
     </div>
     <div v-if="d" ref="body" class="vscroll ib-body" :class="{ 'ib-keep-pinned': keepPinned }" @scroll="onBodyScroll">
       <header class="ib-head pad">
         <Cover :url="cover" :size="phone ? 64 : 84" />
         <div class="col g4 grow">
           <h3 class="ib-title clamp2">{{ d.current.title }}</h3>
-          <p class="t2 sm">{{ byLine }}<LibTip title="Revision" :note="tip(inboxNotes.revision)">revision {{ d.head }}</LibTip>{{ editedBy }}</p>
+          <p class="t2 sm">{{ byLine }}<LibTip :title="tr('Revision')" :note="tip(tr(inboxNotes.revision))">{{ tr('revision {0}', d.head) }}</LibTip>{{ editedBy }}</p>
           <p class="t2 sm mono ell" :title="d.album.folder">{{ d.album.folder }}</p>
           <div v-if="d.state !== 'pending' || d.changes_requested" class="line g8"><span class="pill" :class="stateClass(d.state, d.changes_requested)">{{ stateWord(d) }}</span></div>
         </div>
-        <div v-if="d.current.confidence != null" class="lcd ib-conf" role="img" :aria-label="`Confidence ${d.current.confidence}%`"><span class="lcd-l">SURE</span><span class="lcd-big num"><LibTip title="Confidence" :note="tip(inboxNotes.confidence)">{{ d.current.confidence }}%</LibTip></span></div>
+        <div v-if="d.current.confidence != null" class="lcd ib-conf" role="img" :aria-label="tr('Confidence {0}%', d.current.confidence)"><span class="lcd-l">{{ tr('SURE') }}</span><span class="lcd-big num"><LibTip :title="tr('Confidence')" :note="tip(tr(inboxNotes.confidence))">{{ d.current.confidence }}%</LibTip></span></div>
       </header>
       <div ref="tabBar" class="ib-sec ib-tabs">
-        <div class="segk" :class="{ block: phone }" role="tablist" aria-label="Proposal">
-          <button v-for="(t, i) in tabs" :id="`tab-${t.id}`" :key="t.id" type="button" role="tab" :aria-controls="`panel-${t.id}`" :aria-selected="tab === t.id" :tabindex="tab === t.id ? 0 : -1" @click="chooseTab(t.id)" @keydown="tabKey($event, i)">{{ t.label }}<span v-if="t.id === 'files' && inbox.reviewRequired" class="led stg" role="img" aria-label="Updated preview"></span></button>
+        <div class="segk" :class="{ block: phone }" role="tablist" :aria-label="tr('Proposal')">
+          <button v-for="(t, i) in tabs" :id="`tab-${t.id}`" :key="t.id" type="button" role="tab" :aria-controls="`panel-${t.id}`" :aria-selected="tab === t.id" :tabindex="tab === t.id ? 0 : -1" @click="chooseTab(t.id)" @keydown="tabKey($event, i)">{{ tr(t.label) }}<span v-if="t.id === 'files' && inbox.reviewRequired" class="led stg" role="img" :aria-label="tr('Updated preview')"></span></button>
         </div>
         <div v-if="!phone && tab === 'fields'" class="line g12 sm wrap ib-tools">
-          <span v-if="eligible.length" class="t2">{{ inbox.shown.length }} of {{ eligible.length }} on</span>
-          <button v-if="eligible.length" type="button" class="link sm" @click="inbox.selectAll(true)">All on</button>
-          <button v-if="eligible.length" type="button" class="link sm" @click="inbox.selectAll(false)">All off</button>
-          <button v-if="groups.length" type="button" class="link sm" @click="foldAll">{{ anyFolded ? 'Expand groups' : 'Collapse groups' }}</button>
+          <span v-if="eligible.length" class="t2">{{ tr('{0} of {1} on', inbox.shown.length, eligible.length) }}</span>
+          <button v-if="eligible.length" type="button" class="link sm" @click="inbox.selectAll(true)">{{ tr('All on') }}</button>
+          <button v-if="eligible.length" type="button" class="link sm" @click="inbox.selectAll(false)">{{ tr('All off') }}</button>
+          <button v-if="groups.length" type="button" class="link sm" @click="foldAll">{{ anyFolded ? tr('Expand groups') : tr('Collapse groups') }}</button>
         </div>
       </div>
-      <div v-if="tab !== 'brief'" class="note ib-why ib-why-summary col g8" role="note" aria-label="The agent's explanation">
+      <div v-if="tab !== 'brief'" class="note ib-why ib-why-summary col g8" role="note" :aria-label="tr('The agent\'s explanation')">
         <p class="ib-reason clamp2">{{ d.current.reason }}</p>
-        <p v-if="d.current.uncertainties" class="t2 clamp2"><strong>Not sure</strong> · {{ d.current.uncertainties }}</p>
-        <button type="button" class="link sm ib-self" @click="chooseTab('brief', true)">Read the brief<template v-if="d.current.evidence.length"> and {{ count(d.current.evidence.length, 'evidence item') }}</template></button>
+        <p v-if="d.current.uncertainties" class="t2 clamp2"><strong>{{ tr('Not sure') }}</strong> · {{ d.current.uncertainties }}</p>
+        <button type="button" class="link sm ib-self" @click="chooseTab('brief', true)">{{ tr('Read the brief') }}<template v-if="d.current.evidence.length"> {{ ' ' + tr('and {0}', count(d.current.evidence.length, 'evidence item')) }}</template></button>
       </div>
       <div v-show="tab === 'fields'" id="panel-fields" role="tabpanel" aria-labelledby="tab-fields">
-        <div v-if="phone && eligible.length" class="line g12 sm ib-phone-tools"><span class="t2 grow">{{ inbox.shown.length }} of {{ eligible.length }} on</span><button type="button" class="link sm" @click="inbox.selectAll(true)">All on</button><button type="button" class="link sm" @click="inbox.selectAll(false)">All off</button></div>
+        <div v-if="phone && eligible.length" class="line g12 sm ib-phone-tools"><span class="t2 grow">{{ tr('{0} of {1} on', inbox.shown.length, eligible.length) }}</span><button type="button" class="link sm" @click="inbox.selectAll(true)">{{ tr('All on') }}</button><button type="button" class="link sm" @click="inbox.selectAll(false)">{{ tr('All off') }}</button></div>
         <p v-if="cascadeText" class="t2 sm pad ib-moved" role="status">{{ cascadeText }}</p>
         <InboxGroup v-for="group in groups" :key="group.id" v-bind="group" :phone="phone" :folded="!!folded[group.id]" @fold="folded[group.id] = !folded[group.id]" @reveal="reveal" />
-        <p v-if="hidden" class="t2 sm pad ib-held">{{ hidden === 1 ? '1 field the files already hold is hidden' : `${hidden} fields the files already hold are hidden` }}. <template v-if="eligible.length">Accept marks {{ hidden === 1 ? 'it' : 'them' }} accepted too.</template><template v-else>Nothing left to write; decline {{ hidden === 1 ? 'it' : 'them' }} to close the proposal without writing.</template></p>
+        <p v-if="hidden" class="t2 sm pad ib-held">{{ hidden === 1 ? tr('1 field the files already hold is hidden') : tr('{0} fields the files already hold are hidden', hidden) }}. <template v-if="eligible.length">{{ hidden === 1 ? tr('Accept marks it accepted too.') : tr('Accept marks them accepted too.') }}</template><template v-else>{{ hidden === 1 ? tr('Nothing left to write; decline it to close the proposal without writing.') : tr('Nothing left to write; decline them to close the proposal without writing.') }}</template></p>
         <template v-for="op in d.current.ops" :key="op.id">
           <template v-if="held(d, op.id)">
             <p v-for="peer in d.tag_conflicts?.[op.id]" :key="peer.proposal" class="sm pad ib-peer">
-              <span class="pill partial">Conflict</span> <RouterLink class="link" :to="{ path: `/inbox/${peer.proposal}`, query: filtersToQuery(inbox.filters) }">Proposal {{ peer.proposal }}</RouterLink> suggests a different value for {{ name(op.id) }} on {{ count(peer.tracks, 'track') }}.
+              <span class="pill partial">{{ tr('Conflict') }}</span> <RouterLink class="link" :to="{ path: `/inbox/${peer.proposal}`, query: filtersToQuery(inbox.filters) }">{{ tr('Proposal {0}', peer.proposal) }}</RouterLink> {{ tr('suggests a different value for {0} on {1}.', name(op.id), count(peer.tracks, 'track')) }}
             </p>
           </template>
         </template>
-        <p v-if="superseded.length" class="t2 sm pad ib-superseded">Earlier fields no longer in this revision include {{ superseded.map((o) => name(o.id)).join(', ') }}.</p>
+        <p v-if="superseded.length" class="t2 sm pad ib-superseded">{{ tr('Earlier fields no longer in this revision include {0}.', superseded.map((o) => name(o.id)).join(', ')) }}</p>
       </div>
       <div v-show="tab === 'brief'" id="panel-brief" role="tabpanel" aria-labelledby="tab-brief">
         <div class="pad col g8"><h3 class="ib-title">{{ d.current.title }}</h3><p class="ib-reason">{{ d.current.reason }}</p></div>
-        <p v-if="d.current.uncertainties" class="note ib-why ib-reason"><strong><LibTip title="Not sure" :note="tip(inboxNotes.notSure)">Not sure</LibTip></strong> · {{ d.current.uncertainties }}</p>
+        <p v-if="d.current.uncertainties" class="note ib-why ib-reason"><strong><LibTip :title="tr('Not sure')" :note="tip(tr(inboxNotes.notSure))">{{ tr('Not sure') }}</LibTip></strong> · {{ d.current.uncertainties }}</p>
         <template v-if="d.current.evidence.length">
-          <div class="ib-sec"><h3>Evidence</h3></div>
-          <div class="ib-tapes pad" aria-label="Evidence"><component :is="href(e) ? 'a' : 'span'" v-for="(e, i) in d.current.evidence" :key="i" class="sug" :class="{ tape: !href(e) }" :href="href(e) || undefined" :target="href(e) ? '_blank' : undefined" :rel="href(e) ? 'noopener noreferrer' : undefined"><span class="sug-v"><LibTip title="Evidence" :note="i === 0 ? tip(inboxNotes.evidence) : ''">{{ tapeValue(e) }}</LibTip></span><span class="sug-s">{{ tapeSource(e) }}<span v-if="href(e)" aria-hidden="true"> ↗</span></span></component></div>
+          <div class="ib-sec"><h3>{{ tr('Evidence') }}</h3></div>
+          <div class="ib-tapes pad" :aria-label="tr('Evidence')"><component :is="href(e) ? 'a' : 'span'" v-for="(e, i) in d.current.evidence" :key="i" class="sug" :class="{ tape: !href(e) }" :href="href(e) || undefined" :target="href(e) ? '_blank' : undefined" :rel="href(e) ? 'noopener noreferrer' : undefined"><span class="sug-v"><LibTip :title="tr('Evidence')" :note="i === 0 ? tip(tr(inboxNotes.evidence)) : ''">{{ tapeValue(e) }}</LibTip></span><span class="sug-s">{{ tapeSource(e) }}<span v-if="href(e)" aria-hidden="true"> ↗</span></span></component></div>
         </template>
-        <div class="ib-sec"><h3>About this proposal</h3></div>
+        <div class="ib-sec"><h3>{{ tr('About this proposal') }}</h3></div>
         <dl class="meta pad">
-          <dt>Agent</dt><dd>{{ d.connection.name }}</dd><dt>Revision</dt><dd>{{ d.head }}<template v-if="head"> · {{ ago(head.created_at, now) }}{{ editedBy }}</template></dd>
-          <template v-if="d.current.confidence != null"><dt>Confidence</dt><dd>{{ d.current.confidence }}%</dd></template>
-          <dt>Folder</dt><dd class="mono">{{ d.album.folder }}</dd>
-          <template v-if="d.group"><dt>Group</dt><dd>{{ d.group }}. Each album is reviewed and written on its own.</dd></template>
-          <template v-if="d.follow_up_of"><dt>Follows up</dt><dd><RouterLink :to="`/inbox/${d.follow_up_of}`">Proposal {{ d.follow_up_of }}</RouterLink></dd></template>
+          <dt>{{ tr('Agent') }}</dt><dd>{{ d.connection.name }}</dd><dt>{{ tr('Revision') }}</dt><dd>{{ d.head }}<template v-if="head"> · {{ ago(head.created_at, now) }}{{ editedBy }}</template></dd>
+          <template v-if="d.current.confidence != null"><dt>{{ tr('Confidence') }}</dt><dd>{{ d.current.confidence }}%</dd></template>
+          <dt>{{ tr('Folder') }}</dt><dd class="mono">{{ d.album.folder }}</dd>
+          <template v-if="d.group"><dt>{{ tr('Group') }}</dt><dd>{{ tr('{0}. Each album is reviewed and written on its own.', d.group) }}</dd></template>
+          <template v-if="d.follow_up_of"><dt>{{ tr('Follows up') }}</dt><dd><RouterLink :to="`/inbox/${d.follow_up_of}`">{{ tr('Proposal {0}', d.follow_up_of) }}</RouterLink></dd></template>
         </dl>
       </div>
       <div v-show="tab === 'files'" id="panel-files" role="tabpanel" aria-labelledby="tab-files">
-        <label v-if="records.length && !inbox.reviewRequired" class="pad line g8 wrap ib-sel"><span>Show</span><select :value="activeFileChoice" @change="fileChoice = ($event.target as HTMLSelectElement).value === 'planned' ? 'planned' : Number(($event.target as HTMLSelectElement).value)"><option v-if="eligible.length || activeFileChoice === 'planned'" value="planned">Planned writes</option><option v-for="a in records" :key="a.id" :value="a.id">Change {{ a.change_id }} · Revision {{ a.revision }}</option></select></label>
-        <p v-if="!record && inbox.dirty" class="t2 sm pad">Save your edited values to update this preview.</p>
+        <label v-if="records.length && !inbox.reviewRequired" class="pad line g8 wrap ib-sel"><span>{{ tr('Show') }}</span><select :value="activeFileChoice" @change="fileChoice = ($event.target as HTMLSelectElement).value === 'planned' ? 'planned' : Number(($event.target as HTMLSelectElement).value)"><option v-if="eligible.length || activeFileChoice === 'planned'" value="planned">{{ tr('Planned writes') }}</option><option v-for="a in records" :key="a.id" :value="a.id">{{ tr('Change {0} · Revision {1}', a.change_id, a.revision) }}</option></select></label>
+        <p v-if="!record && inbox.dirty" class="t2 sm pad">{{ tr('Save your edited values to update this preview.') }}</p>
         <template v-if="filePreview">
           <div v-if="record && partialAcceptance(record)" class="pad"><InboxAcceptance :acceptance="record" :album-id="albumId" :phone="phone" /></div>
-          <InboxDiff :key="activeFileChoice" :preview="filePreview" :title="filesTitle" :note="filesNote" :fields="record ? record.ops.length : inbox.shown.length" :phone="phone" :empty="record ? 'No file changes were recorded.' : 'The files already match the selected values.'" />
-          <div v-if="inbox.reviewRequired && !record" class="pad"><button type="button" class="key sm" :disabled="inbox.dirty || inbox.busy" @click="inbox.reviewPreview(filePreview.digest)">I reviewed the updated changes</button></div>
+          <InboxDiff :key="activeFileChoice" :preview="filePreview" :title="filesTitle" :note="filesNote" :fields="record ? record.ops.length : inbox.shown.length" :phone="phone" :empty="record ? tr('No file changes were recorded.') : tr('The files already match the selected values.')" />
+          <div v-if="inbox.reviewRequired && !record" class="pad"><button type="button" class="key sm" :disabled="inbox.dirty || inbox.busy" @click="inbox.reviewPreview(filePreview.digest)">{{ tr('I reviewed the updated changes') }}</button></div>
         </template>
         <div v-else-if="record" class="pad"><InboxAcceptance :acceptance="record" :album-id="albumId" :phone="phone" /></div>
-        <p v-else-if="inbox.previewing || inbox.detailRefreshing" class="t2 sm pad" role="status">Checking the selected fields against the files...</p>
-        <p v-else-if="inbox.shown.length" class="t2 sm pad">The selected preview is unavailable.</p>
-        <p v-else-if="eligible.length" class="t2 sm pad">Switch on fields to see what Accept would write.</p>
-        <p v-else class="t2 sm pad">No completed writes to show. See Talkback for review outcomes.</p>
-        <InboxDiff v-if="!albumId && !filePreview && !record" :preview="d.current.preview" title="As proposed" note="Recorded with the revision" :phone="phone" />
+        <p v-else-if="inbox.previewing || inbox.detailRefreshing" class="t2 sm pad" role="status">{{ tr('Checking the selected fields against the files...') }}</p>
+        <p v-else-if="inbox.shown.length" class="t2 sm pad">{{ tr('The selected preview is unavailable.') }}</p>
+        <p v-else-if="eligible.length" class="t2 sm pad">{{ tr('Switch on fields to see what Accept would write.') }}</p>
+        <p v-else class="t2 sm pad">{{ tr('No completed writes to show. See Talkback for review outcomes.') }}</p>
+        <InboxDiff v-if="!albumId && !filePreview && !record" :preview="d.current.preview" :title="tr('As proposed')" :note="tr('Recorded with the revision')" :phone="phone" />
       </div>
       <div v-show="tab === 'talkback'" id="panel-talkback" role="tabpanel" aria-labelledby="tab-talkback">
-        <div class="ib-sec"><h3><LibTip title="Talkback" :note="tip(inboxNotes.talkback)">Talkback</LibTip></h3></div>
+        <div class="ib-sec"><h3><LibTip :title="tr('Talkback')" :note="tip(tr(inboxNotes.talkback))">{{ tr('Talkback') }}</LibTip></h3></div>
         <ol class="ib-thread">
           <li v-for="{ event: e, acceptance } in thread" :key="e.id" class="ib-ev-row" :class="e.actor_kind"><span class="sm"><span class="bold">{{ eventLine(e, d.current.ops, d.ops) }}</span> <span class="t2">{{ ago(e.at, now) }}</span></span><p v-if="e.body" class="ib-body-text">{{ e.body }}</p><InboxAcceptance v-if="acceptance" :acceptance="acceptance" :album-id="albumId" :phone="phone" /></li>
-          <li v-for="a in otherAcceptances" :key="`acceptance-${a.id}`" class="ib-ev-row user"><span class="sm"><strong>{{ a.author }} accepted {{ a.ops.map(name).join(', ') }}</strong> <span class="t2">{{ ago(a.created_at, now) }}</span></span><InboxAcceptance :acceptance="a" :album-id="albumId" :phone="phone" /></li>
+          <li v-for="a in otherAcceptances" :key="`acceptance-${a.id}`" class="ib-ev-row user"><span class="sm"><strong>{{ tr('{0} accepted {1}', a.author, a.ops.map(name).join(', ')) }}</strong> <span class="t2">{{ ago(a.created_at, now) }}</span></span><InboxAcceptance :acceptance="a" :album-id="albumId" :phone="phone" /></li>
         </ol>
-        <form class="col g8 pad" aria-label="Reply" @submit.prevent="send">
-          <div v-if="askBlocked" class="note ib-ask-blocked col g4 sm" role="alert"><span>No pending fields remain, so this can no longer ask for changes. Your draft is kept.</span><div class="line g12 wrap"><button type="button" class="link sm" :disabled="inbox.busy || !inbox.replyDraft.trim()" @click="sendAsComment">Send as comment</button><button type="button" class="link sm" @click="inbox.replyAsking = false">Keep editing as comment</button></div></div>
-          <label class="lbl-f">Reply<textarea ref="replyEl" v-model="inbox.replyDraft" class="ib-text" rows="3" maxlength="4000" @keydown="replyKey"></textarea></label>
+        <form class="col g8 pad" :aria-label="tr('Reply')" @submit.prevent="send">
+          <div v-if="askBlocked" class="note ib-ask-blocked col g4 sm" role="alert"><span>{{ tr('No pending fields remain, so this can no longer ask for changes. Your draft is kept.') }}</span><div class="line g12 wrap"><button type="button" class="link sm" :disabled="inbox.busy || !inbox.replyDraft.trim()" @click="sendAsComment">{{ tr('Send as comment') }}</button><button type="button" class="link sm" @click="inbox.replyAsking = false">{{ tr('Keep editing as comment') }}</button></div></div>
+          <label class="lbl-f">{{ tr('Reply') }}<textarea ref="replyEl" v-model="inbox.replyDraft" class="ib-text" rows="3" maxlength="4000" @keydown="replyKey"></textarea></label>
           <div class="line g12 wrap">
             <span v-if="!phone" class="grow"></span>
-            <button v-if="hasPending" type="button" class="rocker" :class="{ flat: phone }" role="switch" :aria-checked="inbox.replyAsking" @click="inbox.replyAsking = !inbox.replyAsking"><span class="rk" aria-hidden="true">ON<span class="rk-case"><span class="rk-paddle"></span></span>OFF</span><span class="rk-t"><span class="rk-name"><LibTip title="Ask for changes" :note="tip(inboxNotes.ask)">Ask for changes</LibTip></span></span></button>
-            <button type="submit" class="key sm ib-send" :class="{ 'ib-send-row': phone }" data-wide="Ask for changes" :disabled="inbox.busy || !inbox.replyDraft.trim() || askBlocked"><span>{{ inbox.replyAsking ? 'Ask for changes' : 'Send comment' }}</span></button>
+            <button v-if="hasPending" type="button" class="rocker" :class="{ flat: phone }" role="switch" :aria-checked="inbox.replyAsking" @click="inbox.replyAsking = !inbox.replyAsking"><span class="rk" aria-hidden="true">{{ tr('ON') }}<span class="rk-case"><span class="rk-paddle"></span></span>{{ tr('OFF') }}</span><span class="rk-t"><span class="rk-name"><LibTip :title="tr('Ask for changes')" :note="tip(tr(inboxNotes.ask))">{{ tr('Ask for changes') }}</LibTip></span></span></button>
+            <button type="submit" class="key sm ib-send" :class="{ 'ib-send-row': phone }" :data-wide="tr('Ask for changes')" :disabled="inbox.busy || !inbox.replyDraft.trim() || askBlocked"><span>{{ inbox.replyAsking ? tr('Ask for changes') : tr('Send comment') }}</span></button>
           </div>
         </form>
       </div>

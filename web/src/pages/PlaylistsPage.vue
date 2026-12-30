@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { count } from '../lib/format'
+import { tr } from '../lib/i18n'
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, RouterLink, useRoute, useRouter } from 'vue-router'
 import { errorText } from '../api/client'
@@ -22,11 +24,11 @@ const expanded = ref(''), groupId = ref(''), source = ref(false), importError = 
 const prompt = ref<{ title: string; message: string; action: string; cancel?: string; kind?: 'leave' | 'saved' }>()
 let finish: ((answer: boolean) => void) | undefined, operation = 0, timer: ReturnType<typeof setTimeout> | undefined
 function summaryText(s: PlaylistSummary) {
-  const rules = s.rules === 1 ? '1 rule' : s.rules + ' rules'
-  const limit = s.limit == null ? 'No limit' : 'Limit ' + s.limit
-  const sort = s.sort ? labels[s.sort] : 'No sort'
-  const order = s.order === 'desc' ? ' descending' : s.order === 'asc' ? ' ascending' : ''
-  const visibility = s.public == null ? 'Visibility unspecified' : s.public ? 'Public' : 'Private'
+  const rules = count(s.rules, 'rule')
+  const limit = s.limit == null ? tr('No limit') : tr('Limit ') + s.limit
+  const sort = s.sort ? tr(labels[s.sort] ?? s.sort) : tr('No sort')
+  const order = s.order === 'desc' ? tr(' descending') : s.order === 'asc' ? tr(' ascending') : ''
+  const visibility = s.public == null ? tr('Visibility unspecified') : s.public ? tr('Public') : tr('Private')
   return [rules, limit, sort + order, visibility].join(' · ')
 }
 const personalFields = new Set(['rating', 'loved', 'lastPlayed', 'playCount'])
@@ -39,9 +41,9 @@ const canOrder = computed(() => draft.value?.sort && draft.value.sort !== 'rando
 const fieldErr = (f: string) => store.problem?.field === f ? store.problem.message : '', listVisible = () => !id.value || !!list.value?.offsetWidth
 const status = computed(() => {
   const c = session.value?.conflict
-  if (c) return { text: c === 'missing' ? 'File no longer exists.' : 'File changed on disk.' }
+  if (c) return { text: c === 'missing' ? tr('File no longer exists.') : tr('File changed on disk.') }
   if (store.problem) return { text: store.problem.message, bad: true }
-  const text = store.saving ? 'Saving…' : store.dirty ? 'Unsaved changes' : !store.notice?.scan ? store.notice?.text : ''
+  const text = store.saving ? tr('Saving…') : store.dirty ? tr('Unsaved changes') : !store.notice?.scan ? store.notice?.text : ''
   return text ? { text } : undefined
 })
 const setOpt = (k: 'sort' | 'order', e: Event) => { const d = draft.value!, v = (e.target as HTMLSelectElement).value; if (v) d[k] = v; else delete d[k]; if (k === 'sort' && !canOrder.value) delete d.order }
@@ -65,13 +67,13 @@ function add(parent: Group, isGroup: boolean) {
 }
 async function remove(parent: Group, i: number) {
   const node = parent.children[i]!
-  if ('group' in node && node.children.length && !await ask('Remove group', 'Remove this group and all its rules?', 'Remove')) return
+  if ('group' in node && node.children.length && !await ask(tr('Remove group'), tr('Remove this group and all its rules?'), tr('Remove'))) return
   parent.children.splice(i, 1); await focus(parent.children[i]?.id ?? parent.id)
 }
 provide(groupCtxKey, { expanded, full: computed(() => stats.value.count >= 200), enter, add, remove, toggle: k => { expanded.value = expanded.value === k ? '' : k } })
 const answer = (ok: boolean) => { const r = finish; finish = undefined; prompt.value = undefined; r?.(ok) }
 const ask = (title: string, message: string, action: string, extra?: { cancel?: string; kind?: 'leave' }) => (answer(false), prompt.value = { title, message, action, ...extra }, new Promise<boolean>(r => { finish = r }))
-const confirmLeave = () => store.busy ? false : !store.dirty || ask('Leave editor', canSave.value ? 'Save changes before leaving?' : 'Discard changes before leaving?', 'Discard', { kind: 'leave', cancel: 'Keep editing' })
+const confirmLeave = () => store.busy ? false : !store.dirty || ask(tr('Leave editor'), canSave.value ? tr('Save changes before leaving?') : tr('Discard changes before leaving?'), tr('Discard'), { kind: 'leave', cancel: tr('Keep editing') })
 onBeforeRouteLeave(confirmLeave); onBeforeRouteUpdate((to, from) => to.path === from.path || confirmLeave())
 const unload = (e: BeforeUnloadEvent) => { if (store.dirty) { e.preventDefault(); e.returnValue = '' } }
 const remember = () => { if (list.value?.offsetWidth) store.scroll = list.value.scrollTop }
@@ -100,7 +102,7 @@ async function save(leaving = false) {
   const ok = await store.save(), file = session.value?.file
   if (ok && leaving && file && (file.warning || file.scan === 'unconfigured' || file.scan === 'queue_failed')) {
     // Keep the navigation pending so the next editor cannot hide this result.
-    prompt.value = { title: 'Save result', kind: 'saved', action: 'Continue', message: `${file.filename} · ${[store.notice?.text, file.warning].filter(Boolean).join(' ')}` }; return
+    prompt.value = { title: tr('Save result'), kind: 'saved', action: tr('Continue'), message: `${file.filename} · ${[store.notice?.text, file.warning].filter(Boolean).join(' ')}` }; return
   }
   if (leaving) answer(ok)
   if (ok) { if (!leaving && id.value !== store.active) await router.replace(`${base}/${store.active}`); return }
@@ -111,10 +113,10 @@ async function save(leaving = false) {
   } else if (p?.field) { source.value = false; await focus('pl-' + p.field, '') }
 }
 async function reload() {
-  if (store.dirty && !await ask('Reload file', 'Discard this draft and reload from disk?', 'Reload')) return
+  if (store.dirty && !await ask(tr('Reload file'), tr('Discard this draft and reload from disk?'), tr('Reload'))) return
   await store.open(id.value)
 }
-const cancelCopy = async () => { if (!store.modified || await ask('Discard copy', 'Discard changes to this copy?', 'Discard', { cancel: 'Keep copy' })) store.cancelCopy() }
+const cancelCopy = async () => { if (!store.modified || await ask(tr('Discard copy'), tr('Discard changes to this copy?'), tr('Discard'), { cancel: tr('Keep copy') })) store.cancelCopy() }
 function step(n: number) {
   const rows = store.page?.files
   if (!rows?.length || !listVisible()) return false
@@ -135,107 +137,107 @@ useKeys([
   <main class="pl-main" :class="{ 'pl-open': id }">
     <section class="win pl-list" aria-labelledby="playlist-title">
       <div class="tb">
-        <h1 id="playlist-title">Playlists</h1>
-        <RouterLink class="wbtn txt" :to="{ name: 'library', query: { q: library.appliedQuery || undefined } }">Albums</RouterLink>
+        <h1 id="playlist-title">{{ tr('Playlists') }}</h1>
+        <RouterLink class="wbtn txt" :to="{ name: 'library', query: { q: library.appliedQuery || undefined } }">{{ tr('Albums') }}</RouterLink>
         <span class="stripes"></span>
       </div>
       <div class="pl-tools">
         <div class="pl-line">
-          <button type="button" class="key sun" :disabled="store.busy" @click="create()">New</button><button type="button" class="key" :disabled="store.busy" @click="picker?.click()">Import</button>
-          <input ref="picker" hidden type="file" accept=".nsp,application/json" aria-label="Import a playlist" @change="pick" />
+          <button type="button" class="key sun" :disabled="store.busy" @click="create()">{{ tr('New') }}</button><button type="button" class="key" :disabled="store.busy" @click="picker?.click()">{{ tr('Import') }}</button>
+          <input ref="picker" hidden type="file" accept=".nsp,application/json" :aria-label="tr('Import a playlist')" @change="pick" />
         </div>
         <p v-if="importError" class="bad-text" role="alert">{{ importError }}</p>
-        <input ref="search" v-model="store.query" type="search" aria-label="Search playlists" placeholder="Search playlists" />
+        <input ref="search" v-model="store.query" type="search" :aria-label="tr('Search playlists')" :placeholder="tr('Search playlists')" />
         <span v-if="store.page" class="t2 mono ell" :title="store.page.folder">{{ store.page.folder }}/</span>
-        <p v-if="store.page && !store.page.writable" class="t2">This folder is read-only. You can still export drafts.</p>
+        <p v-if="store.page && !store.page.writable" class="t2">{{ tr('This folder is read-only. You can still export drafts.') }}</p>
       </div>
       <div ref="list" class="pl-files" @scroll.passive="remember">
-        <div v-if="store.listError" class="pad" role="alert">{{ store.listError }} <button class="key" @click="refresh">Retry</button></div>
+        <div v-if="store.listError" class="pad" role="alert">{{ store.listError }} <button class="key" @click="refresh">{{ tr('Retry') }}</button></div>
         <template v-else>
           <button v-for="(file, i) in store.page?.files" :key="file.id" v-memo="[file, id === file.id, store.cursor === i]" class="pl-file" :aria-current="id === file.id ? 'page' : undefined" :class="{ kc: store.cursor === i }" @click="go('/' + file.id)">
             <strong>{{ file.name }}</strong><span class="mono t2">{{ file.filename }}</span>
             <span v-if="file.summary" class="sub">{{ summaryText(file.summary) }}</span>
-            <span v-if="file.status" class="pl-state"><span class="led bad"></span>{{ file.status === 'oversize' ? 'Unsupported' : file.status }}</span>
+            <span v-if="file.status" class="pl-state"><span class="led bad"></span>{{ file.status === 'oversize' ? tr('Unsupported') : file.status }}</span>
           </button>
-          <div v-if="store.loading" class="pad t2" role="status">Reading playlists…</div>
-          <div v-else-if="!store.page?.total" class="pad t2">{{ store.query ? 'No matching playlists.' : 'No playlists here yet. Choose New or Import.' }}</div>
-          <button v-else-if="store.page && store.page.files.length < store.page.total" class="key" @click="store.list(true)">Load more</button>
+          <div v-if="store.loading" class="pad t2" role="status">{{ tr('Reading playlists…') }}</div>
+          <div v-else-if="!store.page?.total" class="pad t2">{{ store.query ? tr('No matching playlists.') : tr('No playlists here yet. Choose New or Import.') }}</div>
+          <button v-else-if="store.page && store.page.files.length < store.page.total" class="key" @click="store.list(true)">{{ tr('Load more') }}</button>
         </template>
       </div>
       <div v-if="!id && (store.notice?.text || store.notice?.warning)" class="pl-bar">
         <div class="grow" role="status"><div class="ell" :title="store.notice.file">{{ store.notice.file }}</div>{{ store.notice.text }} {{ store.notice.warning }}</div>
-        <button v-if="store.retry" class="key" :disabled="store.busy" @click="store.retryScan">Retry scan</button>
+        <button v-if="store.retry" class="key" :disabled="store.busy" @click="store.retryScan">{{ tr('Retry scan') }}</button>
       </div>
     </section>
-    <section v-if="id" class="win pl-editor" aria-label="Playlist editor">
+    <section v-if="id" class="win pl-editor" :aria-label="tr('Playlist editor')">
       <div class="tb">
-        <button type="button" class="wbtn pl-back" aria-label="Back to playlists" @click="go()"><Icon name="back" /></button>
-        <h2 class="ell">{{ draft?.name || filename || 'Playlist' }}</h2><span class="stripes"></span>
-        <button v-if="draft" class="wbtn txt" :aria-pressed="source" @click="source ? source = false : showExport()">{{ source ? 'Rules' : '.nsp' }}</button>
-        <button type="button" class="wbtn pl-close" aria-label="Close the editor" @click="go()"><Icon name="close" /></button>
+        <button type="button" class="wbtn pl-back" :aria-label="tr('Back to playlists')" @click="go()"><Icon name="back" /></button>
+        <h2 class="ell">{{ draft?.name || filename || tr('Playlist') }}</h2><span class="stripes"></span>
+        <button v-if="draft" class="wbtn txt" :aria-pressed="source" @click="source ? source = false : showExport()">{{ source ? tr('Rules') : '.nsp' }}</button>
+        <button type="button" class="wbtn pl-close" :aria-label="tr('Close the editor')" @click="go()"><Icon name="close" /></button>
       </div>
-      <div v-if="store.readerError" class="pad bad-text" role="alert">{{ store.readerError }} <button class="key" @click="reload">Reload</button></div>
-      <div v-else-if="!session" class="pad" role="status">Opening file…</div>
+      <div v-if="store.readerError" class="pad bad-text" role="alert">{{ store.readerError }} <button class="key" @click="reload">{{ tr('Reload') }}</button></div>
+      <div v-else-if="!session" class="pad" role="status">{{ tr('Opening file…') }}</div>
       <template v-if="session">
         <div ref="body" class="pl-body">
           <div v-if="session.file.status" class="bad-text" role="alert">{{ session.file.message }}</div>
-          <div class="pl-line"><span class="mono grow">{{ session.filename }}</span><button v-if="store.backup || (store.existing && draft)" class="key sm" :disabled="store.busy" @click="store.backup ? cancelCopy() : store.copy()">{{ store.backup ? 'Cancel copy' : 'Save a copy' }}</button></div>
-          <details class="t2"><summary>Check import settings</summary>Check that Navidrome can read this folder and that no ignore rule excludes it. Enable AutoImportPlaylists and include the folder in PlaylistsPath. For an existing playlist, turn on Auto-import in Navidrome.</details>
+          <div class="pl-line"><span class="mono grow">{{ session.filename }}</span><button v-if="store.backup || (store.existing && draft)" class="key sm" :disabled="store.busy" @click="store.backup ? cancelCopy() : store.copy()">{{ store.backup ? tr('Cancel copy') : tr('Save a copy') }}</button></div>
+          <details class="t2"><summary>{{ tr('Check import settings') }}</summary>{{ tr('Check that Navidrome can read this folder and that no ignore rule excludes it. Enable AutoImportPlaylists and include the folder in PlaylistsPath. For an existing playlist, turn on Auto-import in Navidrome.') }}</details>
           <template v-if="source || !draft">
-            <div class="pl-line"><strong ref="previewTitle" tabindex="-1" class="grow">{{ store.dirty ? 'Proposed file' : 'Original file' }}</strong><button v-if="session.file.original_base64 !== undefined || store.editable" ref="exportButton" class="key" :disabled="store.previewing || (store.dirty && !store.text)" @click="store.exportFile">Export</button></div>
-            <p v-if="store.previewing" class="t2">Preparing preview…</p>
+            <div class="pl-line"><strong ref="previewTitle" tabindex="-1" class="grow">{{ store.dirty ? tr('Proposed file') : tr('Original file') }}</strong><button v-if="session.file.original_base64 !== undefined || store.editable" ref="exportButton" class="key" :disabled="store.previewing || (store.dirty && !store.text)" @click="store.exportFile">{{ tr('Export') }}</button></div>
+            <p v-if="store.previewing" class="t2">{{ tr('Preparing preview…') }}</p>
             <pre v-else-if="store.text">{{ store.text }}</pre>
-            <p v-else-if="store.editable && !store.problem">Complete the rules to preview this file.</p>
+            <p v-else-if="store.editable && !store.problem">{{ tr('Complete the rules to preview this file.') }}</p>
           </template>
-          <div v-else-if="!store.page" class="t2" role="status">{{ store.listError || 'Loading rule fields…' }} <button v-if="store.listError" class="key" @click="refresh">Retry</button></div>
+          <div v-else-if="!store.page" class="t2" role="status">{{ store.listError || tr('Loading rule fields…') }} <button v-if="store.listError" class="key" @click="refresh">{{ tr('Retry') }}</button></div>
           <fieldset v-else :disabled="store.busy" class="pl-form">
             <div v-if="!store.existing" class="pl-meta">
-              <h3>First import</h3>
-              <label>Name <PlaylistText :model-value="draft.name" :placeholder="filename" @update:model-value="store.rename" /></label>
-              <label>Filename <input id="pl-filename" v-model="session.filename" :aria-invalid="!!fieldErr('filename')" @input="session.suggested = false" /><span v-if="fieldErr('filename')" class="bad-text">{{ fieldErr('filename') }}</span></label>
-              <label>Comment <PlaylistText v-model="draft.comment" /></label>
-              <label>Visibility <select id="pl-public" v-model="draft.public" :aria-invalid="!!fieldErr('public')"><option :value="false">Private</option><option :value="true">Public</option></select><span v-if="fieldErr('public')" class="bad-text">{{ fieldErr('public') }}</span></label>
-              <p v-if="store.backup || session.original" class="t2">Original visibility: {{ session.visibility }}. Check the visibility before saving.</p>
+              <h3>{{ tr('First import') }}</h3>
+              <label>{{ tr('Name') }} <PlaylistText :model-value="draft.name" :placeholder="filename" @update:model-value="store.rename" /></label>
+              <label>{{ tr('Filename') }} <input id="pl-filename" v-model="session.filename" :aria-invalid="!!fieldErr('filename')" @input="session.suggested = false" /><span v-if="fieldErr('filename')" class="bad-text">{{ fieldErr('filename') }}</span></label>
+              <label>{{ tr('Comment') }} <PlaylistText v-model="draft.comment" /></label>
+              <label>{{ tr('Visibility') }} <select id="pl-public" v-model="draft.public" :aria-invalid="!!fieldErr('public')"><option :value="false">{{ tr('Private') }}</option><option :value="true">{{ tr('Public') }}</option></select><span v-if="fieldErr('public')" class="bad-text">{{ fieldErr('public') }}</span></label>
+              <p v-if="store.backup || session.original" class="t2">{{ tr('Original visibility: {0}. Check the visibility before saving.', session.visibility) }}</p>
             </div>
             <div v-else class="t2">
-              <p>File values · {{ draft.name || filename }} · {{ draft.public === undefined ? 'Visibility unspecified' : draft.public ? 'Public' : 'Private' }}</p>
-              <p v-if="draft.comment">{{ draft.comment }}</p><p>Change the live name, comment, owner and visibility in Navidrome.</p>
+              <p>{{ tr('File values · {0} · {1}', draft.name || filename, draft.public === undefined ? tr('Visibility unspecified') : draft.public ? tr('Public') : tr('Private')) }}</p>
+              <p v-if="draft.comment">{{ draft.comment }}</p><p>{{ tr('Change the live name, comment, owner and visibility in Navidrome.') }}</p>
             </div>
-            <p class="t2">All Shelf accounts can access these files, including private playlists.</p>
-            <p v-if="stats.personal" class="t2">Ratings, Loved and play history belong to the playlist owner. Navidrome uses the first admin for new imports.</p>
-            <div class="sec-h"><h3>Match tracks</h3><span class="t2">{{ stats.count }} / 200 rules</span></div>
-            <nav v-if="group && trail.length > 1" class="pl-line" aria-label="Group path"><button v-for="part of trail.slice(0, -1)" :key="part.node.id" class="link" @click="enter(part.node.id)">Group {{ part.path }}</button><span aria-current="location">Group {{ group.path }}</span></nav>
+            <p class="t2">{{ tr('All Shelf accounts can access these files, including private playlists.') }}</p>
+            <p v-if="stats.personal" class="t2">{{ tr('Ratings, Loved and play history belong to the playlist owner. Navidrome uses the first admin for new imports.') }}</p>
+            <div class="sec-h"><h3>{{ tr('Match tracks') }}</h3><span class="t2">{{ tr('{0} / 200 rules', stats.count) }}</span></div>
+            <nav v-if="group && trail.length > 1" class="pl-line" :aria-label="tr('Group path')"><button v-for="part of trail.slice(0, -1)" :key="part.node.id" class="link" @click="enter(part.node.id)">{{ tr('Group {0}', part.path) }}</button><span aria-current="location">{{ tr('Group {0}', group.path) }}</span></nav>
             <PlaylistGroup v-if="group" :node="group.node" :depth="trail.length" :level="0" :path="group.path" />
             <datalist id="playlist-genres" v-memo="[library.genres]"><option v-for="g of library.genres" :key="g.name" :value="g.name" /></datalist>
             <fieldset class="pl-sort" :disabled="!store.editable">
-              <label>Sort by <select id="pl-sort" :aria-invalid="!!fieldErr('sort')" :value="draft.sort ?? ''" @change="setOpt('sort', $event)"><option value="">None</option><option v-for="key of store.page?.sorts" :key="key" :value="key">{{ labels[key] }}</option></select><span v-if="fieldErr('sort')" class="bad-text">{{ fieldErr('sort') }}</span></label>
-              <label>Order <select id="pl-order" :aria-invalid="!!fieldErr('order')" :disabled="!canOrder" :value="draft.order ?? ''" @change="setOpt('order', $event)"><option value="">Default</option><option value="asc">Ascending</option><option value="desc">Descending</option></select><span v-if="fieldErr('order')" class="bad-text">{{ fieldErr('order') }}</span></label>
-              <label>Track limit <input id="pl-limit" inputmode="numeric" :aria-invalid="!!fieldErr('limit')" :value="draft.limit" placeholder="No limit" @input="changeLimit" /><span v-if="fieldErr('limit')" class="bad-text">{{ fieldErr('limit') }}</span></label>
+              <label>{{ tr('Sort by') }} <select id="pl-sort" :aria-invalid="!!fieldErr('sort')" :value="draft.sort ?? ''" @change="setOpt('sort', $event)"><option value="">{{ tr('None') }}</option><option v-for="key of store.page?.sorts" :key="key" :value="key">{{ tr(labels[key] ?? key) }}</option></select><span v-if="fieldErr('sort')" class="bad-text">{{ fieldErr('sort') }}</span></label>
+              <label>{{ tr('Order') }} <select id="pl-order" :aria-invalid="!!fieldErr('order')" :disabled="!canOrder" :value="draft.order ?? ''" @change="setOpt('order', $event)"><option value="">{{ tr('Default') }}</option><option value="asc">{{ tr('Ascending') }}</option><option value="desc">{{ tr('Descending') }}</option></select><span v-if="fieldErr('order')" class="bad-text">{{ fieldErr('order') }}</span></label>
+              <label>{{ tr('Track limit') }} <input id="pl-limit" inputmode="numeric" :aria-invalid="!!fieldErr('limit')" :value="draft.limit" :placeholder="tr('No limit')" @input="changeLimit" /><span v-if="fieldErr('limit')" class="bad-text">{{ fieldErr('limit') }}</span></label>
             </fieldset>
           </fieldset>
-          <p v-if="store.existing && store.dirty" class="t2">Saving rewrites the JSON formatting. Review the .nsp file before saving.</p>
+          <p v-if="store.existing && store.dirty" class="t2">{{ tr('Saving rewrites the JSON formatting. Review the .nsp file before saving.') }}</p>
         </div>
         <div class="pl-bar">
           <div class="grow" role="status">
             <span v-if="status" :class="{ 'bad-text': status.bad }">{{ status.text }}</span>
             <div v-if="store.notice?.scan" :class="{ 'pl-warning': store.retry }">
               <div class="ell" :title="store.notice.file">{{ store.notice.file }}</div>{{ store.notice.text }}
-              <button v-if="store.retry && (store.dirty || session.conflict)" class="link" :disabled="store.busy" @click="store.retryScan">Retry scan</button>
+              <button v-if="store.retry && (store.dirty || session.conflict)" class="link" :disabled="store.busy" @click="store.retryScan">{{ tr('Retry scan') }}</button>
             </div>
             {{ store.notice?.warning }}
           </div>
-          <template v-if="session.conflict"><button v-if="session.conflict !== 'missing'" class="key" @click="reload">Reload</button><button class="key" @click="showExport">Export options</button></template>
-          <button v-else-if="store.retry && !store.dirty" class="key" :disabled="store.busy" @click="store.retryScan">Retry scan</button>
-          <template v-else-if="store.editable"><button class="key" :disabled="!store.modified || store.busy" @click="store.revert">Revert</button><button class="key sun" :disabled="!canSave" @click="save()">Save</button></template>
+          <template v-if="session.conflict"><button v-if="session.conflict !== 'missing'" class="key" @click="reload">{{ tr('Reload') }}</button><button class="key" @click="showExport">{{ tr('Export options') }}</button></template>
+          <button v-else-if="store.retry && !store.dirty" class="key" :disabled="store.busy" @click="store.retryScan">{{ tr('Retry scan') }}</button>
+          <template v-else-if="store.editable"><button class="key" :disabled="!store.modified || store.busy" @click="store.revert">{{ tr('Revert') }}</button><button class="key sun" :disabled="!canSave" @click="save()">{{ tr('Save') }}</button></template>
         </div>
       </template>
     </section>
     <Modal v-if="prompt" :key="prompt.title" role="alertdialog" :title="prompt.title" describedby="playlist-question" :closable="!store.busy && prompt.kind !== 'saved'" @close="!store.busy && answer(prompt.kind === 'saved')">
       <p id="playlist-question" class="ask-body">{{ prompt.message }}</p>
       <div class="ask-keys">
-        <button v-if="prompt.kind !== 'saved'" class="key" :disabled="store.busy" @click="answer(false)">{{ prompt.cancel ?? 'Cancel' }}</button>
+        <button v-if="prompt.kind !== 'saved'" class="key" :disabled="store.busy" @click="answer(false)">{{ prompt.cancel ?? tr('Cancel') }}</button>
         <button class="key" :class="{ sun: prompt.kind === 'saved' }" :disabled="store.busy" @click="answer(true)">{{ prompt.action }}</button>
-        <button v-if="prompt.kind === 'leave'" class="key sun" :disabled="!canSave" @click="save(true)">Save</button>
+        <button v-if="prompt.kind === 'leave'" class="key sun" :disabled="!canSave" @click="save(true)">{{ tr('Save') }}</button>
       </div>
     </Modal>
   </main>

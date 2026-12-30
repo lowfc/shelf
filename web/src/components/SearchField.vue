@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { ref } from 'vue'
 import { usePhone } from '../lib/async'
 import Icon from './Icon.vue'
@@ -21,7 +22,7 @@ defineExpose({ focus: () => inputEl.value?.focus() })
       <Icon name="search" /><span class="sr">{{ label }}</span>
       <input ref="inputEl" type="search" :value="modelValue" :disabled="disabled" :placeholder="placeholder" enterkeyhint="search" @compositionstart="composing = true" @compositionend="onCompEnd" @input="onInput" @keydown.enter="onEnter" />
       <kbd v-if="!phone && !modelValue" class="px slash">/</kbd>
-      <button v-if="modelValue" type="button" class="key flat icon" aria-label="Clear" @click="clear"><Icon name="close" /></button>
+      <button v-if="modelValue" type="button" class="key flat icon" :aria-label="tr('Clear')" @click="clear"><Icon name="close" /></button>
     </label>
     <slot name="after" />
   </div>

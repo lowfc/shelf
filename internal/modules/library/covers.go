@@ -675,6 +675,55 @@ func (m *Module) getCover(c *echo.Context) error {
 	return sendCoverBlob(c, inm, wildcard, etag, cc, b, detectImageMIME(b), false)
 }
 
+// A track preview must not fall back to the folder or another track's art.
+func (m *Module) trackCover(c *echo.Context) error {
+	id, err := idParam(c, "track")
+	if err != nil {
+		return err
+	}
+	bucket, err := parseCoverSize(c)
+	if err != nil {
+		return err
+	}
+	ctx := c.Request().Context()
+	f, err := m.store.fileByID(ctx, id)
+	if err != nil {
+		return httpNotFound(err, "track")
+	}
+	missing := echo.NewHTTPError(http.StatusNotFound, "no embedded cover")
+	fh, st, err := openNoFollowUnder(m.root, f.Path)
+	if err != nil {
+		return missing
+	}
+	defer func() { _ = fh.Close() }()
+	version := tagio.FileIdentity(st)
+	read := func() ([]byte, error) {
+		b, err := tagio.FrontCover(fh.Name())
+		if err != nil || len(b) == 0 || !strings.HasPrefix(detectImageMIME(b), "image/") {
+			return nil, errNotFound
+		}
+		if after, err := os.Stat(fh.Name()); err != nil || tagio.FileIdentity(after) != version {
+			return nil, errNotFound
+		}
+		return b, nil
+	}
+	var blob thumbBlob
+	if bucket > 0 && m.thumbs != nil {
+		blob, err = m.thumbs.get(ctx, "track:"+f.Path+":"+version, bucket, read, m.FFmpeg)
+	} else {
+		blob.data, err = read()
+		blob.mime = detectImageMIME(blob.data)
+	}
+	if errors.Is(err, errNotFound) {
+		return missing
+	}
+	if err != nil {
+		return err
+	}
+	inm := strings.Join(c.Request().Header.Values("If-None-Match"), ",")
+	return sendCoverBlob(c, inm, etagHasWildcard(inm), coverETag(hashOf(blob.data), bucket), "private, no-cache", blob.data, blob.mime, blob.fallback)
+}
+
 func (m *Module) albumCover(c *echo.Context) error {
 	bucket, err := parseCoverSize(c)
 	if err != nil {

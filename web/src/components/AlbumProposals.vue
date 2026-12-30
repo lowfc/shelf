@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { noun, tr } from '../lib/i18n'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { opLabel } from '../lib/inbox'
@@ -11,11 +12,11 @@ const proposals = computed(() => inbox.enabled ? (inbox.byAlbum[props.albumId] ?
 
 <template>
   <template v-if="proposals.length">
-    <div class="lib-h static"><span>Proposed</span></div>
+    <div class="lib-h static"><span>{{ tr('Proposed') }}</span></div>
     <div v-for="p in proposals" :key="p.id" class="lib-iss">
-      <span class="led stg" role="img" aria-label="Proposal waiting"></span>
-      <span class="proposal-fields"><span class="ttl">{{ p.connection.name }} proposes {{ p.fields.length }} {{ p.fields.length === 1 ? 'field' : 'fields' }}</span><span class="sub">{{ p.fields.join(', ') }}</span></span>
-      <RouterLink class="key sm" :to="{ path: `/inbox/${p.id}` }">Review</RouterLink>
+      <span class="led stg" role="img" :aria-label="tr('Proposal waiting')"></span>
+      <span class="proposal-fields"><span class="ttl">{{ tr('{0} proposes {1} {2}', p.connection.name, p.fields.length, noun(p.fields.length, 'field')) }}</span><span class="sub">{{ p.fields.join(', ') }}</span></span>
+      <RouterLink class="key sm" :to="{ path: `/inbox/${p.id}` }">{{ tr('Review') }}</RouterLink>
     </div>
   </template>
 </template>

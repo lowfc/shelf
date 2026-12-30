@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, effectScope, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, type EffectScope } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Op, TagOp } from '../api/agents'
@@ -20,14 +21,14 @@ const eligible = computed(() => props.ops.filter((o) => d.value && selectable(d.
 const on = computed(() => eligible.value.filter((id) => inbox.selected.includes(id)).length)
 const decisions = computed(() => d.value?.ops.filter((x) => props.ops.some((o) => o.id === x.id)) ?? [])
 const summary = computed(() => [
-  props.folded && props.ops.some((op) => d.value?.tag_conflicts?.[op.id]?.length) ? 'Conflict' : '',
-  eligible.value.length ? `${on.value} of ${eligible.value.length} on` : '',
-  decisions.value.some((o) => retryable(d.value, o)) ? 'Retry available' : '',
+  props.folded && props.ops.some((op) => d.value?.tag_conflicts?.[op.id]?.length) ? tr('Conflict') : '',
+  eligible.value.length ? tr('{0} of {1} on', on.value, eligible.value.length) : '',
+  decisions.value.some((o) => retryable(d.value, o)) ? tr('Retry available') : '',
   ...(['accepted', 'declined'] as const).map((s) => { const n = decisions.value.filter((o) => o.decision === s && !retryable(d.value, o)).length; return n ? `${n} ${s}` : '' }),
 ].filter(Boolean).join(' · '))
 
-const pairs = computed(() => props.ops.flatMap((op) => (op.requires ?? []).filter((id) => props.ops.some((o) => o.id === id)).map((id) => ({ from: id, to: op.id, label: `${opName(props.ops, id)} and ${opName(props.ops, op.id)} go together` }))))
-const cableNote = computed(() => [...pairs.value.map((p) => `${p.label}.`), inboxNotes.cable].join(' '))
+const pairs = computed(() => props.ops.flatMap((op) => (op.requires ?? []).filter((id) => props.ops.some((o) => o.id === id)).map((id) => ({ from: id, to: op.id, label: tr('{0} and {1} go together', opName(props.ops, id), opName(props.ops, op.id)) }))))
+const cableNote = computed(() => [...pairs.value.map((p) => `${p.label}.`), tr(inboxNotes.cable)].join(' '))
 const cableIds = computed(() => [...new Set(pairs.value.flatMap((p) => [p.from, p.to]))])
 const ys = ref<Record<string, number>>({}), height = ref(0)
 const cw = computed(() => (props.phone ? 38 : 46)), jack = computed(() => (props.phone ? 26 : 32)), ring = computed(() => (props.phone ? 8 : 9)), plug = computed(() => (props.phone ? 11 : 12))
@@ -61,7 +62,7 @@ watch(() => inbox.drafts, (dr) => { for (const k of Object.keys(regrouped)) if (
 const artPreview = ref<{ url: string; label: string } | null>(null), artTrigger = ref<HTMLElement | null>(null)
 const openArt = (url: string, lbl: string, e: Event) => { artTrigger.value = (e.currentTarget as HTMLElement) ?? null; artPreview.value = { url, label: lbl } }
 const closeArt = () => { artPreview.value = null; void nextTick(() => artTrigger.value?.focus()) }
-const shown = (vs: string[]) => (vs.length ? vs.join(' / ') : 'Removed')
+const shown = (vs: string[]) => (vs.length ? vs.join(' / ') : tr('Removed'))
 const blockLabel = (ids: number[]) => (ids.length === 1 ? trackLabel(d.value, ids[0]!) : count(ids.length, 'track'))
 const was = (opId: string, ids: number[]) => wasLine(ids.map((id) => d.value.live?.before?.[opId]?.[String(id)]))
 
@@ -102,12 +103,12 @@ function makeRow(id: string) {
       lists.push(...byKey.values())
     }
     const spread = isSplit || lists.length > 1, visibleLists = showMore[op.id] ? lists : lists.slice(0, 5), dropped = (tag?.tracks.length ?? 0) - tracks.length
-    const scope = op.type === 'cover' ? (op.action === 'remove' ? 'Folder and embedded covers' : inbox.everyTrack(op) ? 'Folder and every track' : 'Folder and tracks with a cover')
-      : tracks.length === 1 ? trackLabel(detail, tracks[0]!.track_id) : `${tracks.length >= detail.current.base.length ? 'All ' : ''}${count(tracks.length, 'track')}`
-    const proposed = op.type === 'cover' ? (op.action === 'remove' ? 'Remove artwork' : 'New cover')
-      : !isSplit && lists.length > 1 ? `${shown(lists[0]?.values ?? [])}, and ${count(lists.length - 1, 'other list')}` : isSplit ? count(tracks.length, 'track') : shown(lists[0]?.values ?? [])
+    const scope = op.type === 'cover' ? (op.action === 'remove' ? tr('Folder and embedded covers') : inbox.everyTrack(op) ? tr('Folder and every track') : tr('Folder and tracks with a cover'))
+      : tracks.length === 1 ? trackLabel(detail, tracks[0]!.track_id) : `${tracks.length >= detail.current.base.length ? tr('All ') : ''}${count(tracks.length, 'track')}`
+    const proposed = op.type === 'cover' ? (op.action === 'remove' ? tr('Remove artwork') : tr('New cover'))
+      : !isSplit && lists.length > 1 ? tr('{0}, and {1}', shown(lists[0]?.values ?? []), count(lists.length - 1, 'other list')) : isSplit ? count(tracks.length, 'track') : shown(lists[0]?.values ?? [])
     const wasAll = was(op.id, tracks.map((t) => t.track_id))
-    const phoneState = !tag ? scope : (() => { const v = spread ? count(lists.length, isSplit ? 'track' : 'list') : proposed; return wasAll ? `${v}, ${wasAll.replace(/^Was /, 'was ')}` : v })()
+    const phoneState = !tag ? scope : (() => { const v = spread ? count(lists.length, isSplit ? 'track' : 'list') : proposed; return wasAll ? `${v}, ${wasAll.replace(/^Was /, tr('was '))}` : v })()
     return { op, dec, acc, pending, retry, partialRetry, canPick, picked, stale, conflict, edited, label, note, linked, crossLinks, tag, tracks, isSplit, lists, spread, visibleLists, dropped, scope, proposed, wasAll, phoneState }
   })
 }
@@ -122,12 +123,12 @@ const rows = computed(() => props.ops.map((op) => rowView(op.id).value))
   <section class="ib-group" :aria-labelledby="`ib-group-${id}`">
     <div class="lib-h ib-group-head">
       <button :id="`ib-group-${id}`" type="button" class="ib-fold" :aria-expanded="!folded" :aria-controls="`ib-bank-${id}`" @click="emit('fold')"><Icon name="chevron" :class="{ folded }" /><span>{{ label }} <span v-if="summary" class="low">{{ summary }}</span></span></button>
-      <button v-if="eligible.length" type="button" class="rocker flat" role="switch" :aria-label="`All on in ${label}`" :aria-checked="on === eligible.length" @click="inbox.switchFields(eligible, on !== eligible.length, label)">
-        <span class="rk" aria-hidden="true"><span class="rk-case"><span class="rk-paddle"></span></span></span><span class="rk-name">{{ on === eligible.length ? 'All on' : on ? 'Some on' : 'All off' }}</span>
+      <button v-if="eligible.length" type="button" class="rocker flat" role="switch" :aria-label="tr('All on in {0}', label)" :aria-checked="on === eligible.length" @click="inbox.switchFields(eligible, on !== eligible.length, label)">
+        <span class="rk" aria-hidden="true"><span class="rk-case"><span class="rk-paddle"></span></span></span><span class="rk-name">{{ on === eligible.length ? tr('All on') : on ? tr('Some on') : tr('All off') }}</span>
       </button>
     </div>
     <div v-show="!folded" :id="`ib-bank-${id}`" ref="bank" class="ib-bank" :class="{ cabled: pairs.length, narrow: phone }">
-      <LibTip v-if="pairs.length && !folded" title="Linked fields" :note="phone ? '' : cableNote">
+      <LibTip v-if="pairs.length && !folded" :title="tr('Linked fields')" :note="phone ? '' : cableNote">
         <svg class="ib-cable" :width="cw" :height="height" :viewBox="`0 0 ${cw} ${height}`" role="img" :aria-label="pairs.map((p) => p.label).join('. ')">
           <path v-for="c in cables" :key="`s-${c.key}`" class="ib-cable-sh" :d="c.d" fill="none" :stroke-width="phone ? 7 : 8" stroke-linecap="round" transform="translate(2 3)" />
           <path v-for="c in cables" :key="`c-${c.key}`" class="ib-cable-c" :d="c.d" fill="none" :stroke-width="phone ? 5 : 6" stroke-linecap="round" />
@@ -144,17 +145,17 @@ const rows = computed(() => props.ops.map((op) => rowView(op.id).value))
               <span class="col g4 grow">
                 <span class="rk-name"><LibTip :title="r.label" :note="r.note">{{ r.label }}</LibTip></span>
                 <span class="rk-state sm ell" :title="phone && !open[r.op.id] ? r.phoneState : r.scope">{{ phone && !open[r.op.id] ? r.phoneState : r.scope }}</span>
-                <span v-if="phone && r.dec && !r.pending" class="sm" :class="r.retry && !r.partialRetry ? 'bad-text' : 't2'">{{ r.retry ? 'Retry available' : decisionWord(r.dec.decision) }}</span>
-                <span v-else-if="phone && r.stale" class="sm t2">Changed since proposed</span>
+                <span v-if="phone && r.dec && !r.pending" class="sm" :class="r.retry && !r.partialRetry ? 'bad-text' : 't2'">{{ r.retry ? tr('Retry available') : decisionWord(r.dec.decision) }}</span>
+                <span v-else-if="phone && r.stale" class="sm t2">{{ tr('Changed since proposed') }}</span>
               </span>
             </button>
-            <span v-if="r.linked.length" class="sr">Goes with {{ r.linked.map(opLabel).join(', ') }}. They switch on and off together.</span>
+            <span v-if="r.linked.length" class="sr">{{ tr('Goes with {0}. They switch on and off together.', r.linked.map(opLabel).join(', ')) }}</span>
           </div>
           <div v-if="!phone" class="ib-op-summary col g4"><span class="ell" :title="r.proposed">{{ r.proposed }}</span><span v-if="r.wasAll" class="lf-was ell" :title="r.wasAll">{{ r.wasAll }}</span></div>
           <div class="ib-op-side">
-            <span v-if="r.edited" class="led stg" role="img" aria-label="Edited, not saved"></span>
-            <span v-if="!phone && r.stale" class="pill partial">Changed since proposed</span>
-            <span v-if="!phone && r.dec && !r.pending" class="pill" :class="r.retry ? (r.partialRetry ? 'partial' : 'failed') : decisionClass(r.dec.decision)">{{ r.retry ? 'Retry available' : decisionWord(r.dec.decision) }}</span>
+            <span v-if="r.edited" class="led stg" role="img" :aria-label="tr('Edited, not saved')"></span>
+            <span v-if="!phone && r.stale" class="pill partial">{{ tr('Changed since proposed') }}</span>
+            <span v-if="!phone && r.dec && !r.pending" class="pill" :class="r.retry ? (r.partialRetry ? 'partial' : 'failed') : decisionClass(r.dec.decision)">{{ r.retry ? tr('Retry available') : decisionWord(r.dec.decision) }}</span>
           </div>
         </div>
         <div v-if="r.op.type === 'cover'" class="ib-comparison">
@@ -162,34 +163,34 @@ const rows = computed(() => props.ops.map((op) => rowView(op.id).value))
           <InboxArtwork side="After" :url="coverSrc(r.op.image ?? '')" :label="r.label" @inspect="openArt" />
         </div>
         <p v-for="peer in d.tag_conflicts?.[r.op.id]" :key="peer.proposal" class="ib-peer sm">
-          <span class="pill partial">Conflict</span> <RouterLink class="link" :to="{ path: `/inbox/${peer.proposal}`, query: filtersToQuery(inbox.filters) }">Proposal {{ peer.proposal }}</RouterLink> suggests a different value for {{ count(peer.tracks, 'track') }}.
+          <span class="pill partial">{{ tr('Conflict') }}</span> <RouterLink class="link" :to="{ path: `/inbox/${peer.proposal}`, query: filtersToQuery(inbox.filters) }">{{ tr('Proposal {0}', peer.proposal) }}</RouterLink> {{ tr('suggests a different value for {0}.', count(peer.tracks, 'track')) }}
         </p>
         <div v-if="open[r.op.id]" class="ib-op-val col g8">
-          <p v-if="r.conflict" class="bad-text sm" role="alert">Your draft for {{ r.conflict.originalLabel }} no longer matches this field ({{ r.conflict.reason }}).<template v-if="r.conflict.text"> Draft: <span class="mono">{{ r.conflict.text }}</span>.</template> <button type="button" class="link sm" @click="inbox.discard(r.conflict.opId)">Discard {{ r.conflict.originalLabel }} draft</button></p>
-          <p v-if="r.linked.length" class="t2 sm">Goes with <template v-for="(other, i) in r.linked" :key="other.id">{{ i ? ', ' : '' }}<button v-if="r.crossLinks.includes(other)" type="button" class="link sm" @click="emit('reveal', other.id)">{{ opLabel(other) }}</button><template v-else>{{ opLabel(other) }}</template></template>.</p>
-          <p v-if="r.tag?.anchor" class="t2 sm">MusicBrainz release <span class="mono">{{ r.tag.anchor }}</span></p>
+          <p v-if="r.conflict" class="bad-text sm" role="alert">{{ tr('Your draft for {0} no longer matches this field ({1}).', r.conflict.originalLabel, r.conflict.reason) }}<template v-if="r.conflict.text"> {{ ' ' + tr('Draft:') + ' ' }} <span class="mono">{{ r.conflict.text }}</span>.</template> <button type="button" class="link sm" @click="inbox.discard(r.conflict.opId)">{{ tr('Discard {0} draft', r.conflict.originalLabel) }}</button></p>
+          <p v-if="r.linked.length" class="t2 sm">{{ tr('Goes with') }} <template v-for="(other, i) in r.linked" :key="other.id">{{ i ? ', ' : '' }}<button v-if="r.crossLinks.includes(other)" type="button" class="link sm" @click="emit('reveal', other.id)">{{ opLabel(other) }}</button><template v-else>{{ opLabel(other) }}</template></template>.</p>
+          <p v-if="r.tag?.anchor" class="t2 sm">{{ tr('MusicBrainz release') }} <span class="mono">{{ r.tag.anchor }}</span></p>
           <template v-if="r.tag">
             <div v-if="r.pending && (r.tracks.length > 1 || r.isSplit)" class="line g8 wrap">
-              <button v-if="!r.isSplit" type="button" class="key sm flat" @click="split[r.op.id] = true"><LibTip title="Per track" :note="phone ? '' : inboxNotes.perTrack">Per track</LibTip></button>
-              <button v-else type="button" class="key sm flat" @click="groupMatching(r.tag)">Group matching values</button>
+              <button v-if="!r.isSplit" type="button" class="key sm flat" @click="split[r.op.id] = true"><LibTip :title="tr('Per track')" :note="phone ? '' : tr(inboxNotes.perTrack)">{{ tr('Per track') }}</LibTip></button>
+              <button v-else type="button" class="key sm flat" @click="groupMatching(r.tag)">{{ tr('Group matching values') }}</button>
             </div>
             <div v-for="(list, i) in r.visibleLists" :key="list.ids[0]" class="col g4 ib-val-group" :class="{ 'ib-track': r.spread }">
               <div v-if="r.spread" class="line g8 ib-track-head">
                 <span class="lbl-f grow ib-wrap" :title="list.ids.map((id) => trackLabel(d, id)).join(', ')">{{ blockLabel(list.ids) }}</span>
-                <button v-if="r.pending && list.ids.length === 1 && r.tracks.length > 1" type="button" class="link sm" @click="leaveOut(r.op.id, list.ids[0]!, i)">Leave out</button>
+                <button v-if="r.pending && list.ids.length === 1 && r.tracks.length > 1" type="button" class="link sm" @click="leaveOut(r.op.id, list.ids[0]!, i)">{{ tr('Leave out') }}</button>
               </div>
               <InboxValues v-if="r.pending && !r.conflict" :values="list.values" :label="r.spread ? `${r.label}, ${blockLabel(list.ids)}` : r.label" :long="isLong(r.op)" :genre="r.tag.field === 'genre' || r.tag.tag_key?.toUpperCase() === 'GENRE'" @update="(v) => inbox.setValues(r.op.id, list.ids, v)" />
               <p v-else class="ib-value">{{ shown(list.values) }}</p>
               <span v-if="was(r.op.id, list.ids)" class="lf-was ib-wrap" :title="was(r.op.id, list.ids)">{{ was(r.op.id, list.ids) }}</span>
             </div>
-            <button v-if="r.lists.length > r.visibleLists.length" type="button" class="link sm" @click="showMore[r.op.id] = true">Show {{ count(r.lists.length - r.visibleLists.length, r.isSplit ? 'more track' : 'more list') }}</button>
+            <button v-if="r.lists.length > r.visibleLists.length" type="button" class="link sm" @click="showMore[r.op.id] = true">{{ tr('Show {0}', count(r.lists.length - r.visibleLists.length, r.isSplit ? 'more track' : 'more list')) }}</button>
           </template>
           <template v-else-if="r.op.type === 'cover' && r.op.action === 'replace'">
-            <button v-if="r.pending && !r.conflict" type="button" class="rocker flat" role="switch" :aria-checked="inbox.everyTrack(r.op)" @click="inbox.setEveryTrack(r.op.id, !inbox.everyTrack(r.op))"><span class="rk" aria-hidden="true"><span class="rk-case"><span class="rk-paddle"></span></span></span><span class="rk-name">Embed in every track</span></button>
+            <button v-if="r.pending && !r.conflict" type="button" class="rocker flat" role="switch" :aria-checked="inbox.everyTrack(r.op)" @click="inbox.setEveryTrack(r.op.id, !inbox.everyTrack(r.op))"><span class="rk" aria-hidden="true"><span class="rk-case"><span class="rk-paddle"></span></span></span><span class="rk-name">{{ tr('Embed in every track') }}</span></button>
           </template>
-          <p v-if="r.dec && decidedLine(r.dec)" class="t2 sm">{{ decidedLine(r.dec) }}. <template v-if="r.retry">{{ r.partialRetry ? 'The write only updated some files. You can retry this field for the remaining files.' : 'The write failed before any files were written. You can retry this field.' }}</template></p>
-          <p v-if="r.dropped && r.pending" class="t2 sm">{{ count(r.dropped, 'track') }} left out.</p>
-          <button v-if="r.edited && r.pending" type="button" class="link sm" @click="inbox.discard(r.op.id)">Undo my edits to {{ r.label }}</button>
+          <p v-if="r.dec && decidedLine(r.dec)" class="t2 sm">{{ decidedLine(r.dec) }}. <template v-if="r.retry">{{ r.partialRetry ? tr('The write only updated some files. You can retry this field for the remaining files.') : tr('The write failed before any files were written. You can retry this field.') }}</template></p>
+          <p v-if="r.dropped && r.pending" class="t2 sm">{{ tr('{0} left out.', count(r.dropped, 'track')) }}</p>
+          <button v-if="r.edited && r.pending" type="button" class="link sm" @click="inbox.discard(r.op.id)">{{ tr('Undo my edits to {0}', r.label) }}</button>
         </div>
       </div>
     </div>

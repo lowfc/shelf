@@ -306,3 +306,56 @@ test('a Save started on album A does not submit album B if the album switches du
   expect(e.album?.id).toBe(8)
   expect(e.staged).toBe(1)
 })
+
+test('track art is staged separately and only the submitted overrides are cleared', async () => {
+  const { e, calls } = await opened()
+  e.stageCover({ upload: 'first', preview: 'local' }, 1)
+  e.stageCover({ delete: true }, 2)
+  e.stageCover({ upload: 'folder', preview: 'local-folder' })
+  expect(e.kept).toBe(3)
+  e.trackId = 1
+  expect(e.artworkUrl).toBe('local')
+  await e.save()
+  expect(body(calls, '/api/library/albums/7/save')[0]).toEqual({
+    confirm: [], cover: { upload: 'folder' }, tracks: [
+      { id: 1, revision: 'r1', cover: { upload: 'first' }, edits: [] },
+      { id: 2, revision: 'r2', cover: { delete: true }, edits: [] },
+    ],
+  })
+  e.stageCover({ upload: 'later' }, 2)
+  e.applyChange(change({ state: 'done', cover: true }))
+  await flushPromises()
+  expect(e.cover).toBeNull()
+  expect(e.trackCovers).toEqual({ 2: { upload: 'later' } })
+  expect(e.staged).toBe(1)
+  e.discard()
+  expect(e.kept).toBe(0)
+})
+
+test('saving only track artwork keeps other draft art and tags and refreshes the track preview', async () => {
+  const files = [{ track_id: 1, path: 'a/1.flac', kind: 'audio', written: true, revision: 'new', keys: [], cover_before: '', cover_after: 'a' }]
+  const { e, calls } = await opened({ '/api/library/changes/1': change({ state: 'done', cover: true, files: files as LibraryChange['files'] }) })
+  e.edit('album', ['Y'])
+  e.stageCover({ upload: 'old' }, 1)
+  e.stageCover({ upload: 'second' }, 2)
+  await e.saveCoverAlone('first', 1)
+  expect(body(calls, '/api/library/albums/7/save')[0]).toEqual({
+    confirm: [], tracks: [{ id: 1, revision: 'r1', edits: [], cover: { upload: 'first' } }],
+  })
+  e.applyChange(change({ state: 'done', cover: true }))
+  await flushPromises()
+  e.trackId = 1
+  expect(e.artworkUrl).toBe('/api/library/tracks/1/cover?v=new')
+  expect(e.staged).toBe(2)
+  expect(e.trackCovers).toEqual({ 2: { upload: 'second' } })
+  expect(e.tracks.map((t) => t.revision)).toEqual(['new', 'r2'])
+})
+
+test('a missing track cannot silently lose its staged cover', async () => {
+  const { e, calls } = await opened()
+  e.stageCover({ upload: 'orphan' }, 99)
+  await e.save()
+  expect(body(calls, '/api/library/albums/7/save')).toEqual([])
+  expect(e.outcome?.ok).toBe(false)
+  expect(e.staged).toBe(1)
+})

@@ -66,7 +66,7 @@ export interface LibraryIndex { indexing: boolean; ready: boolean; albums: numbe
 export interface TagKey { key: string; fields?: string[]; values: string[]; read_only?: boolean }
 export interface LibraryTrack {
   id: number; path: string; disc: number; track: number; title: string; artist: string; duration: number
-  quality: string; format: string; size: number; revision: string; error: string; issues: LibraryIssue[]
+  quality: string; format: string; size: number; revision: string; has_cover?: boolean; error: string; issues: LibraryIssue[]
   standard: TagKey[]; extended: TagKey[]; pictures: { type: string; mime: string; description: string }[]
 }
 export interface LibraryAlbumDetail extends Omit<LibraryAlbum, 'tracks'> { tracks: LibraryTrack[]; stale: boolean }

@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError, errorText, get, post } from '../api/client'
@@ -177,9 +178,9 @@ export const useDownloads = defineStore('downloads', () => {
     const level = useSettings().notices, failure = d.status === 'failed' || d.status === 'partial'
     if (level === 'off' || (level === 'failures' && !failure) || (!failure && d.status !== 'done')) return
     const base = { text: d.title || d.url, cover: d.cover_url, round: d.kind === 'artist', to: `/downloads/${d.id}` }
-    notice.value = d.status === 'failed' ? { ...base, title: 'Failed', sub: d.error || 'The download failed', lamp: 'bad' }
+    notice.value = d.status === 'failed' ? { ...base, title: tr('Failed'), sub: d.error || tr('The download failed'), lamp: 'bad' }
       : d.status === 'partial' ? { ...base, title: downloadResultWord(d), sub: partialSummary(d), lamp: 'warn' }
-      : { ...base, title: 'Downloaded', sub: [kindWord(d.kind), d.artist].filter(Boolean).join(' · '), lamp: 'ok' }
+      : { ...base, title: tr('Downloaded'), sub: [kindWord(d.kind), d.artist].filter(Boolean).join(' · '), lamp: 'ok' }
   }
 
   const all = computed(() => Object.values(items.value).sort((a, b) => a.id - b.id))
@@ -215,9 +216,9 @@ export const useDownloads = defineStore('downloads', () => {
       if (d.status !== 'queued' && d.status !== 'running' && d.status !== 'skipped') return d
       membership.value.set(d.id, d.in_library ?? !!opts.force)
       const label = useSources().formatLabel(d.source, d.format), skipped = d.status === 'skipped', waiting = ahead(d)
-      notice.value = { title: skipped ? 'Already in the library' : 'Queued', text: d.title || opts.title || '', sub: skipped ? 'Nothing to download' : [kindWord(ref_.kind), label, waiting ? `${waiting} ahead of it` : ''].filter(Boolean).join(' · '), cover: d.cover_url || opts.cover || '', round: ref_.kind === 'artist', lamp: '', desk: opts.force, to: '/downloads' }
+      notice.value = { title: skipped ? tr('Already in the library') : tr('Queued'), text: d.title || opts.title || '', sub: skipped ? tr('Nothing to download') : [kindWord(ref_.kind), label, waiting ? tr('{0} ahead of it', waiting) : ''].filter(Boolean).join(' · '), cover: d.cover_url || opts.cover || '', round: ref_.kind === 'artist', lamp: '', desk: opts.force, to: '/downloads' }
       return d
-    } catch (err) { notice.value = { title: "Couldn't queue", text: opts.title ?? '', sub: errorText(err), cover: opts.cover ?? '', round: false, lamp: 'bad', to: null }; return null }
+    } catch (err) { notice.value = { title: tr('Couldn\'t queue'), text: opts.title ?? '', sub: errorText(err), cover: opts.cover ?? '', round: false, lamp: 'bad', to: null }; return null }
   }
   async function cancel(id: number) {
     const since = revision

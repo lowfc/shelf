@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { keyColumns, keyPageForRoute, useKeys } from '../lib/keys'
@@ -32,11 +33,11 @@ watch(() => help.sheet, () => {
 </script>
 
 <template>
-  <Modal v-if="help.sheet" title="Help" title-id="dk-t" max-width="960px" @close="help.sheet = null">
+  <Modal v-if="help.sheet" :title="tr('Help')" title-id="dk-t" max-width="960px" @close="help.sheet = null">
     <div class="help-seg">
-      <div class="segk" role="radiogroup" aria-label="Help section">
-        <button type="button" role="radio" :aria-checked="help.sheet === 'guide'" @click="help.sheet = 'guide'">Tagging guide</button>
-        <button type="button" role="radio" :aria-checked="help.sheet === 'keys'" @click="help.sheet = 'keys'">Keyboard</button>
+      <div class="segk" role="radiogroup" :aria-label="tr('Help section')">
+        <button type="button" role="radio" :aria-checked="help.sheet === 'guide'" @click="help.sheet = 'guide'">{{ tr('Tagging guide') }}</button>
+        <button type="button" role="radio" :aria-checked="help.sheet === 'keys'" @click="help.sheet = 'keys'">{{ tr('Keyboard') }}</button>
       </div>
     </div>
     <div ref="bodyEl" class="help-body">
@@ -44,9 +45,9 @@ watch(() => help.sheet, () => {
       <div v-else class="help-keys">
         <div v-for="(col, n) in cols" :key="n" class="col">
           <template v-for="g in col" :key="g.name">
-            <h3 class="px t3">{{ g.name }}</h3>
+            <h3 class="px t3">{{ tr(g.name) }}</h3>
             <div v-for="k in g.keys" :key="k.what" class="kc-row">
-              <span>{{ k.what }}</span>
+              <span>{{ tr(k.what) }}</span>
               <span class="kc-keys">
                 <template v-for="(combo, ci) in k.combos" :key="ci">
                   <span v-if="ci" class="kc-or t3">/</span>

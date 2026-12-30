@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 import type { Acceptance, Decision, MemoryEvidence, Op, OpDecision, OpName, Preview, ProposalDetail, ProposalEvent, ProposalState, ProposalSummary } from '../api/agents'
 import { albumCoverUrl } from './covers'
 import { baseName, sameList } from './async'
@@ -23,10 +24,10 @@ export function trackLabel(d: ProposalDetail, trackId: number): string {
   const f = d.live?.preview?.files.find((x) => x.track_id === trackId) ?? d.current.preview?.files.find((x) => x.track_id === trackId)
   if (f) return baseName(f.path)
   const b = d.current.base.find((x) => x.track_id === trackId)
-  return b?.path ? baseName(b.path) : `Track ${trackId}`
+  return b?.path ? baseName(b.path) : tr('Track {0}', trackId)
 }
 export const opLabel = (op: Pick<OpName, 'id' | 'type' | 'field' | 'tag_key' | 'action'>) =>
-  op.type === 'cover' ? (op.action === 'remove' ? 'Remove cover' : 'Replace cover') : op.field ? fieldLabel(op.field) : (op.tag_key ?? op.id)
+  op.type === 'cover' ? (op.action === 'remove' ? tr('Remove cover') : tr('Replace cover')) : op.field ? fieldLabel(op.field) : (op.tag_key ?? op.id)
 export function opName(ops: Op[], id: string, decisions: OpDecision[] = []): string {
   const op = ops.find((item) => item.id === id)
   if (op) return opLabel(op)
@@ -36,22 +37,22 @@ export function opName(ops: Op[], id: string, decisions: OpDecision[] = []): str
 export function wasLine(before: (string[] | undefined)[]): string {
   const known = before.filter((v): v is string[] => !!v)
   if (!known.length) return ''
-  return known.some((v) => !sameList(v, known[0]!)) ? 'Was different on each track' : known[0]!.length ? `Was ${known[0]!.join(' / ')}` : 'Was empty'
+  return known.some((v) => !sameList(v, known[0]!)) ? tr('Was different on each track') : known[0]!.length ? tr('Was {0}', known[0]!.join(' / ')) : tr('Was empty')
 }
 export const isLong = (op: Op) => op.type === 'tag' && /lyrics/i.test(op.field ?? op.tag_key ?? '')
 export const stateWord = (p: Pick<ProposalSummary, 'state' | 'changes_requested'>) =>
-  p.state === 'withdrawn' ? 'Withdrawn' : p.state === 'reviewed' ? 'Reviewed' : p.changes_requested ? 'Changes requested' : 'Pending'
+  p.state === 'withdrawn' ? tr('Withdrawn') : p.state === 'reviewed' ? tr('Reviewed') : p.changes_requested ? tr('Changes requested') : tr('Pending')
 export const stateClass = (s: ProposalState, changesRequested = false) =>
   s === 'withdrawn' ? 'canceled' : s === 'reviewed' ? 'done' : changesRequested ? 'partial' : 'queued'
 
 const decisions: Record<Decision, [string, string]> = { pending: ['Pending', 'queued'], accepted: ['Accepted', 'done'], declined: ['Declined', 'failed'], superseded: ['Superseded', 'skipped'] }
-export const decisionWord = (d: Decision) => decisions[d][0]
+export const decisionWord = (d: Decision) => tr(decisions[d][0])
 export const decisionClass = (d: Decision) => decisions[d][1]
-export const summaryText = (s: ProposalSummary['summary']) => (['pending', 'accepted', 'declined', 'superseded'] as const).filter((k) => s[k] > 0).map((k) => `${s[k]} ${k}`).join(' · ')
+export const summaryText = (s: ProposalSummary['summary']) => (['pending', 'accepted', 'declined', 'superseded'] as const).filter((k) => s[k] > 0).map((k) => `${s[k]} ${tr(k)}`).join(' · ')
 
 const outcomeMap: Record<string, [string, string]> = { done: ['Written', 'done'], partial: ['Partly written', 'partial'], failed: ['Failed', 'failed'], writing: ['Writing', 'run'], undone: ['Undone', 'canceled'], expired: ['Left the history', 'canceled'] }
 const outcomeKey = (a: Acceptance) => (a.outcome.expired ? 'expired' : a.outcome.undone ? 'undone' : (a.outcome.state ?? ''))
-export const outcomeWord = (a: Acceptance) => outcomeMap[outcomeKey(a)]?.[0] ?? 'Queued'
+export const outcomeWord = (a: Acceptance) => tr(outcomeMap[outcomeKey(a)]?.[0] ?? 'Queued')
 export const outcomeClass = (a: Acceptance) => outcomeMap[outcomeKey(a)]?.[1] ?? 'queued'
 
 const eventWords: Record<string, string> = {
@@ -60,15 +61,15 @@ const eventWords: Record<string, string> = {
   accepted: 'accepted', declined: 'declined', outcome: 'reported the outcome',
 }
 export function eventLine(e: ProposalEvent, ops: Op[] = [], decisions: OpDecision[] = []): string {
-  const actor = e.actor_kind === 'system' ? 'Shelf' : e.actor || (e.actor_kind === 'agent' ? 'Agent' : 'Unknown')
-  const what = eventWords[e.kind] ?? e.kind.replace(/_/g, ' '), data = e.data ?? {}
-  if (e.kind === 'proposal_revised' || e.kind === 'proposal_edited') return `${actor} ${what}: revision ${String(data.from ?? '?')} to ${String(data.to ?? '?')}`
-  if (e.kind === 'outcome') return `${actor}: change ${String(data.change_id ?? '')} ${String(data.state ?? '')}${data.undone ? ', undone' : ''}`
+  const actor = e.actor_kind === 'system' ? 'Shelf' : e.actor || (e.actor_kind === 'agent' ? tr('Agent') : tr('Unknown'))
+  const what = tr(eventWords[e.kind] ?? e.kind.replace(/_/g, ' ')), data = e.data ?? {}
+  if (e.kind === 'proposal_revised' || e.kind === 'proposal_edited') return tr('{0} {1}: revision {2} to {3}', actor, what, String(data.from ?? '?'), String(data.to ?? '?'))
+  if (e.kind === 'outcome') return tr('{0}: change {1} {2}{3}', actor, String(data.change_id ?? ''), tr(String(data.state ?? '')), data.undone ? tr(', undone') : '')
   const names = Array.isArray(data.ops) ? ` ${(data.ops as string[]).map((id) => opName(ops, id, decisions)).join(', ')}` : ''
   return `${actor} ${what}${names}`
 }
-export const decidedLine = (op: OpDecision) => op.decision === 'pending' || !op.decided_by ? '' : `${decisionWord(op.decision)} by ${op.decided_by}${op.decided_rev ? ` at revision ${op.decided_rev}` : ''}`
-export const evidenceText = (e: MemoryEvidence) => e.proposal != null ? `Proposal ${e.proposal}` : e.event != null ? `Event ${e.event}` : e.change != null ? `Library change ${e.change}` : e.note ?? JSON.stringify(e)
+export const decidedLine = (op: OpDecision) => op.decision === 'pending' || !op.decided_by ? '' : tr('{0} by {1}{2}', decisionWord(op.decision), op.decided_by, op.decided_rev ? tr(' at revision {0}', op.decided_rev) : '')
+export const evidenceText = (e: MemoryEvidence) => e.proposal != null ? tr('Proposal {0}', e.proposal) : e.event != null ? tr('Event {0}', e.event) : e.change != null ? tr('Library change {0}', e.change) : e.note ?? JSON.stringify(e)
 export function proposalCover(album: ProposalSummary['album'], ops: OpName[] = []) {
   const image = ops.find((op) => op.type === 'cover' && op.action === 'replace')?.image
   return image ? coverSrc(image) : albumCoverUrl(album.current_id, album.cover_v)

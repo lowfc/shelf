@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import Modal from './Modal.vue'
 
 defineProps<{ url: string; label: string }>()
@@ -6,7 +7,7 @@ defineEmits<{ close: [] }>()
 </script>
 
 <template>
-  <Modal :title="label" :label="label" close-label="Close artwork preview" max-width="min(92vw, 720px)" dismiss-on-backdrop fit @close="$emit('close')">
+  <Modal :title="label" :label="label" :close-label="tr('Close artwork preview')" max-width="min(92vw, 720px)" dismiss-on-backdrop fit @close="$emit('close')">
     <div class="ib-cover-stage"><img :src="url" :alt="label" /></div>
   </Modal>
 </template>

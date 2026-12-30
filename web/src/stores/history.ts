@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { del, errorText, get, post } from '../api/client'
@@ -72,7 +73,7 @@ export const useHistory = defineStore('history', () => {
       running.value = { ...running.value, [job.id]: c.id }; if (confirm.length) editor.cancelAsks()
     } catch (err) {
       const refusal = refusalOf(err)
-      if (refusal?.reason === 'confirm') { editor.ask(refusal.confirm ?? [], (n) => reverse(c, n), c.undone ? 'Redo anyway' : 'Undo anyway'); return }
+      if (refusal?.reason === 'confirm') { editor.ask(refusal.confirm ?? [], (n) => reverse(c, n), c.undone ? tr('Redo anyway') : tr('Undo anyway')); return }
       if (confirm.length) editor.cancelAsks(); error.value = refusal?.error ?? errorText(err)
     }
   }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Format, Item } from '../api/types'
@@ -27,7 +28,7 @@ const live = computed(() => downloads.liveStatus(props.item.ref, props.item.stat
 const statusLine = computed(() => stateText(live.value))
 const active = computed(() => live.value?.state === 'queued' || live.value?.state === 'running')
 const inLibrary = computed(() => live.value?.state === 'in_library')
-const action = computed(() => (inLibrary.value ? 'Download again' : `Download ${kindWord(props.item.ref.kind).toLowerCase()}`))
+const action = computed(() => (inLibrary.value ? tr('Download again') : tr('Download {0}', kindWord(props.item.ref.kind).toLowerCase())))
 const top = computed(() => topFrequency(format.value, props.item.quality.sample_rate))
 const xOf = (hz: number) => 81.5 * Math.log10(hz / 20)
 const eqEdge = computed(() => Math.min(296, xOf(top.value ?? 20000)))
@@ -56,29 +57,29 @@ const pick = (f: Format) => { chosen.value = f.id; menu.value = false }
     <DownloadAgain v-if="asking && inLibrary" :title="item.title" :formats="formats" :initial="chosen" @close="asking = false" @confirm="go" />
     <span v-if="statusLine" class="st"><span class="led" :class="statusLine.led"></span>{{ statusLine.text }}</span>
     <RouterLink v-if="active" class="key block" :class="{ lg: phone }" :to="`/downloads/${live?.download_id}`">
-      {{ live?.state === 'running' ? `Downloading ${percent(live)}%` : 'Queued' }}
+      {{ live?.state === 'running' ? tr('Downloading {0}%', percent(live)) : tr('Queued') }}
     </RouterLink>
     <template v-else-if="phone">
       <div class="menu-at">
         <div class="split block">
           <button type="button" class="key sun lg" :disabled="busy" @click="start"><Icon name="download" />{{ action }}</button>
-          <button type="button" class="key sun lg icon" aria-label="Choose format" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu"><Icon name="chevron" /></button>
+          <button type="button" class="key sun lg icon" :aria-label="tr('Choose format')" aria-haspopup="menu" :aria-expanded="menu" @click="menu = !menu"><Icon name="chevron" /></button>
         </div>
         <FormatMenu v-if="menu" :formats="formats" :source="sources.name(source)" :chosen="chosen" @pick="pick" @close="menu = false" />
       </div>
-      <p class="t3 sm center">Format: {{ format?.label }}<template v-if="item.ref.kind === 'playlist'">. Tracks below this format download at their highest available quality.</template></p>
+      <p class="t3 sm center">{{ tr('Format: {0}', format?.label) }}<template v-if="item.ref.kind === 'playlist'">. {{ tr('Tracks below this format download at their highest available quality.') }}</template></p>
     </template>
     <template v-else>
       <button type="button" class="key sun start" :disabled="busy" @click="start"><Icon name="download" />{{ action }} · {{ format?.label }}</button>
       <div v-if="formats.length" class="panel line g14 wrap">
         <FormatKnob v-model="chosen" :formats="formats" />
-        <div v-if="item.ref.kind === 'album' && top" class="eq" role="img" :aria-label="`${format?.label}, reaches ${(top / 1000).toFixed(1)} kHz`">
+        <div v-if="item.ref.kind === 'album' && top" class="eq" role="img" :aria-label="tr('{0}, reaches {1} kHz', format?.label, (top / 1000).toFixed(1))">
           <svg viewBox="0 0 300 100" aria-hidden="true">
             <path class="grid" d="M0 30 H300 M0 60 H300 M57 0 V100 M138 0 V100 M220 0 V100" />
             <path class="fill" :d="`M0 30 H${eqEdge} L${eqEdge + 3} 90 L0 90 Z`" />
             <path class="curve" :d="`M0 30 H${eqEdge} L${eqEdge + 3} 90`" />
             <line class="limit" :x1="eqLimit" y1="6" :x2="eqLimit" y2="94" />
-            <text x="4" y="96">20 Hz</text><text x="122" y="96">1 kHz</text><text x="214" y="16">20 kHz</text>
+            <text x="4" y="96">{{ tr('20 Hz') }}</text><text x="122" y="96">{{ tr('1 kHz') }}</text><text x="214" y="16">{{ tr('20 kHz') }}</text>
           </svg>
         </div>
         <p v-else class="t2 sm about">{{ format?.description }}</p>

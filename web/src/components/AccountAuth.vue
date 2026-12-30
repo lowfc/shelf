@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
+import LocaleSwitch from './LocaleSwitch.vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '../api/client'
@@ -37,7 +39,7 @@ onMounted(() => {
 const openings: [string, string][] = [['/library', 'THE LIBRARY'], ['/inbox', 'THE INBOX'], ['/search', 'SEARCH'], ['/downloads', 'DOWNLOADS'], ['/status', 'STATUS']]
 const opening = computed(() => (openings.find(([to]) => route.path.startsWith(to)) ?? openings[0]!)[1])
 const phase = computed<SignState>(() => props.mode === 'dialog' ? state.value : !auth.ready ? (auth.error ? 'noanswer' : 'checking') : auth.setupNeeded ? (auth.setupUI ? (state.value === 'out' ? 'create' : state.value) : 'setup') : state.value)
-const shown = computed(() => { const d = display(phase.value, { name: username.value, passkeys, kept: editor.kept }); if (phase.value === 'hello') d.lines[1] = `OPENING ${opening.value}`; return d })
+const shown = computed(() => { const d = display(phase.value, { name: username.value, passkeys, kept: editor.kept }); if (phase.value === 'hello') d.lines[1] = tr('OPENING {0}', tr(opening.value)); return d })
 const form = computed(() => auth.ready && !auth.setupNeeded), creating = computed(() => auth.ready && auth.setupNeeded && auth.setupUI)
 const busy = computed(() => ['busy', 'creating', 'waiting', 'hello'].includes(state.value))
 const slideOn = computed(() => state.value === 'waiting' || on.value), slideDisabled = computed(() => state.value === 'busy' || state.value === 'hello')
@@ -86,17 +88,17 @@ const notMe = () => { other.value = true; username.value = ''; void nextTick(() 
 <template>
   <dialog v-if="mode === 'dialog'" ref="dialog" class="account-dialog rs" :class="{ day: theme.day }" aria-labelledby="account-login-title" @cancel.prevent>
     <section class="win">
-      <div class="tb"><h1 id="account-login-title">Sign in again</h1><span class="stripes"></span></div>
+      <div class="tb"><h1 id="account-login-title">{{ tr('Sign in again') }}</h1><span class="stripes"></span><LocaleSwitch /></div>
       <form class="col g12 pad" @submit.prevent="signIn()">
         <div :key="shown.tone === 'err' ? 'alert' : 'status'" class="lcd account-lcd" :class="shown.tone" :role="shown.tone === 'err' ? 'alert' : 'status'"><div v-for="(l, i) in shown.lines" :key="i" class="lcd-l">{{ l }}</div></div>
         <div class="col g4">
-          <label class="lbl-f">Username<input ref="usernameEl" v-model="username" class="input" name="username" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" required maxlength="32" :readonly="!other || busy" /></label>
-          <button v-if="!other" class="link sm start" type="button" @click="notMe">Not {{ known }}?</button>
+          <label class="lbl-f">{{ tr('Username') }}<input ref="usernameEl" v-model="username" class="input" name="username" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" required maxlength="32" :readonly="!other || busy" /></label>
+          <button v-if="!other" class="link sm start" type="button" @click="notMe">{{ tr('Not {0}?', known) }}</button>
         </div>
-        <label class="lbl-f">Password<input ref="passwordEl" v-model="password" class="input" name="password" type="password" autocomplete="current-password" required :readonly="busy" /></label>
-        <button class="key sun block" type="submit" :class="{ pressed: state === 'busy' }" :disabled="busy">Sign in</button>
+        <label class="lbl-f">{{ tr('Password') }}<input ref="passwordEl" v-model="password" class="input" name="password" type="password" autocomplete="current-password" required :readonly="busy" /></label>
+        <button class="key sun block" type="submit" :class="{ pressed: state === 'busy' }" :disabled="busy">{{ tr('Sign in') }}</button>
         <div v-if="passkeys" class="acct-pk account-pk">
-          <button type="button" class="slide row" role="switch" :aria-checked="slideOn" :aria-disabled="slideDisabled || undefined" aria-label="Sign in with a passkey" v-on="slideEvents"><span class="sl-name">Passkey</span><span class="sl-row"><span class="sl-t off">OFF</span><span class="sl-track"><span class="sl-cap"></span></span><span class="sl-t on">ON</span></span></button>
+          <button type="button" class="slide row" role="switch" :aria-checked="slideOn" :aria-disabled="slideDisabled || undefined" :aria-label="tr('Sign in with a passkey')" v-on="slideEvents"><span class="sl-name">{{ tr('Passkey') }}</span><span class="sl-row"><span class="sl-t off">{{ tr('OFF') }}</span><span class="sl-track"><span class="sl-cap"></span></span><span class="sl-t on">{{ tr('ON') }}</span></span></button>
         </div>
       </form>
     </section>
@@ -105,30 +107,30 @@ const notMe = () => { other.value = true; username.value = ''; void nextTick(() 
   <div v-else class="rs desk acct-desk" :class="{ day: theme.day, console: !phone, 'acct-phone': phone }">
     <main :class="phone ? 'stack acct-stack' : 'acct-main'" :style="phone ? { bottom: `${keyboard + 10}px` } : undefined" :data-keyboard="phone && keyboard > 0 || undefined">
       <section class="win acct-unit" :class="{ unit: !phone }" aria-labelledby="acct-h">
-        <h1 id="acct-h" class="sr">{{ creating ? 'Create the first Music Shelf account' : 'Sign in to Music Shelf' }}</h1>
+        <h1 id="acct-h" class="sr">{{ creating ? tr('Create the first Music Shelf account') : tr('Sign in to Music Shelf') }}</h1>
         <div ref="bodyEl" :class="phone ? 'vscroll acct-body' : 'unit-body acct-body'" @focusin="keepKeyInView">
           <div v-if="!phone && form && passkeys" class="acct-left">
             <KeySwitch :on="on" press @press="slide" />
-            <button type="button" class="slide acct-slide" role="switch" :aria-checked="slideOn" :aria-disabled="slideDisabled || undefined" aria-label="Sign in with a passkey" v-on="slideEvents"><span class="sl-name">Passkey</span><span class="sl-row"><span class="sl-t off">OFF</span><span class="sl-track"><span class="sl-cap"></span></span><span class="sl-t on">ON</span></span></button>
+            <button type="button" class="slide acct-slide" role="switch" :aria-checked="slideOn" :aria-disabled="slideDisabled || undefined" :aria-label="tr('Sign in with a passkey')" v-on="slideEvents"><span class="sl-name">{{ tr('Passkey') }}</span><span class="sl-row"><span class="sl-t off">{{ tr('OFF') }}</span><span class="sl-track"><span class="sl-cap"></span></span><span class="sl-t on">{{ tr('ON') }}</span></span></button>
           </div>
           <div class="col g16 grow">
-            <div :key="shown.tone === 'err' ? 'alert' : 'status'" class="lcd acct-lcd" :class="shown.tone" :role="shown.tone === 'err' ? 'alert' : 'status'"><div class="lcd-l dim"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>MUSIC SHELF</div><div v-for="(l, i) in shown.lines" :key="i" class="lcd-l">{{ l }}</div></div>
+            <div :key="shown.tone === 'err' ? 'alert' : 'status'" class="lcd acct-lcd" :class="shown.tone" :role="shown.tone === 'err' ? 'alert' : 'status'"><div class="acct-label"><span class="lcd-l dim"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>MUSIC SHELF</span><LocaleSwitch /></div><div v-for="(l, i) in shown.lines" :key="i" class="lcd-l">{{ l }}</div></div>
             <div v-if="phase === 'hello'" class="line g10 center-row acct-lamps" aria-hidden="true"><span v-for="i in 3" :key="i" class="led" :class="lit >= i ? 'ok' : 'off'"></span><span class="vfd num">{{ clock(now) }}</span></div>
             <form v-else-if="form" class="col g14" @submit.prevent="signIn()">
-              <label class="lbl-f">Username<input v-model="username" class="input" name="username" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" required maxlength="32" autofocus :readonly="busy" /></label>
-              <label class="lbl-f">Password<input ref="passwordEl" v-model="password" class="input" name="password" type="password" autocomplete="current-password" required :readonly="busy" /></label>
-              <button class="key sun lg block" type="submit" :class="{ pressed: state === 'busy' }" :disabled="busy">Sign in</button>
+              <label class="lbl-f">{{ tr('Username') }}<input v-model="username" class="input" name="username" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" required maxlength="32" autofocus :readonly="busy" /></label>
+              <label class="lbl-f">{{ tr('Password') }}<input ref="passwordEl" v-model="password" class="input" name="password" type="password" autocomplete="current-password" required :readonly="busy" /></label>
+              <button class="key sun lg block" type="submit" :class="{ pressed: state === 'busy' }" :disabled="busy">{{ tr('Sign in') }}</button>
             </form>
             <form v-else-if="creating" class="col g14" @submit.prevent="create">
-              <label class="lbl-f">Username<input v-model="username" class="input" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32" pattern="[A-Za-z0-9._\-]+" title="Letters, digits, dots, underscores and hyphens" autofocus :readonly="busy" /></label>
-              <label class="lbl-f">Password<input ref="newEl" v-model="password" class="input" name="password" type="password" autocomplete="new-password" required :readonly="busy" /></label>
-              <label class="lbl-f">Repeat password<input ref="repeatEl" v-model="repeat" class="input" name="password2" type="password" autocomplete="new-password" required :readonly="busy" /></label>
-              <button class="key sun lg block" type="submit" :class="{ pressed: state === 'creating' }" :disabled="busy">Create account</button>
+              <label class="lbl-f">{{ tr('Username') }}<input v-model="username" class="input" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32" pattern="[A-Za-z0-9._\-]+" :title="tr('Letters, digits, dots, underscores and hyphens')" autofocus :readonly="busy" /></label>
+              <label class="lbl-f">{{ tr('Password') }}<input ref="newEl" v-model="password" class="input" name="password" type="password" autocomplete="new-password" required :readonly="busy" /></label>
+              <label class="lbl-f">{{ tr('Repeat password') }}<input ref="repeatEl" v-model="repeat" class="input" name="password2" type="password" autocomplete="new-password" required :readonly="busy" /></label>
+              <button class="key sun lg block" type="submit" :class="{ pressed: state === 'creating' }" :disabled="busy">{{ tr('Create account') }}</button>
             </form>
-            <template v-else-if="phase === 'setup'"><p class="sm">Run this in the server's terminal, then reload the page.</p><pre class="term"><span class="ts">$</span> shelf manage users add &lt;username&gt;</pre><button class="key block" type="button" @click="browser.reload()">Reload</button></template>
-            <button v-else-if="phase === 'noanswer'" class="key sun lg block" type="button" @click="auth.check().catch(() => {})">Try again</button>
+            <template v-else-if="phase === 'setup'"><p class="sm">{{ tr('Run this in the server\'s terminal, then reload the page.') }}</p><pre class="term"><span class="ts">$</span> shelf manage users add &lt;username&gt;</pre><button class="key block" type="button" @click="browser.reload()">{{ tr('Reload') }}</button></template>
+            <button v-else-if="phase === 'noanswer'" class="key sun lg block" type="button" @click="auth.check().catch(() => {})">{{ tr('Try again') }}</button>
             <div v-if="phone && form && passkeys" class="acct-pk">
-              <button type="button" class="slide row" role="switch" :aria-checked="slideOn" :aria-disabled="slideDisabled || undefined" aria-label="Sign in with a passkey" v-on="slideEvents"><span class="sl-name">Passkey</span><span class="sl-row"><span class="sl-t off">OFF</span><span class="sl-track"><span class="sl-cap"></span></span><span class="sl-t on">ON</span></span></button>
+              <button type="button" class="slide row" role="switch" :aria-checked="slideOn" :aria-disabled="slideDisabled || undefined" :aria-label="tr('Sign in with a passkey')" v-on="slideEvents"><span class="sl-name">{{ tr('Passkey') }}</span><span class="sl-row"><span class="sl-t off">{{ tr('OFF') }}</span><span class="sl-track"><span class="sl-cap"></span></span><span class="sl-t on">{{ tr('ON') }}</span></span></button>
             </div>
           </div>
         </div>
@@ -150,6 +152,7 @@ const notMe = () => { other.value = true; username.value = ''; void nextTick(() 
 .rs .acct-unit.unit { width: min(458px, 100%); flex: none; }
 .rs .acct-unit.unit:has(.acct-left) { width: min(680px, 100%); }
 .rs .acct-unit .acct-lcd .dim { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--text); font-weight: 600; letter-spacing: .07em; }
+.rs .acct-label { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
 .rs .acct-unit .logo { transform: scale(.75) skewX(-9deg); }
 .rs .acct-unit .unit-body.acct-body { flex-wrap: nowrap; align-items: stretch; gap: 22px 30px; padding: 22px 24px; }
 .rs .acct-left { width: 185px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }

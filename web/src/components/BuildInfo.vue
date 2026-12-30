@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 import { computed, onMounted, ref } from 'vue'
 import { get } from '../api/client'
 import PartCard from './PartCard.vue'
@@ -18,8 +19,8 @@ onMounted(async () => {
 })
 
 const lines = computed(() => {
-  if (version.value) return [`VERSION ${version.value.toUpperCase()}`]
-  return [failed.value ? "VERSION DOESN'T ANSWER" : 'READING THE VERSION']
+  if (version.value) return [tr('VERSION {0}', version.value.toUpperCase())]
+  return [failed.value ? tr('VERSION DOESN\'T ANSWER') : tr('READING THE VERSION')]
 })
 </script>
 

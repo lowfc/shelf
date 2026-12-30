@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../lib/i18n'
 defineProps<{ label: string }>()
 const emit = defineEmits<{ move: [number] }>()
 
@@ -28,5 +29,5 @@ function key(e: KeyboardEvent) {
 </script>
 
 <template>
-  <button type="button" class="lib-split" :aria-label="`Resize the ${label}. Left and right arrows change the width.`" title="Drag to resize" @pointerdown="down" @pointermove="drag" @pointerup="up" @pointercancel="up" @keydown="key"></button>
+  <button type="button" class="lib-split" :aria-label="tr('Resize the {0}. Left and right arrows change the width.', label)" :title="tr('Drag to resize')" @pointerdown="down" @pointermove="drag" @pointerup="up" @pointercancel="up" @keydown="key"></button>
 </template>

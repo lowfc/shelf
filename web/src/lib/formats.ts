@@ -15,7 +15,6 @@ export function releaseFormats(formats: Format[], kind: Kind, quality: Quality |
 }
 
 export const knobAngles = (n: number) => (n < 2 ? [45] : Array.from({ length: n }, (_, i) => 45 + (90 * i) / (n - 1)))
-export const typeAngles = [-75, -40, 40, 75]
 
 export function topFrequency(format: Format | undefined, sampleRate: number | undefined): number | undefined {
   const limit = format?.description.match(/([\d.]+) kHz/)?.[1]

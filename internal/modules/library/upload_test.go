@@ -66,9 +66,14 @@ func expectHTTP(t *testing.T, rec *httptest.ResponseRecorder, want int, contains
 
 func makeTaggedFLAC(t *testing.T, tags map[string][]string) []byte {
 	t.Helper()
-	src, err := os.ReadFile(filepath.Join("tagio", "testdata", "track.flac"))
+	return taggedFixture(t, "track.flac", tags)
+}
+
+func taggedFixture(t *testing.T, name string, tags map[string][]string) []byte {
+	t.Helper()
+	src, err := os.ReadFile(filepath.Join("tagio", "testdata", name))
 	mustOK(t, err)
-	tmp := filepath.Join(t.TempDir(), "track.flac")
+	tmp := filepath.Join(t.TempDir(), name)
 	mustOK(t, os.WriteFile(tmp, src, 0o644))
 	if len(tags) > 0 {
 		mustOK(t, taglib.WriteTags(tmp, tags, 0))

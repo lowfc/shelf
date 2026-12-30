@@ -125,9 +125,6 @@ func (m *Module) openTrackDestination(t trackTarget, files []uploadFileJSON) (de
 		if ic.ignored(path.Join(t.dir(), f.DestPath)) {
 			return nil, refusedErr(fmt.Sprintf("Audio file %s is ignored by .ndignore", f.SourcePath))
 		}
-		if _, err := root.Lstat(f.DestPath); !errors.Is(err, fs.ErrNotExist) {
-			return nil, trackNameConflict(f.DestPath)
-		}
 	}
 	return root, uploadErr{}
 }
@@ -217,6 +214,10 @@ func (m *Module) publishAlbumTracks(ctx context.Context, sess *uploadSession, ur
 	if ue.status != 0 {
 		return "", "", ue
 	}
+	if ue := sess.skipExistingNames(initial); ue.status != 0 {
+		_ = initial.Close()
+		return "", "", ue
+	}
 	before, err := initial.Lstat(path.Base(t.reference))
 	_ = initial.Close()
 	if err != nil || !before.Mode().IsRegular() {
@@ -231,34 +232,60 @@ func (m *Module) publishAlbumTracks(ctx context.Context, sess *uploadSession, ur
 	if ref.AlbumID() != t.ndID {
 		return "", "", errAlbumChanged
 	}
-	if ue := m.prepareAlbumTracks(ctx, sess, sr, ref, rules); ue.status != 0 {
+	if ue := m.skipMatchingAudio(ctx, sess); ue.status != 0 {
 		return "", "", ue
 	}
-	// The staged files have been rewritten. From here on a failed finish
-	// discards the session instead of offering a retry with stale byte offsets.
-	current, ue = m.resolveTrackTarget(ctx, t.id)
-	if ue.status != 0 || current != t || rules.ID() != m.currentRules().ID() {
-		return "", "", errAlbumChanged
-	}
-	dest, ue := m.openTrackDestination(t, sess.files)
-	if ue.status != 0 {
-		return "", "", ue
-	}
-	defer func() { _ = dest.Close() }()
-	info, err := dest.Lstat(path.Base(t.reference))
-	if err != nil || !os.SameFile(info, before) || info.Size() != src.Size || !info.ModTime().Equal(src.ModTime) {
-		return "", "", errAlbumChanged
-	}
-	if !verifyStageMarker(sr, sess.id, os.Getuid()) {
-		return "", "", errUploadStageChanged
-	}
-	if ue := linkAlbumTracks(sr, dest, sess.files); ue.status != 0 {
-		return "", "", ue
+	for len(sess.files) > 0 {
+		if ue := m.prepareAlbumTracks(ctx, sess, sr, ref, rules); ue.status != 0 {
+			return "", "", ue
+		}
+		ue = m.publishTrackSelection(ctx, sess, sr, before, rules)
+		if ue.status == 0 {
+			break
+		}
+		if ue.reason != uploadReasonExists {
+			return "", "", ue
+		}
+		// A file appeared during tagging. The exclusive link operation
+		// rolled back this attempt. Renumber just the remaining tracks.
 	}
 	if !removeVerifiedStageDir(ur, m.root, sess.uploadDir, sess.stageBase, sess.id, os.Getuid(), m.uploads.beforeStageRemove) {
 		m.log.Warn("library: could not clean up track upload", "folder", sess.relFolder)
 	}
 	return ref.Album(), ref.AlbumArtist(), uploadErr{}
+}
+
+func (m *Module) publishTrackSelection(ctx context.Context, sess *uploadSession, sr *os.Root, before fs.FileInfo, rules *tagio.Rules) uploadErr {
+	t := *sess.target
+	// The staged files have been rewritten. From here on a failed finish
+	// discards the session instead of offering a retry with stale byte offsets.
+	current, ue := m.resolveTrackTarget(ctx, t.id)
+	if ue.status != 0 || current != t || rules.ID() != m.currentRules().ID() {
+		return errAlbumChanged
+	}
+	dest, ue := m.openTrackDestination(t, sess.files)
+	if ue.status != 0 {
+		return ue
+	}
+	defer func() { _ = dest.Close() }()
+	info, err := dest.Lstat(path.Base(t.reference))
+	if err != nil || !os.SameFile(info, before) || info.Size() != before.Size() || !info.ModTime().Equal(before.ModTime()) {
+		return errAlbumChanged
+	}
+	if !verifyStageMarker(sr, sess.id, os.Getuid()) {
+		return errUploadStageChanged
+	}
+	ue = linkAlbumTracks(sr, dest, sess.files)
+	if ue.reason == uploadReasonExists {
+		count := len(sess.files)
+		if conflict := sess.skipExistingNames(dest); conflict.status != 0 {
+			return conflict
+		}
+		if count == len(sess.files) {
+			return errAlbumChanged
+		}
+	}
+	return ue
 }
 
 func (m *Module) prepareAlbumTracks(ctx context.Context, sess *uploadSession, sr *os.Root, ref tagio.View, rules *tagio.Rules) uploadErr {

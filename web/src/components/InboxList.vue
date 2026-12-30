@@ -96,13 +96,13 @@ defineExpose({ focusRow, focusSearch: () => searchEl.value?.focus(), step, openR
     <div class="tb">
       <RouterLink v-if="phone" class="wbtn" to="/library" aria-label="Back to the library" title="Library"><Icon name="back" /></RouterLink>
       <h1 id="ib-h">Inbox</h1><span class="stripes"></span>
-      <RouterLink class="wbtn txt fdbtn" to="/inbox/memory"><span class="fd" aria-hidden="true"><span class="fd-disk"></span><span class="fd-face"></span></span><LibTip title="Memory" :note="inboxNotes.memory">Memory</LibTip></RouterLink>
+      <RouterLink class="wbtn txt fdbtn" to="/inbox/memory"><Icon name="archive" /><LibTip title="Memory" :note="inboxNotes.memory">Memory</LibTip></RouterLink>
     </div>
     <div class="top pad col g8">
       <RouterLink v-if="inbox.ruleNotice" class="link line g8 start ib-rules" to="/inbox/memory?status=proposed"><span class="led warn" aria-hidden="true"></span>{{ inbox.ruleNotice }}</RouterLink>
       <SearchField ref="searchEl" :model-value="searchText" label="Search the inbox" :placeholder="phone ? 'Album, artist or field' : 'Search'" @update:model-value="onSearch" @submit="submitSearch" @clear="clearSearch" />
     </div>
-    <Rotary color="grey" :options="states" :model-value="inbox.filters.state" label="State" knob-verb="Change the state" @update:model-value="set({ state: $event })" />
+    <Rotary :options="states" :model-value="inbox.filters.state" label="State" @update:model-value="set({ state: $event })" />
     <div class="ib-filters">
       <PickMenu label="Agent" :options="agentOptions" :value="inbox.filters.connection ?? 0" @pick="(id) => set({ connection: id || null })" />
       <PickMenu label="Kind" :options="kinds" :value="inbox.filters.kind" @pick="(id) => set({ kind: id })" />

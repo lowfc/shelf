@@ -21,10 +21,10 @@ const two = (n: number) => String(n).padStart(2, '0')
 
 <style scoped>
 .rs .g6 { gap: 6px; }
-.rs .spine { display: grid; grid-template-columns: 14px 30px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; min-height: 56px; padding-right: 8px; overflow: hidden; background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .03) 0 2px, transparent 2px 7px), linear-gradient(180deg, #D3B485, var(--box)); border: 1px solid var(--ink); border-radius: 3px; box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .35), 2px 3px 5px rgba(0, 0, 0, .35); color: var(--box-ink); }
+.rs .spine { display: grid; grid-template-columns: 14px 30px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; min-height: 56px; padding-right: 8px; overflow: hidden; background: var(--box); border: 1px solid var(--line); border-radius: 9px; color: var(--box-ink); }
 .rs .spine .band { align-self: stretch; width: 14px; height: auto; border: 0; border-right: 1px solid var(--ink); border-radius: 0; box-shadow: none; }
 .rs .spine .no { font: 400 18px var(--disp); color: var(--box-ink); text-align: center; }
-.rs .spine .two { padding: 4px 10px; background: var(--tape); clip-path: polygon(0 6%, 4% 0, 60% 4%, 100% 0, 98% 50%, 100% 100%, 40% 96%, 3% 100%, 1% 50%); }
+.rs .spine .two { padding: 4px 10px; }
 .rs .spine :is(.ttl, .sub) { color: var(--box-ink); } .rs .spine .ttl { font-size: 14px; }
 .rs .spine .key { --key-hl: rgba(255, 255, 255, .3); } .rs .spine .key.sm { width: 44px; height: 44px; }
 </style>

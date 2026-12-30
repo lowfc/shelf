@@ -89,7 +89,7 @@ watch(() => props.cursor, () => void nextTick(() => resRoot.value?.querySelector
         <p v-if="!phone" class="t2 sm about">Shelf searches every enabled source and shows the results in one list.</p>
       </div>
     </div>
-    <Rotary v-if="!search.link && !firstRun" color="red" :options="types" :model-value="search.type" label="Type" knob-verb="Switch type" @update:model-value="emit('type', $event)" />
+    <Rotary v-if="!search.link && !firstRun" :options="types" :model-value="search.type" label="Type" @update:model-value="emit('type', $event)" />
     <div class="vscroll fill">
       <div v-if="firstRun" class="col g12 pad">
         <div class="lcd lcd-state"><div class="lcd-big">NO SOURCE READY</div><div class="lcd-l">SET UP QOBUZ OR APPLE MUSIC</div></div>
@@ -147,7 +147,7 @@ watch(() => props.cursor, () => void nextTick(() => resRoot.value?.querySelector
             <div class="line g12 between pad wrap"><span v-if="phone" class="t3 sm num">{{ shown }}</span><span v-else class="t3 sm">↑ ↓ move · Enter opens · Esc closes · / searches · ? keys</span><ScrollMore v-if="search.hasMore" class="grow" :load="search.loadMore" :count="search.items.length" :busy="search.loading" /></div>
           </template>
           <div v-else-if="limited" class="col g12 pad">
-            <div class="vu" role="img" :aria-label="`Wait: ${rateLeft} seconds left`"><div class="vu-face"><svg viewBox="0 0 200 120" aria-hidden="true"><path class="arc" d="M29.29 65.74 A110 110 0 0 1 170.71 65.74" /><path class="ticks" d="M27.36 63.44 A113 113 0 0 1 172.64 63.44" /><path class="ticks major" d="M25.76 61.52 A115.5 115.5 0 0 1 174.24 61.52" /><text class="vn" x="16.4" y="54.4">0</text><text class="vn" x="55.5" y="31.8">15</text><text class="vn" x="100" y="24">30</text><text class="vn" x="144.5" y="31.8">45</text><text class="vn" x="183.6" y="54.4">60</text><g :transform="`rotate(${(rateLeft / 60) * 80 - 40} 100 150)`"><line class="needle-sh" x1="101.5" y1="150" x2="101.5" y2="36" /><line class="needle" x1="100" y1="150" x2="100" y2="34" /></g><path class="hub" d="M78 120 A22 22 0 0 1 122 120 Z" /></svg></div></div>
+            <div class="vu" role="img" :aria-label="`Wait: ${rateLeft} seconds left`"><div class="vu-face"><svg viewBox="0 0 200 120" aria-hidden="true"><path class="arc" d="M29.29 65.74 A110 110 0 0 1 170.71 65.74" /><path class="ticks" d="M27.36 63.44 A113 113 0 0 1 172.64 63.44" /><path class="ticks major" d="M25.76 61.52 A115.5 115.5 0 0 1 174.24 61.52" /><text class="vn" x="16.4" y="54.4">0</text><text class="vn" x="55.5" y="31.8">15</text><text class="vn" x="100" y="24">30</text><text class="vn" x="144.5" y="31.8">45</text><text class="vn" x="183.6" y="54.4">60</text><g :transform="`rotate(${(rateLeft / 60) * 80 - 40} 100 150)`"><line class="needle" x1="100" y1="150" x2="100" y2="34" /></g><path class="hub" d="M78 120 A22 22 0 0 1 122 120 Z" /></svg></div></div>
             <p class="center bold">{{ limited.error }}</p><p class="t2 sm center">Downloads already running carry on.</p><button type="button" class="key block" @click="search.submit()">Try again</button>
           </div>
           <div v-else-if="search.failed.length" class="col g12 pad"><template v-for="r in search.failed" :key="r.id"><div class="lcd lcd-state"><div class="lcd-big">{{ reason(r).toUpperCase() }}</div><div class="lcd-l">{{ sources.name(r.id).toUpperCase() }}</div></div><p class="t2 center">{{ sources.name(r.id) }} can't search right now. {{ fromOthers() }}</p></template><RouterLink class="key block" to="/status">Open Status</RouterLink></div>
@@ -166,7 +166,7 @@ watch(() => props.cursor, () => void nextTick(() => resRoot.value?.querySelector
 .rs .tb .srcbtn { flex: 0 1 auto; min-width: 0; }
 @media (max-width: 380px) { .rs .tb { gap: 6px; } .rs .tb .stripes { display: none; } .rs .tb h1 { margin-right: auto; } .rs .tb .srcbtn { gap: 5px; padding: 0 7px; } }
 .rs .source-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rs .rockers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 10px; background: var(--win-2); border: 1px solid var(--ink); border-radius: 6px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .35); }
+.rs .rockers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 10px; background: var(--win-2); border: 1px solid var(--ink); border-radius: 10px; }
 .rs .about { margin-left: auto; max-width: 320px; } .rs .res-wrap { container-type: inline-size; }
 .rs .g-res .ver, .rs .g-res .src { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rs .g-res .ver { flex-shrink: 100; }
@@ -176,10 +176,9 @@ watch(() => props.cursor, () => void nextTick(() => resRoot.value?.querySelector
 .rs .g-res-n { grid-template-columns: var(--cv) minmax(140px, 1fr) 130px 124px 46px; }
 .rs .open { gap: 3px; color: inherit; } .rs .extra { flex-wrap: wrap; row-gap: 4px; margin-top: 4px; }
 .rs .g-ph.k-track { grid-template-columns: 48px minmax(0, 1fr) 50px; } .rs .g-ph.k-artist { grid-template-columns: 56px minmax(0, 1fr) 50px; } .rs .key.go { width: 50px; height: 50px; }
-.rs .vu { display: flex; align-items: center; align-self: center; width: 100%; max-width: 320px; padding: 6px; background: #0C0F13; border: 1px solid var(--ink); border-radius: 7px; box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .08), 1px 2px 4px rgba(0, 0, 0, .4); }
-.rs .vu-face { position: relative; width: 100%; overflow: hidden; background: radial-gradient(ellipse at 50% 120%, #FFF6D8 0 35%, var(--vu-face) 75%); border-radius: 4px; box-shadow: inset 0 6px 12px rgba(0, 0, 0, .35); }
-.rs .vu-face::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(160deg, rgba(255, 255, 255, .45) 0 18%, rgba(255, 255, 255, 0) 38%); }
+.rs .vu { display: flex; align-self: center; width: 100%; max-width: 290px; }
+.rs .vu-face { width: 100%; background: var(--vu-face); border-radius: 12px; }
 .rs .vu svg { display: block; width: 100%; height: auto; } .rs .vu .arc { fill: none; stroke: var(--vu-ink); stroke-width: 1.4; }
 .rs .vu .ticks { fill: none; stroke: var(--vu-ink); stroke-width: 6; stroke-dasharray: 1.2 6.689; stroke-dashoffset: .6; } .rs .vu .ticks.major { stroke-width: 11; stroke-dasharray: 1.8 38.52; stroke-dashoffset: .9; }
-.rs .vu .vn { fill: var(--vu-ink); font: 700 12px var(--label); text-anchor: middle; } .rs .vu .needle { stroke: #1A1206; stroke-width: 1.6; stroke-linecap: round; } .rs .vu .needle-sh { stroke: rgba(0, 0, 0, .18); stroke-width: 2; stroke-linecap: round; } .rs .vu .hub { fill: #2A2416; }
+.rs .vu .vn { fill: var(--vu-ink); font: 700 12px var(--label); text-anchor: middle; } .rs .vu .needle { stroke: var(--sun); stroke-width: 1.6; stroke-linecap: round; } .rs .vu .hub { fill: var(--sun); }
 </style>

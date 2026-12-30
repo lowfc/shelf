@@ -6,6 +6,7 @@ export type Density = 'comfortable' | 'compact'
 const pick = <T extends string>(allowed: T[], fallback: T) => (raw: string) => allowed.find((a) => a === raw) ?? fallback
 
 export const useSettings = defineStore('settings', () => ({
+  covers: persisted('shelf.albumView', false, (v) => v === 'covers', (v) => v ? 'covers' : 'list'),
   notices: persisted<NoticeLevel>('shelf.notices', 'failures', pick(['off', 'failures', 'all'], 'failures'), String),
   density: persisted<Density>('shelf.density', 'comfortable', pick(['comfortable', 'compact'], 'comfortable'), String),
 }))

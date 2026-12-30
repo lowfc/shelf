@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/tikhonp/shelf/internal/modules/library/tagio"
@@ -23,8 +24,8 @@ func (r *rig) stageTracks(id int64, names []string, data ...[]byte) string {
 		req.Files = append(req.Files, uploadInputFile{Path: name, Size: int64(len(data[i]))})
 	}
 	sess := r.createUpload(who, req)
-	for i, b := range data {
-		r.putChunkOK(who, sess.ID, i, 0, b)
+	for _, f := range sess.Files {
+		r.putChunkOK(who, sess.ID, f.Index, 0, data[slices.Index(names, f.SourcePath)])
 	}
 	return sess.ID
 }
@@ -49,12 +50,12 @@ func TestUploadTracksToAlbum(t *testing.T) {
 	r.write(folder+"cover.jpg", cover)
 	r.walk()
 	id := r.albumID("Релиз")
-	first := makeTaggedFLAC(t, map[string][]string{
+	first := taggedFixture(t, "track-550.flac", map[string][]string{
 		"ALBUM": {"Another release"}, "ALBUM ARTIST": {"Other"}, "ARTIST": {"Guest"}, "TITLE": {"Новая песня"},
 		"DATE": {"1999"}, "TRACKNUMBER": {"1/9"}, "TRACKTOTAL": {"9"}, "MUSICBRAINZ_ALBUMID": {"old"},
 		"MUSICBRAINZ_RELEASETRACKID": {"old track"}, "MUSICBRAINZ_TRACKID": {"11111111-2222-4333-8444-555555555555"}, "BARCODE": {"999"},
 	})
-	second := makeTaggedFLAC(t, nil)
+	second := taggedFixture(t, "track-660.flac", nil)
 	sid := r.stageTracks(id, []string{"guest.flac", "Song B.flac"}, first, second)
 	expectHTTP(t, r.finishUpload(identity.Author{ID: "other"}, sid), http.StatusNotFound)
 	fin := r.finishUpload(who, sid)
@@ -125,11 +126,15 @@ func TestUploadTracksValidation(t *testing.T) {
 	expectHTTP(t, r.postAs(identity.Author{}, "/api/library/uploads", req), http.StatusUnprocessableEntity, "ndignore")
 	mustOK(t, os.Remove(r.m.abs("folk/.ndignore")))
 	req.Files[0].Path = "1.flac"
-	expectHTTP(t, r.postAs(identity.Author{}, "/api/library/uploads", req), http.StatusConflict, "already exists")
+	s := r.createUpload(identity.Author{}, req)
+	if len(s.Files) != 0 || s.TotalBytes != 0 || len(s.Skipped) != 1 {
+		t.Fatalf("known filename was not skipped: %+v", s)
+	}
+	expectHTTP(t, r.finishUpload(identity.Author{}, s.ID), http.StatusOK)
 }
 
 func TestUploadTracksFailClosed(t *testing.T) {
-	for _, tc := range []string{"damaged audio", "name taken", "album edited", "folder replaced", "custom grouping"} {
+	for _, tc := range []string{"damaged audio", "symlink", "album edited", "folder replaced", "custom grouping"} {
 		t.Run(tc, func(t *testing.T) {
 			r := newRig(t)
 			if tc == "custom grouping" {
@@ -140,7 +145,7 @@ func TestUploadTracksFailClosed(t *testing.T) {
 			old := r.album("Blue", nil)[0]
 			r.walk()
 			id := r.albumID("Blue")
-			b := makeTaggedFLAC(t, map[string][]string{"ARTIST": {"Guest"}})
+			b := taggedFixture(t, "track-550.flac", map[string][]string{"ARTIST": {"Guest"}})
 			second := b
 			if tc == "damaged audio" {
 				second = []byte("broken")
@@ -150,8 +155,8 @@ func TestUploadTracksFailClosed(t *testing.T) {
 			switch tc {
 			case "damaged audio", "custom grouping":
 				code = http.StatusUnprocessableEntity
-			case "name taken":
-				r.write("folk/Blue/b.flac", []byte("mine"))
+			case "symlink":
+				mustOK(t, os.Symlink(old, r.m.abs("folk/Blue/b.flac")))
 			case "album edited":
 				writeTags(t, old, map[string][]string{"ALBUM": {"New name"}})
 			case "folder replaced":
@@ -160,15 +165,8 @@ func TestUploadTracksFailClosed(t *testing.T) {
 				mustOK(t, os.Symlink(dir+"-old", dir))
 			}
 			expectHTTP(t, r.finishUpload(identity.Author{ID: "u-alice"}, sid), code)
-			if exists(t, r, "folk/Blue/a.flac") || tc != "name taken" && exists(t, r, "folk/Blue/b.flac") {
+			if exists(t, r, "folk/Blue/a.flac") || tc != "symlink" && exists(t, r, "folk/Blue/b.flac") {
 				t.Fatal("published partial upload")
-			}
-			if tc == "name taken" {
-				got, err := os.ReadFile(r.m.abs("folk/Blue/b.flac"))
-				mustOK(t, err)
-				if string(got) != "mine" {
-					t.Fatal("overwrote a file")
-				}
 			}
 		})
 	}
@@ -255,7 +253,7 @@ func TestUploadTracksSameFolderAndBusy(t *testing.T) {
 	r.walk()
 	who := identity.Author{ID: "u-alice"}
 	id := r.albumID("B")
-	data := makeTaggedFLAC(t, map[string][]string{"ARTIST": {"Guest"}, "ALBUM": {"A"}})
+	data := taggedFixture(t, "track-550.flac", map[string][]string{"ARTIST": {"Guest"}, "ALBUM": {"A"}})
 	sid := r.stageTracks(id, []string{"add.flac"}, data)
 	req := uploadCreateReq{AlbumID: &id, Files: []uploadInputFile{{Path: "add-again.flac", Size: int64(len(data))}}}
 	expectHTTP(t, r.postAs(identity.Author{ID: "u-bob"}, "/api/library/uploads", req), http.StatusConflict, "in progress")
@@ -273,5 +271,96 @@ func TestUploadTracksSameFolderAndBusy(t *testing.T) {
 	view := r.m.currentRules().View(got, "sets/mixed/add.flac")
 	if view.AlbumArtist() != "Second" || view.Artist() != "Guest" || view.Track() != 8 {
 		t.Fatalf("wrong fallback or numbering: %v", got.Tags)
+	}
+}
+
+func TestUploadTracksSkipDuplicates(t *testing.T) {
+	r, scans := newRig(t), 0
+	r.m.SetScanner(func(context.Context) error { scans++; return nil })
+	who := identity.Author{ID: "u-alice"}
+	old := r.album("Blue", nil)[0]
+	r.walk()
+	id := r.albumID("Blue")
+	original, err := os.ReadFile(old)
+	mustOK(t, err)
+	sameAudio := makeTaggedFLAC(t, map[string][]string{"TITLE": {"Renamed"}, "ALBUM": {"Other"}})
+	first := taggedFixture(t, "track-550.flac", map[string][]string{"TITLE": {"Track"}})
+	second := taggedFixture(t, "track-660.flac", map[string][]string{"TITLE": {"Track"}})
+	sid := r.stageTracks(id, []string{"1.FLAC", "guest.flac", "guest.flac", "renamed.flac", "extra.flac", "other.flac"},
+		original, first, first, sameAudio, first, second)
+	before := decode[uploadSessionJSON](t, r.getUpload(who, sid))
+	if len(before.Skipped) != 2 || before.AudioFiles != 4 || before.Files[0].SourcePath != "guest.flac" || before.Files[3].Index != 3 {
+		t.Fatalf("bad transfer manifest: %+v", before)
+	}
+	out := r.finishUpload(who, sid)
+	expectHTTP(t, out, http.StatusOK)
+	done := decode[uploadSessionJSON](t, out)
+	if done.Indexed || done.ChangeID == 0 || scans != 1 || done.AudioFiles != 2 || len(done.Skipped) != 4 || done.TotalBytes != int64(len(first)+len(second)) || done.ReceivedBytes != done.TotalBytes {
+		t.Fatalf("bad finish: %+v", done)
+	}
+	for i, name := range []string{"guest.flac", "other.flac"} {
+		f, err := tagio.Read(r.m.abs("folk/Blue/" + name))
+		mustOK(t, err)
+		if r.m.currentRules().View(f, name).Track() != i+2 {
+			t.Fatalf("numbering gap: %v", f.Tags)
+		}
+	}
+	r.walk()
+	post := decode[uploadSessionJSON](t, r.finishUpload(who, sid))
+	if !post.Indexed || post.Albums[0].Tracks != 3 || scans != 1 || len(post.Skipped) != 4 {
+		t.Fatal("finish retry changed the result")
+	}
+	if h := r.albumHistory(id, ""); len(h.Changes) != 1 || h.Changes[0].Uploaded.AudioFiles != 2 || h.Changes[0].Uploaded.Skipped != 4 {
+		t.Fatalf("history: %+v", h.Changes)
+	}
+	for _, name := range []string{"renamed.flac", "extra.flac"} {
+		if exists(t, r, "folk/Blue/"+name) {
+			t.Fatalf("duplicate %s published", name)
+		}
+	}
+
+	// All duplicates is a successful no-op, both at creation and at finish.
+	for _, name := range []string{"1.flac", "another-name.flac"} {
+		sid := r.stageTracks(id, []string{name}, sameAudio)
+		finish := r.finishUpload(who, sid)
+		expectHTTP(t, finish, http.StatusOK)
+		noOp := decode[uploadSessionJSON](t, finish)
+		if !noOp.Indexed || noOp.AudioFiles != 0 || len(noOp.Skipped) != 1 || len(noOp.Files) != 0 || noOp.ChangeID != 0 ||
+			len(noOp.Albums) != 1 || noOp.Albums[0].Tracks != 3 || scans != 1 || len(r.albumHistory(id, "").Changes) != 1 {
+			t.Fatalf("duplicate-only upload: %+v", noOp)
+		}
+		if _, err := os.Lstat(r.stageDir(sid)); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("staging not cleaned: %v", err)
+		}
+	}
+	got, err := os.ReadFile(old)
+	mustOK(t, err)
+	if !bytes.Equal(got, original) {
+		t.Fatal("overwrote the original")
+	}
+}
+
+func TestUploadTracksNameAppearsDuringUpload(t *testing.T) {
+	r := newRig(t)
+	r.album("Blue", nil)
+	r.walk()
+	id := r.albumID("Blue")
+	sid := r.stageTracks(id, []string{"taken.flac", "fresh.flac"}, taggedFixture(t, "track-550.flac", nil), taggedFixture(t, "track-660.flac", nil))
+	r.m.uploads.afterVerify = func(*uploadSession) { r.write("folk/Blue/taken.flac", []byte("existing")) }
+	out := r.finishUpload(identity.Author{ID: "u-alice"}, sid)
+	expectHTTP(t, out, http.StatusOK)
+	res := decode[uploadSessionJSON](t, out)
+	if res.AudioFiles != 1 || len(res.Skipped) != 1 || res.Files[0].DestPath != "fresh.flac" {
+		t.Fatalf("bad result: %+v", res)
+	}
+	existing, err := os.ReadFile(r.m.abs("folk/Blue/taken.flac"))
+	mustOK(t, err)
+	if string(existing) != "existing" {
+		t.Fatal("overwrote the other file")
+	}
+	f, err := tagio.Read(r.m.abs("folk/Blue/fresh.flac"))
+	mustOK(t, err)
+	if r.m.currentRules().View(f, "fresh.flac").Track() != 2 {
+		t.Fatal("numbering gap")
 	}
 }

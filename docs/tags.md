@@ -130,11 +130,17 @@ Shelf uploads albums into `SHELF_MUSIC_DIR/<SHELF_UPLOAD_DIR>`, which defaults t
 
 ### Adding tracks to an album
 
-Open a release in Library and choose **Add tracks** beside **Tracks**. Save or discard any pending edits first. Choose one or more audio files, or drop them into the open dialog on desktop. Check the album, disc, file order and proposed numbers, then press **Add tracks**. The album refreshes after indexing. Shelf also requests a Navidrome scan.
+Open a release in Library and choose **Add tracks** at the top of the Tracks panel. On a phone the action sits above the fields, beside the current track selection. Save or discard any pending edits first. Choose one or more audio files, or drop them into the open dialog on desktop. Check the album, disc, file order and proposed numbers, then press **Add tracks**. The album refreshes after indexing. Shelf also requests a Navidrome scan.
+
+If some tracks already exist, Shelf adds the others in the chosen order. The results list shows added files, skipped files and the reason for each skip. **Done** returns to the album. **Add more tracks** keeps the same target.
+
+- Shelf checks names without regard to case. A regular file in the destination directory keeps its name and contents. When two selected files share a name, the first one takes precedence. Give a different recording a unique filename before adding it.
+- Shelf compares audio with the selected album and with earlier files in this upload. A renamed file with the same encoded audio, format and duration is a duplicate even if its tags or artwork differ. A title alone cannot identify a recording. Re-encoded copies can count as new tracks.
+- Only new tracks take numbers. If all files are skipped, the album stays unchanged and Shelf creates no History entry or scan.
 
 - Shelf uses the last numbered track on the highest disc as the reference. An absent disc number counts as 1. New numbers follow the highest existing number or the number of tracks on that disc, whichever is larger. Gaps stay open. The new files go next to the reference, including in a disc subfolder.
 - Shelf copies the album, album artist credits, edition, compilation flag, dates, disc information, release identifiers and other shared release fields. It clears stale release fields and track totals. The song keeps its own title, performers, recording ID and embedded artwork. Missing titles use the filename stem. Missing artists use the album artist.
-- The server stages the whole selection under `SHELF_UPLOAD_DIR` and reserves space for the files and their tagged copies. It checks audio integrity and reads the new tags back. Each file must match both the release folder and the album ID computed with the current Navidrome rules at its final path. A changed reference, an unsupported tag combination, an ignored file or a name conflict stops the upload.
+- The server stages files that pass the name check under `SHELF_UPLOAD_DIR` and reserves space for the files and their tagged copies. It checks audio integrity and reads the new tags back. Each file must match both the release folder and the album ID computed with the current Navidrome rules at its final path. A changed reference, an unsupported tag combination, an ignored file or an unsafe destination stops the upload.
 - The album folder must be writable and support hard links from the staging folder on the same filesystem. Shelf adds files without replacing existing names. If a link fails, Shelf rolls back links it created for this selection. Existing songs and cover files stay untouched. Each successful addition creates an upload entry in History.
 
 ## Deleting
@@ -209,7 +215,7 @@ The answer is `{"anchor", "album", "tracks", "covers", "notes", "unavailable", "
 - `unavailable` lists `{"source", "message"}` for each service that didn't answer. The other suggestions still come.
 - `fingerprinting` says a job is identifying the album by its audio, as [AcoustID](#the-anchor) says.
 
-A field shows its three best suggestions, plus pending agent proposal tapes. An ordinary suggestion that every track already holds is left out. Taking a one-value suggestion on a list field, such as Genre, adds the value. On Artists and Album artists a suggestion is a whole credit, and on Release type a release group's whole type, so it replaces the list.
+A field shows its three best suggestions, plus pending agent proposals. An ordinary suggestion that every track already holds is left out. Taking a one-value suggestion on a list field, such as Genre, adds the value. On Artists and Album artists a suggestion is a whole credit, and on Release type a release group's whole type, so it replaces the list.
 
 ### Rivals
 

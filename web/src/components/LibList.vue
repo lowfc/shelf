@@ -12,6 +12,7 @@ import { isGuide, issueName, releaseTypeName } from '../lib/tags'
 import { useBulk } from '../stores/bulk'
 import { useDownloads } from '../stores/downloads'
 import { useLibrary, type LibrarySort } from '../stores/library'
+import { useSettings } from '../stores/settings'
 import Cover from './Cover.vue'
 import Icon from './Icon.vue'
 import Rotary from './Rotary.vue'
@@ -20,9 +21,13 @@ import SearchField from './SearchField.vue'
 
 interface FilterEntry { label: string; filter: string; folder?: string; source?: string; type?: string; count: number }
 
-const props = defineProps<{ current?: number }>()
+const props = defineProps<{ current?: number; wide?: boolean }>()
 const emit = defineEmits<{ upload: [] }>()
 const phone = usePhone(), library = useLibrary(), bulk = useBulk(), downloads = useDownloads(), route = useRoute(), router = useRouter()
+const settings = useSettings()
+const canChooseView = computed(() => phone.value || (props.wide && !bulk.selecting))
+const covers = computed(() => canChooseView.value && settings.covers)
+const viewLabel = computed(() => covers.value ? 'Show album list' : 'Show album covers')
 const showSource = computed(() => !!downloads.enabled || (library.filters?.sources.length ?? 0) > 0 || library.albums.some((a) => !!a.source.id))
 const menu = ref(false), pop = ref<HTMLElement>(), root = ref<HTMLElement>(), searchEl = ref<InstanceType<typeof SearchField>>(), row = ref(library.listCursor), lastOpen = ref(0)
 const sorts: { id: LibrarySort; label: string }[] = [{ id: 'album', label: 'Album' }, { id: 'artist', label: 'Artist' }, { id: 'year', label: 'Year' }, { id: 'added', label: 'Added' }]
@@ -67,7 +72,7 @@ function step(by: -1 | 1, switchOpen: boolean): boolean {
   blurInside(root.value)
   row.value = res.index
   if (res.open) void open(res.item)
-  void nextTick(() => root.value?.querySelector<HTMLElement>('.lib-list .row.kc')?.scrollIntoView?.({ block: 'nearest' }))
+  void nextTick(() => root.value?.querySelector<HTMLElement>('.lib-list .kc')?.scrollIntoView?.({ block: 'nearest' }))
   return true
 }
 function clearRow(): boolean {
@@ -107,6 +112,14 @@ watch(asked, (q) => {
   void library.load()
 })
 const albumList = () => root.value?.querySelector<HTMLElement>('.lib-list, .list-phone')
+// When the editor opens, keep the same album in view in the narrower list.
+watch(covers, () => {
+  const panel = albumList()
+  if (!panel) return
+  const current = panel.querySelector<HTMLElement>('.cur, .kc')
+  if (current) current.scrollIntoView?.({ block: 'nearest' })
+  else panel.scrollTop = 0
+}, { flush: 'post' })
 onMounted(() => {
   const q = asked()
   if (q !== undefined && queryDiffers(q)) {
@@ -126,37 +139,55 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="root" class="win" aria-labelledby="lib-t">
+  <section ref="root" class="win" :class="{ wide }" aria-labelledby="lib-t">
     <div class="tb">
       <h1 id="lib-t">Library</h1>
+      <span v-if="!phone && library.total" class="lib-count num">{{ count(library.total, 'album') }}</span>
       <RouterLink v-if="!phone" class="wbtn txt" to="/library/playlists">Playlists</RouterLink>
       <span class="stripes"></span>
       <span v-if="library.index?.indexing" class="led run blink" title="Indexing"></span>
       <button v-if="phone" type="button" class="wbtn txt srcbtn" :aria-expanded="menu" aria-haspopup="menu" :aria-label="`Filter: ${filterName}`" @click="menu = !menu"><span class="ell name">{{ filterName }}</span><Icon name="chevron" class="chev" /></button>
+      <button v-if="canChooseView" type="button" class="wbtn view-toggle" :aria-label="viewLabel" :title="viewLabel" @click="settings.covers = !settings.covers">
+        <Icon :name="covers ? 'list' : 'grid'" />
+      </button>
       <slot name="caps" />
     </div>
-    <div class="top pad">
-      <SearchField ref="searchEl" :model-value="library.query" label="Search the library" placeholder="Album, artist or track" @update:model-value="library.search($event)" @submit="submitSearch" @clear="clearSearch">
-        <template #after>
-          <RouterLink v-if="phone" class="key tall playlists" to="/library/playlists">Playlists</RouterLink>
-          <button v-else type="button" class="key srcbtn tall" :aria-expanded="menu" aria-haspopup="menu" :aria-label="`Filter: ${filterName}`" @click="menu = !menu"><span class="ell">{{ filterName }}</span><Icon name="chevron" /></button>
-        </template>
-      </SearchField>
-      <div v-if="menu" ref="pop" class="pop filter-pop" role="menu" aria-label="Filter">
-        <template v-for="g in filterGroups" :key="g.name">
-          <div class="pop-h">{{ g.name }}</div>
-          <button v-for="e in g.entries" :key="e.label" type="button" role="menuitemradio" :aria-checked="isOn(e)" :class="{ hl: isOn(e) }" @click="pickFilter(e)">
-            <span class="ck"><Icon v-if="isOn(e)" name="check" /></span><span class="ell">{{ e.label }}</span><span class="hint num">{{ e.count.toLocaleString('en-US') }}</span>
-          </button>
-        </template>
+    <div class="listing-tools">
+      <div class="top">
+        <SearchField ref="searchEl" :model-value="library.query" label="Search the library" placeholder="Album, artist or track" @update:model-value="library.search($event)" @submit="submitSearch" @clear="clearSearch">
+          <template #after>
+            <RouterLink v-if="phone" class="key tall playlists" to="/library/playlists">Playlists</RouterLink>
+            <button v-else type="button" class="key srcbtn tall" :aria-expanded="menu" aria-haspopup="menu" :aria-label="`Filter: ${filterName}`" @click="menu = !menu"><span class="ell">{{ filterName }}</span><Icon name="chevron" /></button>
+          </template>
+        </SearchField>
+        <div v-if="menu" ref="pop" class="pop filter-pop" role="menu" aria-label="Filter">
+          <template v-for="g in filterGroups" :key="g.name">
+            <div class="pop-h">{{ g.name }}</div>
+            <button v-for="e in g.entries" :key="e.label" type="button" role="menuitemradio" :aria-checked="isOn(e)" :class="{ hl: isOn(e) }" @click="pickFilter(e)">
+              <span class="ck"><Icon v-if="isOn(e)" name="check" /></span><span class="ell">{{ e.label }}</span><span class="hint num">{{ e.count.toLocaleString('en-US') }}</span>
+            </button>
+          </template>
+        </div>
       </div>
+      <div v-if="library.filter === 'issues'" class="rank t2">Most problems first</div>
+      <Rotary v-else :options="sorts" :model-value="library.sort" label="Sort by" @update:model-value="library.setSort($event)" />
     </div>
-    <div v-if="library.filter === 'issues'" class="rank t2">Most problems first</div>
-    <Rotary v-else color="grey" :options="sorts" :model-value="library.sort" label="Sort by" knob-verb="Change the sort" @update:model-value="library.setSort($event)" />
 
     <div v-if="firstIndex" class="state"><div class="lcd tight"><div class="line g10"><span class="lcd-big num">{{ library.index?.read ?? 0 }}</span><span class="lcd-l">FILES READ</span></div></div><p class="t2 center">Shelf is reading the music folder for the first time. Albums appear here when it ends.</p></div>
     <div v-else-if="library.error" class="state"><p class="bad-text">{{ library.error }}</p><button type="button" class="key block" @click="library.load()">Try again</button></div>
     <div v-else-if="none" class="state"><div class="lcd lcd-state"><div class="lcd-big">NO ALBUMS</div><div v-if="library.filtering" class="lcd-l">FILTER: {{ filterName.toUpperCase() }}</div></div><p class="t2 center">{{ noneWords }}</p><button v-if="library.filtering || library.appliedQuery" type="button" class="key block" @click="library.clear()">Clear filter and search</button><button v-else type="button" class="key sun block" @click="emit('upload')"><Icon name="upload" size="s" />Upload album</button></div>
+
+    <div v-else-if="covers" class="lib-list cover-grid" role="list" aria-label="Albums">
+      <div v-for="({ a, cover, line, problems }, n) in albumRows" :key="a.id" class="album-tile" :class="{ kc: !phone && n === row }" role="listitem">
+        <button type="button" class="lib-open two" :title="[a.title, line].filter(Boolean).join(' · ')" @click="open(a)">
+          <Cover :url="cover" :size="220" />
+          <span class="ttl"><span class="ell">{{ a.title }}</span><span v-if="problems" class="led iss" role="img" :aria-label="count(problems, 'problem')"></span></span>
+          <span class="sub ell">{{ line || count(a.tracks, 'track') }}</span>
+          <span v-if="line" class="sr">{{ count(a.tracks, 'track') }}</span>
+        </button>
+      </div>
+      <ScrollMore v-if="library.hasMore" class="more" :load="library.more" :count="library.albums.length" :busy="library.loading" />
+    </div>
 
     <div v-else-if="phone" class="rows list-phone" role="list" aria-label="Albums">
       <div v-for="{ a, tape, cover, line, problems } in albumRows" :key="a.id" class="row lib-prow" role="listitem">
@@ -169,9 +200,9 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-else class="lib-list" role="grid" aria-label="Albums">
-      <div class="lib-h top-h">
-        <span class="num">{{ bulk.selecting ? `${bulk.count.toLocaleString('en')} selected` : count(library.total, 'album') }}</span>
-        <label v-if="bulk.selecting" class="low pick-all"><input class="lib-ck" type="checkbox" :checked="bulk.all" @change="bulk.toggleAll()" />Select all {{ library.total.toLocaleString('en') }}</label>
+      <div v-if="bulk.selecting" class="lib-h top-h">
+        <span class="num">{{ `${bulk.count.toLocaleString('en')} selected` }}</span>
+        <label class="low pick-all"><input class="lib-ck" type="checkbox" :checked="bulk.all" @change="bulk.toggleAll()" />Select all {{ library.total.toLocaleString('en') }}</label>
       </div>
       <div class="row thead g-lib" :class="{ pick: bulk.selecting, 'no-src': !showSource }" role="row">
         <span v-if="bulk.selecting"></span><span role="columnheader"><span class="sr">Cover</span></span><span role="columnheader">Album</span>
@@ -194,13 +225,47 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.rs .rank { padding: 8px 14px; background: var(--win-2); border-block: 1px solid var(--ink); }
+.rs .view-toggle svg.i { width: 18px; height: 18px; }
+.rs .cover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 24px 20px; padding: 20px; align-content: start; overflow-anchor: none; }
+.rs.compact .cover-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 16px; }
+.rs .cover-grid .more { grid-column: 1 / -1; }
+.rs .album-tile, .rs .album-tile .lib-open { position: relative; min-width: 0; border-radius: 12px; }
+.rs .album-tile .lib-open { width: 100%; }
+.rs .album-tile .lib-open::after { border-radius: inherit; }
+.rs .album-tile .lib-open:focus-visible::after, .rs .album-tile.kc { outline: 2px solid var(--focus); outline-offset: 4px; }
+.rs .album-tile .cv { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; margin-bottom: 8px; }
+.rs .album-tile .lib-open:hover .ttl { color: var(--sun-text); }
+.rs .album-tile .sub { font-size: 14px; }
+@media (max-width: 719px) {
+  .rs .cover-grid { grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr)); padding: 14px 12px; gap: 18px 12px; }
+  .rs .album-tile .cv { margin-bottom: 6px; }
+  .rs .album-tile .sub { font-size: 13px; }
+}
+.rs .listing-tools { display: flex; flex-direction: column; flex: none; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.rs .listing-tools .rotary { padding: 0; }
+.rs .lib-count { color: var(--text-3); font-size: 13px; margin-inline: 2px 8px; }
+.rs .rank { padding: 8px 0; font-size: 13px; }
+.rs .list .tb { border-bottom: 0; padding-bottom: 0; }
+.rs .list #lib-t { font-size: 22px; }
+@container albums (min-width: 860px) {
+  .rs .listing-tools { flex-direction: row; align-items: center; gap: 24px; padding: 14px 20px 20px; }
+  .rs .listing-tools .top { flex: 1; min-width: 0; }
+  .rs .listing-tools .rotary { flex: 0 0 380px; }
+  .rs .list .tb { min-height: 60px; padding: 16px 20px 0; }
+  .rs .list #lib-t { font-size: 24px; }
+  .rs .lib-list .g-lib { padding-inline: 20px; }
+  .rs .lib-list .g-lib:not(.thead) .lib-w { font-size: 14px; }
+}
+@container albums (max-width: 590px) {
+  .rs .lib-count, .rs .rotary :deep(.rot-title) { display: none; }
+  .rs .rotary :deep(.rot-labels button) { padding-inline: 4px; font-size: 13px; }
+}
 .rs .list { container: albums / inline-size; }
 .rs .top .playlists { padding-inline: 10px; }
 /* Keep the filter above sticky rows when the container creates a stacking context. */
 .rs .top { position: relative; z-index: 3; container: album-search / inline-size; }
 .rs .top .srcbtn { max-width: 170px; }
-.rs .filter-pop { top: 66px; left: 14px; right: 14px; max-height: min(520px, calc(100dvh - 180px)); overflow-y: auto; scrollbar-width: thin; }
+.rs .filter-pop { top: calc(100% + 6px); right: 0; width: min(100%, 380px); max-height: clamp(120px, 100dvh - 244px, 520px); overflow-y: auto; scrollbar-width: thin; }
 .rs .top-h { border-top: 0; } .rs .pick-all { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; }
 .rs .tb .srcbtn { flex: 0 1 auto; min-width: 0; }
 .rs .name { max-width: 190px; }
@@ -210,7 +275,7 @@ onBeforeUnmount(() => {
 .rs .lib-prow .two { gap: 3px; } .rs .lib-prow .q { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .rs .more { padding: 12px; } .rs .list-phone .more { width: calc(100% - 24px); margin: 12px; padding: 0; }
 @container albums (max-width: 540px) {
-  .rs .tb::before, .rs .tb::after { display: none; }
+  .rs .tb :deep(.up-cap svg) { display: none; }
   .rs .tb { gap: 8px; } .rs .tb .stripes { min-width: 0; }
   .rs .tb :deep(.wbtn.txt) { padding-inline: 6px; }
   .rs .tb :deep(.wbtn)::after { inset: -6px -3px; }
@@ -234,7 +299,9 @@ onBeforeUnmount(() => {
   .rs .tb .stripes { display: none; }
   .rs .tb :deep(.wbtn.txt) { padding-inline: 3px; letter-spacing: normal; }
 }
-@media (max-width: 719px) { .rs .filter-pop { top: 6px; left: 8px; right: 8px; max-height: calc(100dvh - 180px); } }
+@media (max-width: 719px) {
+  .rs .listing-tools { padding: 10px 12px; }
+  .rs .filter-pop { top: 0; right: 0; width: 100%; max-height: calc(100dvh - 180px); } }
 @media (max-width: 480px) { .rs .has-inbox .tb { gap: 6px; } .rs .has-inbox .tb .stripes { display: none; } .rs .has-inbox .tb #lib-t { margin-right: auto; } .rs .has-inbox .tb .srcbtn { gap: 5px; padding: 0 7px; } }
 @media (max-width: 360px) { .rs .tb { gap: 6px; } .rs .tb .stripes { display: none; } .rs .tb #lib-t { margin-right: auto; } .rs .tb .srcbtn { gap: 5px; padding: 0 7px; } }
 @media (max-width: 340px) { .rs .has-inbox .tb #lib-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .rs .has-inbox .tb .srcbtn { margin-right: auto; } }

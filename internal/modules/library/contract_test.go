@@ -767,13 +767,18 @@ func TestNavidromeContract(t *testing.T) {
 
 	// Track uploads must join the same album in a real Navidrome database,
 	// even when the incoming songs carry unrelated or missing tags.
-	guest := makeTaggedFLAC(t, map[string][]string{
+	guest := taggedFixture(t, "track-550.flac", map[string][]string{
 		"ALBUM": {"Old release"}, "ALBUMARTIST": {"Different"}, "ARTIST": {"Guest"},
 		"TITLE": {"Encore"}, "DATE": {"1990"}, "RELEASEDATE": {"1991"},
 		"MUSICBRAINZ_ALBUMID": {"11111111-2222-4333-8444-555555555555"},
 	})
-	addID := r.stageTracks(upAlbum.ID, []string{"02.flac", "03.flac"}, guest, makeTaggedFLAC(t, nil))
-	expectHTTP(t, r.finishUpload(alice, addID), http.StatusOK)
+	addID := r.stageTracks(upAlbum.ID, []string{"01.flac", "02.flac", "renamed.flac", "03.flac"},
+		ut2, guest, ut1, taggedFixture(t, "track-660.flac", nil))
+	addedResult := r.finishUpload(alice, addID)
+	expectHTTP(t, addedResult, http.StatusOK)
+	if result := decode[uploadSessionJSON](t, addedResult); result.AudioFiles != 2 || len(result.Skipped) != 2 {
+		t.Fatalf("expected two additions and two skipped duplicates: %+v", result)
+	}
 	reindex()
 	added := check("after adding tracks")["Uploaded Discs"]
 	if added.ID != upAlbum.NavidromeID || ours["Uploaded Discs"].ID != upAlbum.ID || len(nd.album(added.ID).Song) != 4 || uploadScans != 3 {

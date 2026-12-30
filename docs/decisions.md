@@ -94,6 +94,8 @@ The [design guide](ui/design/README.md) covers themes, layout, controls and noti
 | Shared styles live in one `parts.css`, consolidating the design's separate stylesheets alongside `tokens.css` and `fonts.css`. Parts one component owns are scoped. | A scoped copy of `.key`, `.row`, or layout rules would repeat across components. |
 | An open panel is `?open=`, the sign-in `?signin=1`, and the result type `?type=`. | A phone's back button closes them, and a link keeps its state. |
 | Any `http` or `https` link goes to `/api/resolve`. | shelf knows its sources, and the UI shouldn't repeat that list. |
+| The interface keeps the blue-grey panels, amber actions and status colors. Sort, result type and Inbox state use labeled radio buttons. | Direct choices are visible at once and work with a keyboard and touch. Flat surfaces leave more room for album artwork and tags. |
+| Library starts in list view and remembers the cover grid in `shelf.albumView` per browser. The desktop editor and bulk selection use the list. | Covers help identify albums visually. A list keeps both the artwork and the additional columns available for editing. |
 | Notices and table density are per-browser settings on Status. Notices default to Failures. | A failure needs a person, and phone and desktop may want different levels. |
 | The fake source's covers are data URLs. | Any other host breaks the CSP. |
 | Library opens at `/` and for unknown paths. | Library works in every configuration. |
@@ -259,6 +261,7 @@ The [design guide](ui/design/README.md) covers themes, layout, controls and noti
 | Decision | Why |
 | --- | --- |
 | **Add tracks** reuses the upload session with an existing Shelf album ID. Shelf selects the reference file and validates the final release folder and Navidrome ID after tagging the staged copies. | A folder can contain several releases. A song can carry unrelated MusicBrainz IDs, and Navidrome grouping rules can vary by installation. |
+| **Add tracks** skips regular filename collisions and repeated encoded audio in the selected album and upload. Compare matching formats and durations using `tagio.AudioHash` before assigning track numbers. | A retry can include tracks already added. Audio survives retagging and renaming. Different takes can share the same title. A fully skipped batch needs no scan or History entry. |
 | New tracks use exclusive hard links from staging into the reference directory. Shelf rolls back its own links on failure and never retags the existing tracks. | A directory rename works for a new album. An existing release needs per-file collision protection, including when another writer creates a file during publication. |
 | Album uploads live in the `library` module under `SHELF_UPLOAD_DIR`, which defaults to `uploads`, whether `SHELF_DOWNLOADS_ENABLED` is `true` or `false`. | Users running Shelf for tagging without Qobuz or Apple Music still need to upload albums from elsewhere. |
 | Uploads send 8 MiB raw chunks in order into a dot-prefixed staging folder on `/music` and fall back to 1 MiB on HTTP 413. Finish publishes a new album folder with an exclusive directory rename. | Lossless albums reach hundreds of megabytes or gigabytes and exceed common reverse-proxy request limits. Staging on `/music` keeps the publish atomic and hidden from Navidrome and index walks until verified. |

@@ -13,7 +13,7 @@
 .rs .pl-line, .rs .pl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .rs .pl-bar { flex: none; max-height: 45%; overflow: auto; border-top: 1px solid var(--ink); background: var(--win-2); padding: 12px 14px 14px; }
 .rs .pl-bar .grow { flex-basis: 110px; } .rs .pl-form, .rs .pl-sort { margin: 0; border: 0; padding: 0; }
-.rs .pl-main :is(select, input:not([hidden]), textarea, .pl-sentence), .rs .pl-main pre { min-width: 0; width: 100%; min-height: 38px; border: 1px solid var(--ink); color: var(--text); background: var(--field); border-radius: 5px; padding: 6px 9px; box-shadow: inset 1px 2px 3px rgba(0, 0, 0, .32); }
+.rs .pl-main :is(select, input:not([hidden]), textarea, .pl-sentence), .rs .pl-main pre { min-width: 0; width: 100%; min-height: 38px; border: 1px solid var(--edge); color: var(--text); background: var(--field); border-radius: 8px; padding: 6px 9px; }
 .rs .pl-main label { display: grid; min-width: 0; gap: 4px; } .rs .pl-main summary { cursor: pointer; color: var(--sun-text); } .rs .pl-warning { color: var(--sun-text); }
 .rs .pl-main pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 var(--mono); }
 .rs .pl-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rs .pl-meta :is(h3, p), .rs .pl-rule p { grid-column: 1 / -1; }

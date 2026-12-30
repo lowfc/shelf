@@ -146,11 +146,20 @@ export const useUpload = defineStore('upload', () => {
   const failIndexing = () => { stopIndexing(); indexFailed.value = true; phase.value = 'done' }
   function finishIndexing(found: LibraryAlbum[]) {
     stopIndexing(); albums.value = found; indexFailed.value = false; phase.value = 'done'
+    if (target.value && found[0]?.id === target.value.id) {
+      target.value = { ...target.value, tracks: found[0].tracks, next: target.value.next + (session.value?.audio_files ?? 0) }
+    }
     const lib = useLibrary()
     void Promise.allSettled([lib.load(), lib.loadFilters(), lib.loadIndex()])
   }
   function enterPublished(finished: UploadSession, baseline?: string | null) {
     session.value = finished; filesTotal.value = filesDone.value = finished.files.length; bytesTotal.value = bytesSent.value = finished.total_bytes
+    if (target.value && finished.audio_files === 0) {
+      stopIndexing()
+      albums.value = finished.albums ?? []
+      phase.value = 'done'
+      return
+    }
     if (finished.indexed && finished.albums?.length) { finishIndexing(finished.albums); return }
     phase.value = 'indexing'; currentFile.value = 'Indexing album'; indexPolls = indexErrors = 0; awaitingWalk = true; awaitingRetry = false; walkBaseline = baseline
     scheduleIndexPoll(450)

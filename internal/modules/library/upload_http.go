@@ -91,7 +91,7 @@ func (m *Module) createUpload(c *echo.Context) error {
 			archiveName, plan = base, uploadPlan{files: []uploadFileJSON{{Index: 0, SourcePath: base, DestPath: uploadArchiveFileName, Size: req.Files[0].Size}}, totalBytes: req.Files[0].Size}
 		}
 	} else {
-		plan, err = planUploadFiles(req.Files, maxBytes, m.currentRules())
+		plan, err = planManifest(req.Files, maxBytes, m.currentRules(), req.AlbumID != nil)
 	}
 	if err != nil {
 		return refusedErr(capFirst(err.Error())).reply(c)
@@ -100,11 +100,6 @@ func (m *Module) createUpload(c *echo.Context) error {
 	relFolder, uploadsAbs := uploadDir+"/"+folderName, filepath.Join(m.root, uploadDir)
 	var target *trackTarget
 	if req.AlbumID != nil {
-		if len(plan.skipped) != 0 || slices.ContainsFunc(plan.files, func(f uploadFileJSON) bool {
-			return !f.Audio || f.Size == 0 || !isSingleSegment(f.SourcePath)
-		}) {
-			return refusedErr("Choose only individual, non-empty audio files").reply(c)
-		}
 		t, ue := m.resolveTrackTarget(ctx, *req.AlbumID)
 		if ue.status != 0 {
 			return ue.reply(c)
@@ -113,7 +108,11 @@ func (m *Module) createUpload(c *echo.Context) error {
 		if ue.status != 0 {
 			return ue.reply(c)
 		}
+		ue = plan.skipExistingNames(dest)
 		_ = dest.Close()
+		if ue.status != 0 {
+			return ue.reply(c)
+		}
 		target, relFolder, folderName = &t, t.folder, path.Base(t.folder)
 	} else if ue := m.checkUploadDestination(ctx, relFolder, "", who.ID); ue.status != 0 {
 		return ue.reply(c)
@@ -390,21 +389,26 @@ func (m *Module) finishUpload(c *echo.Context) error {
 		return m.failUpload(c, sess, ur, ue)
 	}
 
-	if cr, err := m.recordUploadChange(bg, sess, cmp.Or(title, sess.folderName), artist); err != nil {
-		m.log.Error("library: record upload history", "folder", sess.relFolder, "error", err)
-		sess.warnings = append(sess.warnings, "Album uploaded, but Shelf couldn't write its History entry.")
-	} else {
-		sess.changeID = cr.ID
-		m.publishChange(bg, cr)
-	}
-	if m.ix != nil {
-		sess.publishGen, _ = m.ix.walkGenerations()
+	empty := sess.target != nil && sess.audioFiles == 0
+	if !empty {
+		if cr, err := m.recordUploadChange(bg, sess, cmp.Or(title, sess.folderName), artist); err != nil {
+			m.log.Error("library: record upload history", "folder", sess.relFolder, "error", err)
+			sess.warnings = append(sess.warnings, "Album uploaded, but Shelf couldn't write its History entry.")
+		} else {
+			sess.changeID = cr.ID
+			m.publishChange(bg, cr)
+		}
+		if m.ix != nil {
+			sess.publishGen, _ = m.ix.walkGenerations()
+		}
 	}
 	m.uploads.mu.Lock()
 	now := m.uploads.now()
 	sess.state, sess.updatedAt, sess.finishedAt = uploadStateDone, now, now
 	m.uploads.mu.Unlock()
-	m.triggerScan(bg)
+	if !empty {
+		m.triggerScan(bg)
+	}
 	return c.JSON(http.StatusOK, m.uploadResponse(bg, sess, uploadStateDone))
 }
 
@@ -474,6 +478,9 @@ func (m *Module) uploadResponse(ctx context.Context, sess *uploadSession, st str
 	if m.ix != nil {
 		_, done := m.ix.walkGenerations()
 		indexed, indexing = done > sess.publishGen, m.ix.status().Indexing
+	}
+	if sess.target != nil && sess.audioFiles == 0 {
+		indexed, indexing = true, false
 	}
 	var albums []albumJSON
 	if indexed && sess.target != nil {

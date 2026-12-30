@@ -91,11 +91,11 @@ const pick = (f: Format) => { chosen.value = f.id; menu.value = false }
 .rs .menu-at { position: relative; }
 .rs .start { align-self: flex-start; }
 .rs .about { flex: 1 1 150px; }
-.rs .eq { flex: 1 1 150px; position: relative; overflow: hidden; background: var(--lcd); border: 1px solid var(--ink); border-radius: 5px; box-shadow: inset 1px 2px 6px rgba(0, 0, 0, .85); }
+.rs .eq { flex: 1 1 150px; position: relative; overflow: hidden; background: var(--lcd); border: 1px solid var(--edge); border-radius: 9px; }
 .rs .eq svg { display: block; width: 100%; height: auto; }
 .rs .eq .grid { stroke: color-mix(in srgb, var(--lcd-text) 22%, transparent); stroke-width: 1; fill: none; }
 .rs .eq .limit { stroke: color-mix(in srgb, var(--sun) 75%, var(--lcd-text)); stroke-width: 1.2; stroke-dasharray: 3 3; fill: none; }
-.rs .eq .curve { stroke: var(--lcd-text); stroke-width: 2.2; fill: none; filter: drop-shadow(0 0 3px var(--lcd-glow)); }
+.rs .eq .curve { stroke: var(--lcd-text); stroke-width: 2.2; fill: none; }
 .rs .eq .fill { fill: color-mix(in srgb, var(--lcd-text) 16%, transparent); stroke: none; }
 .rs .eq text { fill: color-mix(in srgb, var(--lcd-text) 85%, transparent); font: 11px var(--disp); }
 </style>

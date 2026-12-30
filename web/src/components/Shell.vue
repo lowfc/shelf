@@ -110,7 +110,7 @@ onBeforeUnmount(() => {
     <header v-if="!phone" class="menubar">
       <RouterLink class="brand" to="/" aria-label="Music Shelf"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-name">Music Shelf</span></RouterLink>
       <nav class="tabs" aria-label="Main">
-        <RouterLink v-for="t in tabs" :key="t.to" class="mb-item" :class="{ on: isOn(t.to) }" :to="t.to" :aria-current="isOn(t.to) ? 'page' : undefined">{{ t.label }}<template v-if="lampFor(t.to)"><span class="led" :title="lampFor(t.to)"></span><span class="sr">, {{ lampFor(t.to) }}</span></template></RouterLink>
+        <RouterLink v-for="t in tabs" :key="t.to" class="mb-item" :class="{ on: isOn(t.to) }" :to="t.to" :aria-current="isOn(t.to) ? 'page' : undefined"><Icon :name="t.icon" />{{ t.label }}<template v-if="lampFor(t.to)"><span class="led" :title="lampFor(t.to)"></span><span class="sr">, {{ lampFor(t.to) }}</span></template></RouterLink>
       </nav>
       <div class="mb-right">
         <RouterLink v-if="section === '/search' && current" class="mb-item now" to="/downloads"><span class="led rec blink"></span><span class="num">{{ two(current.tracks_done) }}/{{ two(current.tracks_total) }}</span> <span class="ell">{{ current.title }}</span></RouterLink>
@@ -131,8 +131,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.rs .checked { color: #C9CCD2; white-space: nowrap; } .rs .now { max-width: 240px; min-width: 0; overflow: hidden; font-size: 15px; }
+.rs .checked { color: var(--text-2); white-space: nowrap; } .rs .now { max-width: 240px; min-width: 0; overflow: hidden; font-size: 15px; }
 @media (max-width: 1360px) { .rs .mb-scan, .rs .checked { display: none; } .rs .now { max-width: 180px; } }
 @media (max-width: 1120px) { .rs .brand-name, .rs .now { display: none; } .rs .brand { margin-right: 4px; } .rs .mb-item { padding: 0 10px; } .rs .mb-right { gap: 6px; } .rs .leds { padding: 0 2px; } }
+@media (max-width: 1040px) { .rs .tabs svg { display: none; } }
 @media (max-width: 900px) { .rs .leds, .rs .mb-clock { display: none; } .rs .tabs { gap: 4px; } .rs .mb-item { padding: 0 8px; font-size: 13px; letter-spacing: .05em; } }
 </style>

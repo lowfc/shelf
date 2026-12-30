@@ -6,6 +6,10 @@ set -eu
 cd "$(dirname "$0")"
 sine() { r=$1; shift; ffmpeg -v error -y -f lavfi -i "sine=frequency=440:duration=0.5:sample_rate=$r" -ac 2 -map_metadata -1 -fflags +bitexact -flags:a +bitexact "$@"; }
 sine 44100 -c:a flac -sample_fmt s16 track.flac
+# Same length, distinct audio for duplicate checks.
+for hz in 550 660; do
+  ffmpeg -v error -y -f lavfi -i "sine=frequency=$hz:duration=0.5:sample_rate=44100" -ac 2 -map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a flac -sample_fmt s16 "track-$hz.flac"
+done
 sine 44100 -c:a libmp3lame -b:a 64k track.mp3
 sine 44100 -c:a aac -b:a 64k track.m4a
 sine 44100 -c:a alac alac.m4a

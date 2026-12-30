@@ -23,10 +23,10 @@ const turn = () => emit('update:modelValue', list.value[(at.value + 1) % list.va
 
 <style scoped>
 .rs .fmt-list { display: flex; flex-direction: column; gap: 2px; }
-.rs .fmt-list button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); font: 700 14px/1 var(--label); letter-spacing: .08em; text-transform: uppercase; text-align: left; cursor: pointer; }
+.rs .fmt-list button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); font: 500 14px/1 var(--font); text-align: left; cursor: pointer; }
 .rs .fmt-list button:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
-.rs .fmt-list button[aria-checked="true"] { color: var(--text); }
-.rs .fmt-list .led { --c: var(--led-off); box-shadow: none; }
-.rs .fmt-list button[aria-checked="true"] .led { --c: var(--sun); box-shadow: 0 0 calc(9px * var(--glow)) var(--sun); }
+.rs .fmt-list button[aria-checked="true"] { color: var(--sun-text); background: var(--accent-soft); }
+.rs .fmt-list .led { --c: var(--led-off); }
+.rs .fmt-list button[aria-checked="true"] .led { --c: var(--sun); }
 .rs .fmt-list .hint { font: 500 12px/1 var(--font); letter-spacing: 0; text-transform: none; color: var(--text-3); }
 </style>

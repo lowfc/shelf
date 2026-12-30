@@ -292,16 +292,41 @@ test('track selection respects the input order, stays pinned and rejects other f
   expect(s.canStart).toBe(false)
 })
 
-test('a filename collision in an existing album explains what to change and blocks the same attempt', async () => {
-  stubApi(routes({ [U]: () => new Reply(409, { reason: 'exists', error: '01.flac already exists' }) }))
+test('album upload sends chunks only for retained tracks and uses the final count for the next batch', async () => {
+  const skipped = [{ path: 'taken.mp3', reason: 'Filename already in use' }, { path: '01.FLAC', reason: 'Repeated filename in selection' }]
+  const accepted = mkSession({ skipped })
+  const finished = doneSess('s1', { ...accepted, state: 'done', indexed: true, albums: [mkAlbum()] })
+  const calls = stubApi(routes({
+    [U]: accepted, [`${U}/s1/files/0`]: okChunk, [`${U}/s1/finish`]: finished,
+  }))
+  const s = useUpload()
+  s.beginTracks({ ...mkAlbum(), stale: false, tracks: [] })
+  pick(s, ['taken.mp3', 37], '01.flac', ['01.FLAC', 12])
+  expect(s.selection?.files.map((f) => f.sourcePath)).toEqual(['taken.mp3', '01.flac'])
+  expect(s.selection?.skipped).toEqual(skipped.slice(1))
+  expect(s.canStart).toBe(true)
+  await s.start()
+  const sent = calls.filter((c) => c.url.includes('/files/'))
+  expect(sent.map((c) => [c.url, (c.init?.body as Blob).size])).toEqual([[`${U}/s1/files/0?offset=0`, 64]])
+  expect(s.phase).toBe('done')
+  expect(s.session?.skipped).toEqual(skipped)
+  expect(s.target).toMatchObject({ next: 2, tracks: 1 })
+  s.chooseAgain()
+  expect(s.target?.next).toBe(2)
+  expect(s.phase).toBe('pick')
+})
+
+test('an entirely skipped batch completes without chunks or index polling', async () => {
+  const empty = mkSession({ files: [], skipped: [{ path: '01.flac', reason: 'Filename already in use' }], audio_files: 0, total_bytes: 0 })
+  const calls = stubApi(routes({
+    [U]: empty, [`${U}/s1/finish`]: { ...empty, state: 'done', indexed: true, albums: [mkAlbum()] },
+  }))
   const s = useUpload()
   s.beginTracks({ ...mkAlbum(), stale: false, tracks: [] })
   pick(s, '01.flac')
   await s.start()
-  expect(s.phase).toBe('review')
-  expect(s.checkError).toContain('01.flac')
-  expect(s.canStart).toBe(false)
-  s.chooseAgain()
-  pick(s, '02.flac')
-  expect(s.canStart).toBe(true)
+  expect(s.phase).toBe('done')
+  expect(s.target?.next).toBe(1)
+  expect(s.albums[0]?.id).toBe(42)
+  expect(calls.map((c) => c.url)).toEqual([U, `${U}/s1/finish`])
 })

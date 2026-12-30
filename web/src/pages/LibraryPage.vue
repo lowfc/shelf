@@ -78,11 +78,12 @@ function openUploadedAlbum(album: LibraryAlbum) {
 watch(() => upload.phase, (next) => {
   if (next !== 'done' || upload.indexFailed || upload.albums.length !== 1) return
   const album = upload.albums[0]!
-  if (upload.target?.id === album.id && id.value === album.id && !editor.staged && !editor.saving && !editor.deleting) {
+  if (upload.target?.id === album.id && id.value === album.id && upload.session?.audio_files && !editor.staged && !editor.saving && !editor.deleting) {
     editor.close()
     void editor.open(album.id)
   }
-  if (isViewingUpload.value && !upload.session?.warnings?.length) openUploadedAlbum(album)
+  const skipped = upload.target && upload.session?.skipped?.length
+  if (isViewingUpload.value && !skipped && !upload.session?.warnings?.length) openUploadedAlbum(album)
 })
 watch(albumHistory, (on) => { if (!on) historyOpenId.value = null })
 const undoChange = computed(() => { const c = albumHistory.value ? history.changes.find((x) => x.id === historyOpenId.value) : undefined; return c && undoSlot(c) ? c : undefined })
@@ -176,7 +177,7 @@ const saveSlot = computed(() => editor.staged > 0 || !!editor.saving || !!editor
     </section>
     <LibList v-else-if="!id" :class="{ 'has-inbox': inbox.enabled }" @upload="openUpload()">
       <template #caps>
-        <button type="button" class="wbtn txt up-cap" :aria-label="upload.active ? 'Upload album, upload in progress' : 'Upload album'" @click="openUpload()">
+        <button type="button" class="wbtn txt sun up-cap" :aria-label="upload.active ? 'Upload album, upload in progress' : 'Upload album'" @click="openUpload()">
           <Icon name="upload" size="s" /><span class="up-lbl">Upload</span>
           <span v-if="upload.active" class="led run blink" title="Upload in progress"></span>
         </button>
@@ -188,7 +189,7 @@ const saveSlot = computed(() => editor.staged > 0 || !!editor.saving || !!editor
     <LibPhoneField v-else-if="field" :field="field" />
     <LibEditor v-else :view="issues ? 'issues' : 'album'" @cover="coverOpen = true">
       <template #trackActions>
-        <button type="button" class="key sm add-tracks" :disabled="!!disabledReason" :title="disabledReason || undefined" @click="addTracks">
+        <button type="button" class="key sun sm add-tracks" :disabled="!!disabledReason" :title="disabledReason || undefined" @click="addTracks">
           <Icon name="upload" size="s" />Add tracks
         </button>
       </template>
@@ -208,10 +209,10 @@ const saveSlot = computed(() => editor.staged > 0 || !!editor.saving || !!editor
     <div v-else-if="id && saveSlot && !albumHistory && !phoneUpload" class="win slot tall"><LibSaveBar /></div>
   </div>
   <main v-else v-vars="widths" class="lib-main" :class="{ 'lib-drop': deskDrop }" v-on="deskDropOn">
-    <LibList ref="list" class="list" :class="{ wide: !id && !historyOpen && !bulk.panel }" :current="id" @upload="openUpload()">
+    <LibList ref="list" class="list" :wide="!id && !historyOpen && !bulk.panel" :current="id" @upload="openUpload()">
       <template #caps>
-        <button type="button" class="wbtn txt up-cap" :aria-pressed="upload.open" @click="toggleUpload()">
-          Upload<template v-if="upload.active"><span class="led run blink" title="Upload in progress"></span><span class="sr">, upload in progress</span></template>
+        <button type="button" class="wbtn txt sun up-cap" :aria-pressed="upload.open" @click="toggleUpload()">
+          <Icon name="upload" />Upload<template v-if="upload.active"><span class="led run blink" title="Upload in progress"></span><span class="sr">, upload in progress</span></template>
         </button>
         <button type="button" class="wbtn txt" :aria-pressed="bulk.selecting" @click="bulk.toggleSelecting()">Select</button>
         <button type="button" class="wbtn txt" :aria-pressed="historyOpen" @click="historyOpen = !historyOpen">History</button>
@@ -221,7 +222,7 @@ const saveSlot = computed(() => editor.staged > 0 || !!editor.saving || !!editor
     <template v-else-if="historyOpen"><LibSplit label="album list" @move="moveList" /><LibHistory class="editor" :change-id="historyChangeId" @close="historyOpen = false" /></template>
     <template v-else-if="id && albumHistory"><LibSplit label="album list" @move="moveList" /><LibHistory class="editor" :album-id="id" :change-id="historyChangeId" @close="router.push(listLoc())" @editor="router.push({ query: albumQuery() })" /></template>
     <template v-else-if="id"><LibSplit label="album list" @move="moveList" /><LibEditor ref="editorPanel" class="editor" @close="router.push(listLoc())" @cover="coverOpen = true" @history="router.push({ query: albumQuery({ view: 'history' }) })" /><LibSplit label="track list" @move="moveTracks" /><section class="win tracks" aria-labelledby="ld-t"><div class="tb"><h2 id="ld-t">Tracks</h2><span class="stripes"></span>
-      <button type="button" class="wbtn txt add-tracks" :disabled="!!disabledReason" :title="disabledReason || undefined" @click="addTracks">
+      <button type="button" class="wbtn txt sun add-tracks" :disabled="!!disabledReason" :title="disabledReason || undefined" @click="addTracks">
         <Icon name="upload" size="s" />Add tracks
       </button>
     </div><LibTracks ref="tracksPanel" part="both" /></section></template>
@@ -235,8 +236,21 @@ const saveSlot = computed(() => editor.staged > 0 || !!editor.saving || !!editor
 
 <style scoped>
 .rs .wbtn.inbox-cap, .rs .wbtn.up-cap { position: relative; gap: 6px; } .rs .wbtn.inbox-cap .led { --c: var(--sun); width: 9px; height: 9px; } .rs .wbtn.up-cap .led { width: 9px; height: 9px; }
-.rs .list { flex: 0 0 var(--list-w, 372px); } .rs .list.wide, .rs .editor { flex: 1 1 0; } .rs .tracks { flex: 0 0 var(--tracks-w, 322px); }
+.rs .list { flex: 0 1 var(--list-w, 372px); }
+.rs .list.wide, .rs .editor { flex: 1 1 0; }
+.rs .tracks { flex: 0 1 var(--tracks-w, 322px); }
+@media (min-width: 1101px) {
+  .rs .lib-main .list { min-width: 280px; }
+  .rs .lib-main .editor { min-width: 382px; }
+  .rs .lib-main .tracks { min-width: 240px; }
+}
+@media (min-width: 720px) and (max-width: 1100px) {
+  .rs .lib-main:has(> .tracks) { flex-wrap: nowrap; gap: 14px; }
+  .rs .lib-main:has(> .tracks) .list { display: none; }
+  .rs .lib-main > .win.tracks { flex: 0 0 clamp(240px, 36%, 322px) !important; }
+  .rs .lib-main .editor { order: -1; }
+}
 .rs .lib-main.lib-drop > .win { outline: 2px dashed var(--sun); outline-offset: -4px; }
-@media (max-width: 540px) { .rs .wbtn.up-cap { min-width: 30px; gap: 5px; padding: 0 6px; } .rs .wbtn.up-cap .up-lbl { display: none; } }
+@media (max-width: 540px) { .rs .wbtn.up-cap { min-width: 38px; gap: 5px; padding: 0 6px; } .rs .wbtn.up-cap .up-lbl { display: none; } }
 @media (max-width: 480px) { .rs .wbtn.inbox-cap { gap: 5px; padding: 0 7px; } }
 </style>

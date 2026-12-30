@@ -151,9 +151,13 @@ export function prepareSelection(entries: PickedEntry[], coverNames?: string[], 
     if (reason) { skipped.push({ path: rel, reason }); continue }
     if (segs.length > 2) return fail(`Nested subfolders deeper than one level are not supported: ${rel}`)
     if (segs.length === 2 && systemDirs.has(segs[0]!.toLowerCase())) return fail(`Subfolder name is reserved: ${segs[0]}`)
+    const key = rel.toLowerCase()
+    if (tracksOnly && seen.has(key)) {
+      skipped.push({ path: rel, reason: 'Repeated filename in selection' })
+      continue
+    }
     if (files.length >= maxFiles) return fail(`An album upload can hold at most ${maxFiles} files`)
     if (totalBytes + item.file.size > maxTotalBytes) return fail('Album exceeds the 10 GB upload limit')
-    const key = rel.toLowerCase()
     if (seen.has(key) || (segs.length === 1 && seenDirs.has(key))) return fail(`Duplicate file name: ${rel}`)
     if (segs.length === 1) seenRoot.add(key)
     else {

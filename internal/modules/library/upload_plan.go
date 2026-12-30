@@ -58,6 +58,10 @@ func isSkippedSystemFile(segments []string) (string, bool) {
 }
 
 func planUploadFiles(inputs []uploadInputFile, maxBytes int64, rules *tagio.Rules) (uploadPlan, error) {
+	return planManifest(inputs, maxBytes, rules, false)
+}
+
+func planManifest(inputs []uploadInputFile, maxBytes int64, rules *tagio.Rules, tracksOnly bool) (uploadPlan, error) {
 	var plan uploadPlan
 	switch {
 	case len(inputs) == 0:
@@ -71,12 +75,19 @@ func planUploadFiles(inputs []uploadInputFile, maxBytes int64, rules *tagio.Rule
 		if !ok {
 			return plan, fmt.Errorf("invalid file path: %s", in.Path)
 		}
-		if reason, skip := isSkippedSystemFile(segs); skip {
+		reason, skip := isSkippedSystemFile(segs)
+		if tracksOnly && (skip || len(segs) != 1 || in.Size <= 0 || tagio.FormatOf(in.Path) == nil) {
+			return plan, errors.New("choose only individual, non-empty audio files")
+		}
+		if skip {
 			plan.skipped = append(plan.skipped, uploadSkipped{Path: in.Path, Reason: reason})
 			continue
 		}
 		key, dirKey := strings.ToLower(in.Path), strings.ToLower(segs[0])
 		switch {
+		case tracksOnly && seenDest[key]:
+			plan.skipped = append(plan.skipped, uploadSkipped{Path: in.Path, Reason: "Repeated filename in selection"})
+			continue
 		case len(segs) > 2:
 			return plan, fmt.Errorf("nested subfolders deeper than one level are not supported: %s", in.Path)
 		case len(segs) == 2 && slices.ContainsFunc(systemDirs, func(s string) bool { return strings.EqualFold(s, segs[0]) }):

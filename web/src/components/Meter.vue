@@ -20,11 +20,11 @@ const cells = computed(() => {
 </template>
 
 <style scoped>
-.rs .meter { display: flex; gap: 4px; padding: 5px; background: #07090C; border-radius: 4px; box-shadow: inset 1px 1px 3px rgba(0, 0, 0, .9); }
-.rs .meter i { flex: 1; height: 10px; background: #1B2A1F; border-radius: 1px; }
-.rs .meter i.d { background: var(--green); box-shadow: 0 0 calc(6px * var(--glow)) var(--green); }
-.rs .meter i.c { background: var(--sun); box-shadow: 0 0 calc(6px * var(--glow)) var(--sun); animation: rs-blink 1s linear infinite; }
-.rs .meter i.f { background: var(--red); box-shadow: 0 0 calc(6px * var(--glow)) var(--red); }
+.rs .meter { display: flex; gap: 2px; border-radius: 6px; overflow: hidden; }
+.rs .meter i { flex: 1; height: 6px; background: var(--edge); border-radius: 2px; }
+.rs .meter i.d { background: var(--green); }
+.rs .meter i.c { background: var(--sun); animation: rs-blink 1s linear infinite; }
+.rs .meter i.f { background: var(--red); }
 @media (prefers-reduced-motion: reduce) {
   .rs .meter i.c { animation: none; }
 }

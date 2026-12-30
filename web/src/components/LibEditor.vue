@@ -97,8 +97,8 @@ defineExpose({ toggleAll: () => (all.value = !all.value) })
 
   <section v-else class="win" :aria-labelledby="phone ? 'la-t' : 'ld-e'">
     <div class="tb" :class="{ 'album-tb': phone }">
-      <template v-if="phone"><button type="button" class="wbtn" aria-label="Back to the list" @click="router.push({ name: 'library', query: albumQuery() })"><Icon name="back" /></button><h1 id="la-t">Album</h1><span class="stripes"></span><button v-if="editor.album" type="button" class="wbtn txt" @click="router.push({ query: albumQuery({ view: 'history' }) })">History</button><button v-if="editor.album" type="button" class="wbtn txt" :disabled="!!editor.saving || !!editor.deleting" @click="editor.remove()">Delete</button><button type="button" class="wbtn q" aria-label="Note on this page" :aria-pressed="!!help.note" @click="help.note = help.note ? null : { title: 'Album', text: scopeNote }">?</button></template>
-      <template v-else><h2 id="ld-e">Editor</h2><span class="stripes"></span><button type="button" class="rocker mini" role="switch" :aria-checked="all" @click="all = !all"><span class="rk" aria-hidden="true"><span class="rk-case"><span class="rk-paddle"></span></span></span><span class="rk-name">All fields</span></button><button type="button" class="wbtn txt" aria-pressed="false" @click="$emit('history')">History</button><button v-if="editor.album" type="button" class="wbtn txt" :disabled="!!editor.saving || !!editor.deleting" @click="editor.remove()">Delete</button><button type="button" class="wbtn" aria-label="Close the editor" @click="$emit('close')"><Icon name="close" /></button></template>
+      <template v-if="phone"><button type="button" class="wbtn" aria-label="Back to the list" @click="router.push({ name: 'library', query: albumQuery() })"><Icon name="back" /></button><h1 id="la-t">Album</h1><span class="stripes"></span><button v-if="editor.album" type="button" class="wbtn txt" @click="router.push({ query: albumQuery({ view: 'history' }) })">History</button><button v-if="editor.album" type="button" class="wbtn txt remove" :disabled="!!editor.saving || !!editor.deleting" @click="editor.remove()">Delete</button><button type="button" class="wbtn q" aria-label="Note on this page" :aria-pressed="!!help.note" @click="help.note = help.note ? null : { title: 'Album', text: scopeNote }">?</button></template>
+      <template v-else><h2 id="ld-e">Editor</h2><span class="stripes"></span><button type="button" class="rocker mini" role="switch" :aria-checked="all" @click="all = !all"><span class="rk" aria-hidden="true"><span class="rk-case"><span class="rk-paddle"></span></span></span><span class="rk-name">All fields</span></button><button type="button" class="wbtn txt" aria-pressed="false" @click="$emit('history')">History</button><button v-if="editor.album" type="button" class="wbtn txt remove" :disabled="!!editor.saving || !!editor.deleting" @click="editor.remove()">Delete</button><button type="button" class="wbtn" aria-label="Close the editor" @click="$emit('close')"><Icon name="close" /></button></template>
     </div>
 
     <div v-if="editor.loading" class="col g12 pad" aria-busy="true"><div class="lcd row-lcd tight"><span class="led run blink"></span><span class="lcd-l">READING FILES</span></div><span class="sr">Loading the album</span><div class="line g12"><span class="sk sk-art"></span><span class="col g8 grow"><span class="sk sk-wide"></span><span class="sk sk-mid"></span></span></div><span class="sk sk-tall"></span><span class="sk sk-tall"></span><span class="sk sk-tall"></span></div>
@@ -106,7 +106,7 @@ defineExpose({ toggleAll: () => (all.value = !all.value) })
 
     <template v-else-if="editor.album">
       <div v-if="!phone" class="lib-head">
-        <button type="button" class="lib-cover" aria-label="Open the cover" title="Cover" @click="$emit('cover')"><Cover :url="url" :size="84" /></button>
+        <button type="button" class="lib-cover" aria-label="Open the cover" title="Cover" @click="$emit('cover')"><Cover :url="url" :size="96" /></button>
         <div class="two grow head-t">
           <h3>{{ editor.album.title }}</h3><span class="sub by">{{ editor.album.artist }}</span>
           <span class="q"><span class="stk" :class="libraryTape(editor.album.quality).cls">{{ libraryTape(editor.album.quality).text }}</span></span>
@@ -118,7 +118,7 @@ defineExpose({ toggleAll: () => (all.value = !all.value) })
       <div class="vscroll">
         <template v-if="phone">
           <div class="phead">
-            <button type="button" class="lib-cover" aria-label="Open the cover" @click="$emit('cover')"><Cover :url="url" :size="84" /></button>
+            <button type="button" class="lib-cover" aria-label="Open the cover" @click="$emit('cover')"><Cover :url="url" :size="96" /></button>
             <div class="two head-t">
               <h2>{{ editor.album.title }}</h2><span class="sub by">{{ editor.album.artist }}</span>
               <span class="q"><span class="stk" :class="libraryTape(editor.album.quality).cls">{{ libraryTape(editor.album.quality).text }}</span></span>
@@ -133,7 +133,7 @@ defineExpose({ toggleAll: () => (all.value = !all.value) })
         <div v-if="editor.suggestError" class="note note-gap"><span class="led warn"></span><div class="two grow"><span class="bold">Suggestions are unavailable</span><span class="sub">{{ editor.suggestError }}</span></div></div>
 
         <template v-if="phone">
-          <div class="lcd lib-scope"><span class="lcd-l ell">{{ scopeWords }}</span></div>
+          <div class="lcd lib-scope"><span class="lcd-l ell">{{ scopeWords }}</span><slot name="trackActions" /></div>
           <div v-for="f in mainFields" :key="f.field" class="pf">
             <button v-if="f.flag" type="button" class="pf-flag rocker" :class="{ mixed: fView(f).mixed }" role="switch" :aria-checked="flagOn(f)" :aria-label="f.label" @click="editor.edit(f.field, flagOn(f) ? [] : ['1'])"><span class="two"><span class="pf-l"><span v-if="fView(f).staged" class="led stg" role="img" aria-label="Staged"></span>{{ f.label }}</span><span class="pf-v" :class="{ none: fView(f).mixed }">{{ fView(f).mixed ? 'Mixed' : flagOn(f) ? 'On' : 'Off' }}</span></span><span class="rk" aria-hidden="true">ON<span class="rk-case"><span class="rk-paddle"></span></span>OFF</span></button>
             <div v-else-if="locked(f)" class="pf-open still"><span class="two"><span class="pf-l">{{ f.label }}</span><span class="pf-v none">{{ shown(f) }}</span></span><Icon name="lock" /></div>
@@ -141,7 +141,7 @@ defineExpose({ toggleAll: () => (all.value = !all.value) })
             <p v-if="editor.refusedOn(f.field)" class="lf-note refused" role="alert"><span class="led bad" aria-hidden="true"></span><span>Not saved: {{ editor.refusedOn(f.field) }}</span></p>
             <div v-if="best(f)" class="sugs"><LibSug :s="best(f)!" @use="editor.take(best(f)!, !!f.multi)" /></div>
           </div>
-          <div class="lib-h flat ph-trks"><span>Tracks</span><slot name="trackActions" /></div>
+          <div class="lib-h flat ph-trks"><span>Tracks</span></div>
           <LibTracks />
         </template>
         <div v-else-if="all" class="lib-fields">
@@ -186,10 +186,13 @@ defineExpose({ toggleAll: () => (all.value = !all.value) })
 </template>
 
 <style scoped>
-.rs .scope { flex: none; padding: 10px 14px; } .rs .phead { display: flex; align-items: center; gap: 14px; padding: 14px 12px; }
+.rs .scope { flex: none; padding: 10px 14px; }
+.rs .vscroll > .lib-scope { padding: 6px 6px 6px 12px; }
+.rs .vscroll > .lib-scope :deep(.add-tracks) { flex: none; } .rs .phead { display: flex; align-items: center; gap: 14px; padding: 14px 12px; }
 .rs .iss-head { display: flex; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid var(--ink); }
-.rs .head-t { gap: 3px; } .rs .head-t :is(h2, h3) { font-size: 19px; font-weight: 700; line-height: 1.2; } .rs .by { font-size: 14px; } .rs .q { margin-top: 5px; }
+.rs .head-t { gap: 3px; overflow-wrap: anywhere; } .rs .head-t :is(h2, h3) { font-size: 19px; font-weight: 700; line-height: 1.2; } .rs .by { font-size: 14px; } .rs .q { margin-top: 5px; }
 .rs .lib-from { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; margin-top: 4px; font-size: 13px; } .rs .lib-from a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.rs .remove:hover { background: color-mix(in srgb, var(--red) 12%, var(--win)); color: var(--red); }
 .rs .gap { margin-bottom: 10px; } .rs .note-gap { margin: 12px; align-items: center; } .rs .still { cursor: default; }
 .rs :is(.pf-open, .pf-flag) .two { gap: 2px; } .rs .ph-trks { margin-top: 10px; border-top: 1px solid var(--ink); }
 .rs .add { padding: 8px 14px 12px; } .rs .iss-name { white-space: normal; font-size: 15px; letter-spacing: .06em; line-height: 1.2; }

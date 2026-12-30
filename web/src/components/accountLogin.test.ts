@@ -54,7 +54,7 @@ test('sign-in shows only its unit: no menubar or tabs, a dim MUSIC SHELF line, a
   expect(w.find('.plate').exists()).toBe(false)
   expect(w.find('h1.sr').text()).toBe('Sign in to Music Shelf')
   expect(w.find('.lcd-l.dim').text()).toBe('MUSIC SHELF')
-  expect(w.findAll('.acct-blank')).toHaveLength(2)
+  expect(w.get('.acct-unit .logo').attributes('aria-hidden')).toBe('true')
   expect(lcd(w)).toEqual(['SIGNED OUT', 'PASSWORD'])
   expect(w.findAll('form button').map((b) => b.text())).toEqual(['Sign in'])
   w.unmount()

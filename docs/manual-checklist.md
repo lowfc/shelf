@@ -77,7 +77,11 @@ Set `SHELF_DOWNLOADS_ENABLED=true` and check that earlier download history reapp
 
 ## Album uploads
 
-- **Add tracks.** On desktop and phone, open an album, choose Add tracks and confirm two songs with unrelated album tags. Verify their order, original title and artist, and the unchanged album ID and artwork in Shelf and Navidrome. Repeat with a filename already in the album and check that no files were replaced. Check that the normal Upload action still asks for a new folder.
+- **Add tracks.** On desktop and phone, open an album, choose Add tracks and confirm two songs with unrelated album tags. Verify their order, original title and artist, and the unchanged album ID and artwork in Shelf and Navidrome. Check that the normal Upload action still asks for a new folder.
+
+- **Repeated tracks.** Mix a filename already on disk, a renamed copy with different tags, a repeated selection and two new tracks. Only the two additions should take numbers. Check the names and reasons in the results. Try **Add more tracks**, then **Done**. Repeat the same selection and verify zero additions, no scan and no new entry in History.
+
+- **Library views.** Toggle the list and the cover grid on desktop and phone. Search, sort, filter, open an album and return. Reload to check the choice persists. Check both themes, keyboard focus, compact density and long titles at 320, 390, 720, 1120 and 1440 px.
 
 - **Desktop and phone entry.** With `SHELF_DOWNLOADS_ENABLED=false` and `true`, upload an album folder on desktop using both the Upload picker and drag-and-drop onto Library, and upload audio files and a `.zip` archive on both desktop and phone.
 - **Cover promotion and subfolders.** Upload an album with one root JPEG or PNG named something other than `cover.*` and disc subfolders such as `CD 1` and `CD 2`. Verify the cover promotes to `cover.jpg` or `cover.png`, the disc folders stay intact, and Navidrome shows the album and cover after one scan.

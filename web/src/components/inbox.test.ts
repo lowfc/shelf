@@ -214,10 +214,10 @@ test('a list row shows the cover, the album, the field names and the confidence,
   w.unmount()
 })
 
-test('the state is a knob, and Agent and Kind are menus, not selects', async () => {
+test('state is a radio group and Agent and Kind are menus', async () => {
   const w = await listWith([summary()])
   expect(w.find('select').exists()).toBe(false)
-  expect(w.find('.knob').exists()).toBe(true)
+  expect(w.get('[role="radiogroup"][aria-label="State"]').findAll('[role=radio][aria-checked=true]')).toHaveLength(1)
   const kind = w.findAll('.pick-cap').find((b) => b.text() === 'Tags and covers')!
   await kind.trigger('click')
   expect(w.findAll('[role="menuitemradio"]').map((b) => b.text())).toEqual(['Tags and covers', 'Tags', 'Covers'])

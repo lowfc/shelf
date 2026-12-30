@@ -1,8 +1,8 @@
 # Design
 
-Use the [app styles](../../../web/src/styles) for changes to the interface. The [screens](screens) show sample data at fixed sizes. Open a screen in a browser and add `?theme=day` for the Day theme.
+Use the [app styles](../../../web/src/styles) for changes to the interface. The [screens](screens) document the original studio console with sample data at fixed sizes. They remain useful for navigation and states. Use the live [tokens](../../../web/src/styles/tokens.css) and [components](../../../web/src/styles/parts.css) for current colors, controls and spacing. Open a screen in a browser and add `?theme=day` for the Day theme.
 
-## Screen files
+## Original screen files
 
 - [tokens.css](tokens.css) defines the colors, fonts and side gutter.
 - [components.css](components.css) styles shared controls. [library.css](library.css) adds Library layouts.
@@ -127,7 +127,7 @@ NODE_PATH=web/node_modules node scripts/export-album-history.js docs/ui/design/b
 
 ## Direction
 
-The interface uses blue-grey panels, ivory buttons, red and blue knobs, lamps and wooden side rails. Use the [project glossary](../../../AGENTS.md#glossary) for on-screen text.
+Keep the three-bar mark, blue-grey panels, amber actions and teal status text. Give artwork and titles visual priority. Use single-color surfaces and clear separators. Reserve shadows for overlays. Use the [project glossary](../../../AGENTS.md#glossary) for on-screen text.
 
 - The phone comes first for search and download. The desktop uses the same parts with more room.
 - Night is the default theme. Day is a switch, and the app keeps the choice in `localStorage`.
@@ -142,9 +142,9 @@ The app's root element carries `rs` and these classes:
 | Class | Effect |
 | --- | --- |
 | `day` | Switches to the Day theme. Without it the page is Night. |
-| `ph` | Phone layout: taller title bars, 46px buttons, 56px menu rows. |
-| `desk` | The brushed console background. Both layouts use it. |
-| `console` | Desktop only. Adds the wooden sides and widens the side gutter from 24px to 38px. |
+| `shell-phone` | Full-width phone panels, larger hit targets and bottom tabs. |
+| `desk` | Shared page background. |
+| `shell-desk` | Desktop navigation, a shared gutter and resizable panels. |
 | `compact` | Desktop only. The Compact density: 40px rows instead of 58px, 36px track rows instead of 44px, and 30px covers instead of 46px. Without it the rows are Comfortable. |
 
 The sample screens use `ph` for phones. The app switches to the phone layout below 720px. At narrow desktop widths the menu hides secondary items and lists drop columns.
@@ -155,7 +155,7 @@ On a phone, `.stack` holds the panels above the tab bar. Notifications and confi
 
 [Shell](../../../web/src/components/Shell.vue) always shows Library and Status. Downloads add Search and Downloads. Agents add an Inbox tab on desktop. On a phone, open the Inbox through Library.
 
-On the desktop, the menubar stays fixed at the top and every page fits the viewport height (`100dvh`) so scrolling stays inside each window or panel rather than the whole page. Below the menubar, the results window and a side column share the row and wrap below 1100px with internal scrollbars inside the console rails. A pasted link replaces the results with that item and keeps the current download beside it. The menubar and the content line up on one side gutter.
+On the desktop, the menubar stays fixed at the top and every page fits the viewport height (`100dvh`) so scrolling stays inside each window or panel. Below the menubar, the results window and a side column share the row and wrap below 1100px with internal scrollbars. A pasted link replaces the results with that item and keeps the current download beside it. The menubar and the content line up on one side gutter.
 
 ## Type
 
@@ -164,25 +164,24 @@ On the desktop, the menubar stays fixed at the top and every page fits the viewp
 | Body | IBM Plex Sans | 14px, line height 1.45 |
 | Secondary lines | IBM Plex Sans | 13px |
 | Row titles | IBM Plex Sans, weight 600 | 15px |
-| Search field and phone inputs | IBM Plex Sans | 16px |
-| Buttons, tabs, headers, labels | IBM Plex Sans Condensed, weight 600 or 700, capitals, letter spacing .06em to .14em | 12px to 16px |
-| Displays | Pixelify Sans | 15px lines, 26px to 36px readouts |
-| Download log | IBM Plex Mono | 12.5px |
+| Search field | IBM Plex Sans | 15px on desktop, 16px on phones |
+| Buttons, tabs and labels | IBM Plex Sans, weight 500 or 600 | 13px to 16px |
+| Panel headings | IBM Plex Sans, weight 600 | 18px to 24px |
+| Clock, shortcuts and log | IBM Plex Mono | 12px to 15px |
 
-All four fonts are under the SIL Open Font License. The screens load them from Google Fonts. The app serves its own copies from `web/public/fonts`.
+The app serves the fonts from `web/public/fonts`.
 
 ## Scales
 
-- Spacing: 2, 4, 6, 8, 10, 12, 14, 16 and 20px. Windows have 14px of padding. Desktop windows sit 20px apart, phone modules 10px.
-- Radii: 3px for buttons, 4px or 5px for displays and menubar tabs, 6px for fields and panels, 7px for windows, 12px for the tab bar. Lamps, knobs and artist pictures are round.
-- Light falls from the top left. Top and left edges carry a highlight, and shadows fall down and to the right. A window's shadow is `4px 8px 22px rgba(0, 0, 0, .45)`. A pressed button sinks 2px.
-- Touch targets on the phone are 44px or more. A title-bar cap is 30px and has an invisible 44px target around it.
+- Keep 8px between related actions and 12px to 20px between groups. Desktop panels use a 20px divider for resizing.
+- Round control corners by 8px to 10px, large covers by 12px and desktop panels by 16px. Phone pages fill their available area above the safe inset.
+- Phone title buttons use 38px controls with a 44px hit area.
 
 ## Color
 
-- Modules are blue-grey (`--win`) with near-black title bars.
-- Buttons are ivory caps (`--key`). The one main action of a screen is amber (`.key.sun`). A selected switch, such as the current tab or a chosen segment, is backlit peach (`--lamp`) with brown text.
-- Links use `--sun-text`. Focus is a 3px ring, yellow at night and white by day.
+- Use `--desk` for the page, `--win` for panels, `--field` for inputs and `--line` for separators.
+- Use `--key` for secondary buttons, amber `--sun` for primary actions and `--sun-text` on a subtle tinted surface for selected options.
+- Focus uses a 2px ring. Selection also uses an edge, an underline or a switch position.
 
 ### Lamps
 
@@ -198,7 +197,7 @@ A lamp always has words next to it or an `aria-label`, so color never carries th
 | Grey | `led` | Queued |
 | Dark | `led off` | Off: a source switched off, no rate limit |
 | Amber, top right corner of a tab | any `led` inside a tab | Something to look at: Downloads has work running or queued, Status has a part that needs attention, Library has a bulk run or an album upload working, or Inbox has proposals to review or Memory rules to confirm. On phones, Library also shows the Inbox lamp. A tab never shows a number, and has no lamp when there is nothing to see. |
-| Amber, beside a knob position | `led` in `.rot-labels` or `.fmt-list` | The chosen position |
+| Amber, beside a format | `led` in `.fmt-list` | The chosen position |
 | Yellow, small, no glow | `led iss` | An album or track has a required issue. Guide suggestions alone leave the lamp off. |
 | Amber, small | `led stg` | An edit is staged and waits for Save |
 
@@ -206,25 +205,25 @@ The track lamps of a download (`.meter`) are green when done, amber and blinking
 
 ### Quality labels
 
-Quality labels look like masking tape. The words always name the quality, and the color only groups it.
+Quality labels are small rounded badges. The words always name the quality, and the color only groups it.
 
-| Tape | Class | Qualities |
+| Color | Class | Qualities |
 | --- | --- | --- |
-| Yellow | `stk hi` | Hi-Res 24/96, Hi-Res Lossless |
-| Orange | `stk master` | Hi-Res 24/192 |
-| Blue | `stk atmos` | Dolby Atmos |
+| Amber | `stk hi` | Hi-Res 24/96, Hi-Res Lossless |
+| Amber | `stk master` | Hi-Res 24/192 |
+| Green | `stk atmos` | Dolby Atmos |
 | Grey | `stk lossy` | MP3 320, AAC |
-| Plain | `stk` | CD 16/44.1, Lossless, Mixed quality |
+| Teal | `stk` | CD 16/44.1, Lossless, Mixed quality |
 
 ## Controls
 
-- Push buttons (`.key`) are 40px high, 32px in the small size and 54px in the large one. On the phone the default is 46px. Legends are capitals.
-- The red knob picks the result type and the blue knob picks the format. Pressing a knob turns it to the next position. The labels next to a knob, each with a lamp, are the real radio buttons. A knob has no printed marks around it. Pointer angles are -75, -40, 40 and 75deg for the type, 45, 75, 105 and 135deg for a Qobuz format, and 45, 90 and 135deg for an Apple Music format.
+- Buttons are 40px high, 34px in the small size and 50px in the large size. Default phone buttons are 46px high. Use sentence case.
+- Choose a result type, sort order or Inbox state with a labeled radio group. Arrow keys move between options. Home and End reach the first and last choices.
 - The Sources switch names what is searched, such as "All sources" or "Qobuz only", and has one lamp per source. It opens one rocker switch per source. On the phone the switch is a small cap in the corner of the Search title bar.
-- On the desktop, an album, a playlist or Download all shows the blue knob with the list of formats. An album also shows the frequency range of the chosen format on a small display. On the phone the caret next to the Download button opens the format menu.
+- On the desktop, an album, a playlist or Download all shows a format selector beside the list of formats. An album also shows the frequency range of the chosen format on a small display. On the phone the caret next to the Download button opens the format menu.
 - An album or track lists only the lowest lossless format that covers its quality. A CD album offers CD and MP3 320, without Max and 24/96, and a 24/96 album leaves out Max. When the default goes, the format that covers the release takes its place, since the default would deliver the same files. A playlist mixes qualities, so it keeps every format, as does an item of unknown quality. The knob's angles follow the formats it shows.
-- A rocker is on when its top is pressed in. Its paddle shows I on the top half and O on the bottom half, and the current state's mark is the dark one. On also lights the paddle peach. While an album's tracks disagree, Compilation's paddle sits level and both marks are faint. A flip fades the light and the marks over 160 ms. With reduced motion the flip is instant.
-- Search and code fields are plain recessed inputs. Displays only show information and never take input.
+- Switches move horizontally to the right for on and to the left for off. Show mixed values in the middle.
+- Search and code fields use a plain border. Displays only show information and never take input.
 
 ## Lists
 
@@ -238,27 +237,28 @@ Quality labels look like masking tape. The words always name the quality, and th
 
 ## Library
 
-The Tracks header on desktop and phone has an **Add tracks** action. It opens the upload view with the current album cover and credits, an audio picker and a numbered file preview. The destination is fixed. Keep the new album folder and archive controls in the separate Library **Upload** flow.
+Choose **Add tracks** in the desktop Tracks header or beside the current track selection above the phone editor. The upload view shows the album cover and credits, an audio picker and a numbered preview. The destination is fixed. When any files are skipped, keep the results open with totals and reasons until the user chooses **Done** or **Add more tracks**. Keep the new album folder and archive controls in Library **Upload**.
 
 The Library filter shows separate album counts for Problems and Guide suggestions. Problems replaces the sort control with “Most problems first” and shows each album’s required issue count in the lamp column. The album editor separates issues and guide suggestions on both screen sizes.
 
 See the [Library guide](../../tags.md) for the checks, suggestions and actions each screen supports.
 
-- A suggestion is a strip of masking tape (`.sug`) beside its field, or under it in a narrow panel. One press stages its value. Once a one-value field holds one suggestion's value, the others fold into one tape (`.sug.fold`) that says "2 other" in regular weight, and pressing it shows them.
-- The grey knob sorts the album list by Album, Artist, Year or Added. It uses the type knob's pointer angles.
-- The album list shows every column in a wide panel. Below 640px of panel width, the year moves into the row's second line and the track count sits under the quality label.
+- A suggestion is a button (`.sug`) beside its field, or under it in a narrow panel. One press stages its value. Once a one-value field holds one suggestion's value, the others fold into one tape (`.sug.fold`) that says "2 other" in regular weight, and pressing it shows them.
+- Sort by Album, Artist, Year or Added. The search, filter and sort share a row in panels at least 860px wide.
+- The view button above the albums switches between a list and a cover grid, saved as `shelf.albumView` in this browser. The grid uses larger thumbnails and has a fallback disc for missing artwork. Opening the desktop editor, bulk selection or History returns the panel to list view.
+- The album list shows every column in a wide panel. At panel widths up to 730px, the year moves into the row's second line and the track count sits under the quality label.
 - A display above the fields says which tracks an edit reaches, `ALL 11 TRACKS` or `TRACK 03 ONLY`. The track list starts with an All 11 tracks row, which is the way back from a selected track.
 - A staged field has an amber edge, a line with its old value, and a Revert button. Revert drops that one edit, so a Fix can be reviewed field by field.
-- A tag that belongs to a single track is read-only at All tracks, with a dashed edge and a lock, and accepts typing once a track is selected. That covers Title, Track, ISRC, the track IDs, track gain and lyrics. On the phone the Title and Track rows don't open, and the other tags aren't shown.
+- A tag that belongs to a single track is read-only at All tracks, with a muted background and a lock, and accepts typing once a track is selected. That covers Title, Track, ISRC, the track IDs, track gain and lyrics. On the phone the Title and Track rows don't open, and the other tags aren't shown.
 - A per-track ID keeps its suggestion at All tracks, because one press fills every track with its own ID.
 - A multi-value tag has one input per value, a remove button on each when there are two or more, and a plain Add value button (`.lf-add`). A single-value field looks the same as before. Pressing a suggestion on a multi-value tag adds it as another value, except on Artists, Album artists and Release type, where it replaces the list. Release type's inputs offer MusicBrainz's types from a `<datalist>`. A Save a file refuses shows its message under the row it names, after a red lamp.
 - Delete in the cover dialog stages, like Apply to album. Save cover alone is the one action that writes at once.
 - An added custom field shows the same staged look as other edits. A deleted one stays in its row, struck through, until Save.
-- All fields is a small rocker in the Editor's title bar. On the phone, the same rocker pattern sets Compilation, and All fields doesn't exist.
+- All fields is a small switch in the Editor's title bar. On the phone, the same switch sets Compilation, and All fields doesn't exist.
 - The Save bar sits at the foot of the Editor on the desktop. On the phone it takes a slot above the tab bar, and so does the player. The desktop player sits at the foot of the track list. Both players appear only while a track plays.
 - Select and History are caps in the Library title bar, and the bulk run and History open beside the album list. The phone has neither. An album's own History opens on both, from a History cap in the Editor's title bar on the desktop and in the album's title bar on the phone. On the phone the Inbox links an accepted change to its album's History. When the index no longer has the album, the Inbox names the change without a link, as "Change 84 is in History on a desktop".
-- Dividers (`.lib-split`) resize the panels by dragging or with the left and right arrows. Below 1100px the panels stack and the dividers go.
-- The desktop Inbox uses the same row of panels (`.lib-main`) and the same `SearchField` above the state rotary as Library and Search, so each panel fits the window and scrolls by itself. On Library, Inbox, and Search, `SearchField` submits on Enter, resets and keeps focus on Clear, clears when emptied, keeps trailing spaces while typing, and keeps `?q=` in sync with the address. On Library and Inbox, Enter reloads immediately and Clear reloads the unfiltered list; on Search, Enter retries failed searches and Clear returns to the idle state.
+- Dividers (`.lib-split`) resize the panels by dragging or with the left and right arrows. From 720px to 1100px, the editor and tracks use the full row. Close the editor to see the list again.
+- The desktop Inbox uses the same row of panels (`.lib-main`) and the same `SearchField` above the state selector as Library and Search, so each panel fits the window and scrolls by itself. On Library, Inbox, and Search, `SearchField` submits on Enter, resets and keeps focus on Clear, clears when emptied, keeps trailing spaces while typing, and keeps `?q=` in sync with the address. On Library and Inbox, Enter reloads immediately and Clear reloads the unfiltered list; on Search, Enter retries failed searches and Clear returns to the idle state.
 - The filter menu shows how many albums each entry holds. Its groups are Show, Issues, Guide, MusicBrainz, Sources, Release type and Folders, each shown when it has entries.
 - A phone confirm, such as the split warning, is a slot. A desktop confirm is a dialog.
 - Library search returns each album once. Search terms can match the album title, artist, folder, or any of its track titles, even across tracks. The placeholder reads “Album, artist or track” on desktop and phones. At 422px or less, the search row hides the shortcut key and limits the desktop filter width. At 341px or less, it also hides the search icon and uses smaller placeholder text. Typing and clearing a query keep the start of the text in place.
@@ -282,7 +282,7 @@ Help never shows on a screen at rest, and the design adds no helper text beside 
 
 ## Accessibility
 
-- Every text color in `tokens.css` passes WCAG AA on every module, panel and field color. The lowest pair at night is 4.5:1, secondary text on the lighter top of a window. The lowest by day is 4.6:1, secondary text on panel blue. Button text on ivory is 11.7:1, backlit tab text 6.6:1, and display text 12.4:1 at night and 8.3:1 by day.
+- Check body text and muted labels against their surfaces in both themes. Aim for at least 4.5:1 contrast for ordinary text.
 - Lamps and icons carry text for screen readers. The type and format pickers are radio groups, the source rockers are switches, the results are a grid, and notifications are status regions.
 - With reduced motion, nothing blinks, spins or slides.
 
@@ -297,9 +297,9 @@ Use the screens to check spacing, colors and control sizes. The app gets its tab
 
 ## Account access
 
-With simple authentication, sign-in follows `MS-desk-account-signin`, `MS-phone-account-signin` and `MS-account-signin-states`: only the unit, a display that names the app, one Sign in key and the Passkey slide, with the key switch on the desktop. The words on the display are Shelf's own, never the server's sentence. The app checks access before mounting the shell. Meanwhile the unit shows CHECKING ACCESS, and a failed check shows NO ANSWER and a Try again key. An expired session opens a modal dialog titled "Sign in again" over the dimmed, inert app and preserves staged edits. The same account resumes without resending actions, and another account reloads the page. A server without accounts shows the first-account form. With `SHELF_AUTH_SETUP_UI=false`, it shows `shelf manage users add` instead.
+With simple authentication, a single panel contains the sign-in form and passkey control. The words on the display are Shelf's own, never the server's sentence. The app checks access before mounting the shell. Meanwhile the unit shows CHECKING ACCESS, and a failed check shows NO ANSWER and a Try again key. An expired session opens a modal dialog titled "Sign in again" over the dimmed, inert app and preserves staged edits. The same account resumes without resending actions, and another account reloads the page. A server without accounts shows the first-account form. With `SHELF_AUTH_SETUP_UI=false`, it shows `shelf manage users add` instead.
 
-Status has three rack units below Density: Account, with a display of the username and the passkey count and the sign-out key switch at 120px; Passkeys, with a row per passkey and Rename and Remove keys; and Password, with its three fields in one row and its note on Change password. Each key is as wide as its label, and on the phone the keys are 46px tall. A passkey change that needs fresh proof opens a confirm note under that passkey. None mode has no account controls. Existing download and library history rows show their author beside the current secondary text. No activity page is added. [auth.md](../../auth.md) describes the flows and labels.
+Status shows Account, Passkeys and Password below Density. Account shows the username, passkey count and Sign out button. Each passkey has Rename and Remove actions. Password shows its three fields in one row and a note on Change password. Each key is as wide as its label, and on the phone the keys are 46px tall. A passkey change that needs fresh proof opens a confirm note under that passkey. None mode has no account controls. Existing download and library history rows show their author beside the current secondary text. No activity page is added. [auth.md](../../auth.md) describes the flows and labels.
 
 ## Setup links
 

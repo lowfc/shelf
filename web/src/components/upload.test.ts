@@ -222,3 +222,40 @@ test.each([1280, 390])('add tracks in the album and refresh its existing row at 
   expect(w.text()).toContain('New song')
   w.unmount()
 })
+
+test.each([1280, 390])('skipped files keep the album results open until dismissed at %i px', async (width) => {
+  const album = mkAlbum()
+  stubLib({
+    '/api/library/albums/88': { ...album, tracks: [], stale: false },
+    '/api/library/albums/88/suggestions': { anchor: null, album: [], tracks: [], covers: [], notes: [], unavailable: [], fingerprinting: false },
+  })
+  const { w, store, router } = await mountLibrary(width)
+  await router.push('/library/88')
+  await flushPromises()
+  store.beginTracks({ ...album, tracks: [], stale: false })
+  store.open = true
+  if (width < 720) await router.push('/library/88?upload=tracks')
+  store.phase = 'finishing'
+  await flushPromises()
+  const skipped = [{ path: 'copy.mp3', reason: 'Already in this album' }]
+  store.session = mkSession({ skipped, files: [{ index: 0, source_path: 'new.flac', dest_path: 'new.flac', size: 64, received: 64, audio: true }] })
+  store.albums = [album]
+  store.phase = 'done'
+  await flushPromises()
+  expect(w.get('.up-body [role=status]').text()).toContain('1 track added · 1 skipped')
+  expect(w.get('[aria-label="Track results"]').findAll('[role=listitem]').map((item) => item.text())).toEqual(['new.flacAdded', 'copy.mp3Already in this album'])
+  await w.get('.up-foot .key:not(.sun)').trigger('click')
+  expect(store.phase).toBe('pick')
+  expect(store.target?.id).toBe(album.id)
+  store.session = mkSession({ skipped, audio_files: 0 })
+  store.albums = [album]
+  store.phase = 'done'
+  await flushPromises()
+  expect(w.text()).toContain('No new tracks · 1 skipped')
+  expect(w.text()).toContain('The album is unchanged.')
+  await w.get('.up-foot .key.sun').trigger('click')
+  await flushPromises()
+  expect(w.find('.up-body').exists()).toBe(false)
+  expect(router.currentRoute.value.fullPath).toBe('/library/88')
+  w.unmount()
+})

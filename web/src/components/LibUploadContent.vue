@@ -29,6 +29,12 @@ const progress = computed(() => {
   if (upload.phase === 'indexing') return { head: 'INDEXING', label: 'ALBUM', sub: 'Waiting for Shelf to index the album', status: 'Indexing album' }
   return { head: arc ? 'ZIP ARCHIVE' : `${two(upload.filesDone)}/${two(upload.filesTotal)}`, label: arc ? '' : 'FILES', sub: upload.currentFile || 'Starting upload', status: upload.phase === 'uploading' ? 'Uploading files' : '' }
 })
+const result = computed(() => {
+  const session = upload.session
+  if (!upload.target || !session) return 'Upload finished'
+  const added = session.audio_files === 0 ? 'No new tracks' : `${count(session.audio_files, 'track')} added`
+  return session.skipped.length ? `${added} · ${session.skipped.length} skipped` : added
+})
 const progressPct = computed(() => (upload.bytesTotal > 0 ? Math.min(100, Math.round((upload.bytesSent / upload.bytesTotal) * 100)) : 0))
 function onPicked(e: Event) {
   const input = e.target as HTMLInputElement
@@ -56,7 +62,7 @@ const fileAccept = audioAccept + ',.jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.lrc,.c
         <div class="up-pick-keys">
           <button type="button" class="key sun" @click="filesInput?.click()"><Icon name="upload" size="s" />Choose audio files</button>
         </div>
-        <p class="t2 sm">Shelf matches the album tags and keeps each song’s title and artist. New tracks start at {{ upload.target.next }} on disc {{ upload.target.disc }}. Existing files stay unchanged.</p>
+        <p class="t2 sm">New tracks start at {{ upload.target.next }} on disc {{ upload.target.disc }}. Shelf matches the album tags, keeps song titles and artists, and skips duplicates.</p>
       </div>
       <div v-else-if="upload.phase === 'pick'" class="panel col g12">
         <p class="t2">{{ phone ? 'Choose audio files or a ZIP archive to add an album to Shelf.' : 'Choose or drop an album folder, audio files, or a ZIP archive.' }}</p>
@@ -70,7 +76,7 @@ const fileAccept = audioAccept + ',.jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.lrc,.c
         <div v-if="sel.error" class="note" role="alert"><span class="led bad"></span><div class="col g4 grow"><span class="bold">Cannot upload this selection</span><span class="bad-text">{{ sel.error }}</span></div></div>
         <template v-else>
           <template v-if="upload.target">
-            <p class="t2 sm">Shelf will match the album tags and number the tracks in the order shown. Existing files stay unchanged.</p>
+            <p class="t2 sm">Shelf skips duplicates and adds the remaining tracks in this order.</p>
             <p v-if="upload.checkError" class="bad-text sm" role="alert">{{ upload.checkError }}</p>
           </template>
           <div v-else class="col g6">
@@ -128,14 +134,25 @@ const fileAccept = audioAccept + ',.jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.lrc,.c
         <div class="note" role="status">
           <span class="led" :class="upload.indexFailed ? 'warn' : 'ok'"></span>
           <div class="col g4 grow">
-            <span class="bold">{{ upload.indexFailed ? "Album uploaded. Shelf couldn't index it." : 'Upload finished' }}</span>
+            <span class="bold">{{ upload.indexFailed ? "Upload saved. Shelf couldn't index it." : result }}</span>
             <span v-if="upload.indexFailed" class="t2 sm">The files are saved in <span class="mono">{{ upload.session?.folder }}</span>. Run the index again rather than uploading a second copy.</span>
-            <span v-else class="t2 sm">Saved to <span class="mono">{{ upload.session?.folder }}</span>.</span>
+            <span v-else-if="upload.target && !upload.session?.audio_files" class="t2 sm">The album is unchanged.</span>
+            <span v-else-if="!upload.target" class="t2 sm">Saved to <span class="mono">{{ upload.session?.folder }}</span>.</span>
             <span v-if="upload.indexFailed && upload.error" class="bad-text sm">{{ upload.error }}</span>
           </div>
         </div>
         <div v-for="w in upload.session?.warnings ?? []" :key="w" class="note" role="status"><span class="led warn"></span><span class="t2 sm">{{ w }}</span></div>
-        <div v-if="!upload.indexFailed && upload.albums.length" class="rows up-files" role="list" aria-label="Uploaded albums">
+        <div v-if="upload.target && upload.session" class="rows up-files up-results" role="list" aria-label="Track results">
+          <div v-for="file in upload.session.files" :key="file.index" class="row up-frow" role="listitem">
+            <span class="ell" :title="file.source_path">{{ file.source_path }}</span>
+            <span class="up-added sm">Added</span>
+          </div>
+          <div v-for="(skip, i) in upload.session.skipped" :key="`skip-${i}`" class="row up-frow" role="listitem">
+            <span class="ell" :title="skip.path">{{ skip.path }}</span>
+            <span class="t2 sm r">{{ skip.reason }}</span>
+          </div>
+        </div>
+        <div v-else-if="!upload.indexFailed && upload.albums.length" class="rows up-files" role="list" aria-label="Uploaded albums">
           <div v-for="a in upload.albums" :key="a.id" class="row up-arow" role="listitem">
             <Cover :url="albumCoverUrl(a.id, a.cover_v)" :size="44" />
             <div class="two grow"><span class="ttl sm ell">{{ a.title }}</span><span class="sub ell">{{ [a.artist, count(a.tracks, 'track')].filter(Boolean).join(' · ') }}</span></div>
@@ -158,7 +175,7 @@ const fileAccept = audioAccept + ',.jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.lrc,.c
     <template v-else-if="upload.phase === 'done'">
       <button type="button" class="key" @click="upload.chooseAgain()">{{ upload.target ? 'Add more tracks' : 'Upload another' }}</button>
       <button v-if="upload.indexFailed" type="button" class="key sun" :disabled="upload.reindexing" @click="upload.retryIndex()">Try indexing again</button>
-      <button v-else-if="upload.albums.length === 1" type="button" class="key sun" @click="emit('openAlbum', upload.albums[0]!)">Open album</button>
+      <button v-else-if="upload.albums.length === 1" type="button" class="key sun" @click="emit('openAlbum', upload.albums[0]!)">{{ upload.target ? 'Done' : 'Open album' }}</button>
     </template>
   </div>
 </template>
@@ -170,6 +187,9 @@ const fileAccept = audioAccept + ',.jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.lrc,.c
 .rs .up-prefix { flex: none; padding: 0 10px; height: 36px; display: inline-flex; align-items: center; background: var(--win-2); border: 1px solid var(--ink); border-radius: 5px; font-size: 13px; color: var(--text-2); text-transform: none; letter-spacing: normal; }
 .rs .up-files { max-height: 220px; overflow-y: auto; scrollbar-width: thin; border: 1px solid var(--ink); border-radius: 6px; background: var(--win-2); }
 .rs .up-frow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 34px; padding: 4px 12px; font-size: 13px; }
+.rs .up-added { color: var(--green); font-weight: 600; }
+.rs .up-results .up-frow { grid-template-columns: minmax(0, 1fr) minmax(0, max-content); }
+.rs .up-results .r { max-width: 13em; }
 .rs .up-arow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 56px; padding: 6px 10px; }
 .rs .end { margin-left: auto; } .rs .up-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 18px 16px; border-top: 1px solid var(--ink); background: var(--win-2); }
 @media (max-width: 719px) {

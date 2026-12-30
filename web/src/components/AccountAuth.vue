@@ -104,7 +104,6 @@ const notMe = () => { other.value = true; username.value = ''; void nextTick(() 
 
   <div v-else class="rs desk acct-desk" :class="{ day: theme.day, console: !phone, 'acct-phone': phone }">
     <main :class="phone ? 'stack acct-stack' : 'acct-main'" :style="phone ? { bottom: `${keyboard + 10}px` } : undefined" :data-keyboard="phone && keyboard > 0 || undefined">
-      <div v-if="!phone" class="win unit acct-blank" aria-hidden="true"><div class="unit-body"><span class="vents"></span></div></div>
       <section class="win acct-unit" :class="{ unit: !phone }" aria-labelledby="acct-h">
         <h1 id="acct-h" class="sr">{{ creating ? 'Create the first Music Shelf account' : 'Sign in to Music Shelf' }}</h1>
         <div ref="bodyEl" :class="phone ? 'vscroll acct-body' : 'unit-body acct-body'" @focusin="keepKeyInView">
@@ -113,7 +112,7 @@ const notMe = () => { other.value = true; username.value = ''; void nextTick(() 
             <button type="button" class="slide acct-slide" role="switch" :aria-checked="slideOn" :aria-disabled="slideDisabled || undefined" aria-label="Sign in with a passkey" v-on="slideEvents"><span class="sl-name">Passkey</span><span class="sl-row"><span class="sl-t off">OFF</span><span class="sl-track"><span class="sl-cap"></span></span><span class="sl-t on">ON</span></span></button>
           </div>
           <div class="col g16 grow">
-            <div :key="shown.tone === 'err' ? 'alert' : 'status'" class="lcd acct-lcd" :class="shown.tone" :role="shown.tone === 'err' ? 'alert' : 'status'"><div class="lcd-l dim">MUSIC SHELF</div><div v-for="(l, i) in shown.lines" :key="i" class="lcd-l">{{ l }}</div></div>
+            <div :key="shown.tone === 'err' ? 'alert' : 'status'" class="lcd acct-lcd" :class="shown.tone" :role="shown.tone === 'err' ? 'alert' : 'status'"><div class="lcd-l dim"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>MUSIC SHELF</div><div v-for="(l, i) in shown.lines" :key="i" class="lcd-l">{{ l }}</div></div>
             <div v-if="phase === 'hello'" class="line g10 center-row acct-lamps" aria-hidden="true"><span v-for="i in 3" :key="i" class="led" :class="lit >= i ? 'ok' : 'off'"></span><span class="vfd num">{{ clock(now) }}</span></div>
             <form v-else-if="form" class="col g14" @submit.prevent="signIn()">
               <label class="lbl-f">Username<input v-model="username" class="input" name="username" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" required maxlength="32" autofocus :readonly="busy" /></label>
@@ -134,7 +133,6 @@ const notMe = () => { other.value = true; username.value = ''; void nextTick(() 
           </div>
         </div>
       </section>
-      <div v-if="!phone" class="win unit acct-blank" aria-hidden="true"><div class="unit-body"><span class="vents"></span></div></div>
     </main>
   </div>
 </template>
@@ -149,12 +147,13 @@ const notMe = () => { other.value = true; username.value = ''; void nextTick(() 
 <style scoped>
 .rs.acct-desk { display: flex; flex-direction: column; min-height: 100dvh; }
 .rs .acct-main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 0 var(--gutter) 40px; }
-.rs .acct-blank, .rs .acct-unit.unit { width: min(780px, 100%); flex: none; }
-.rs .acct-blank { height: 58px; } .rs .acct-blank .unit-body { justify-content: center; align-content: center; padding: 0 18px; }
-.rs .vents { display: block; width: min(420px, 100%); height: 16px; border-radius: 3px; background: repeating-linear-gradient(90deg, #0A0C10 0 4px, transparent 4px 14px); opacity: .75; }
+.rs .acct-unit.unit { width: min(458px, 100%); flex: none; }
+.rs .acct-unit.unit:has(.acct-left) { width: min(680px, 100%); }
+.rs .acct-unit .acct-lcd .dim { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--text); font-weight: 600; letter-spacing: .07em; }
+.rs .acct-unit .logo { transform: scale(.75) skewX(-9deg); }
 .rs .acct-unit .unit-body.acct-body { flex-wrap: nowrap; align-items: stretch; gap: 22px 30px; padding: 22px 24px; }
-.rs .acct-left { width: 214px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.rs .acct-slide { margin-top: auto; align-items: center; padding-bottom: 6px; }
+.rs .acct-left { width: 185px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.rs .acct-slide { align-items: center; padding-block: 6px; }
 .rs .acct-lcd, .rs .account-lcd { flex: none; justify-content: center; } .rs .acct-lcd { min-height: 86px; } .rs .account-lcd { min-height: 58px; }
 .rs .center-row { justify-content: center; } .rs .acct-pk { border-top: 1px solid var(--line); }
 .rs .acct-stack { top: 10px; justify-content: center; } .rs .acct-stack[data-keyboard] { justify-content: flex-start; } .rs .acct-stack > .acct-unit { flex: 0 1 auto; }

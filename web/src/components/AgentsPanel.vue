@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Connection } from '../api/agents'
 import { copyText, useMinute, usePhone } from '../lib/async'
 import { ago, plural, shortDay } from '../lib/format'
 import { useAgents, type Created } from '../stores/agents'
 import { useInbox } from '../stores/inbox'
+import Icon from './Icon.vue'
 import LibTip from './LibTip.vue'
 import PartCard from './PartCard.vue'
 
@@ -17,7 +18,7 @@ const opWords: Record<string, { name: string; summary: string }> = {
   'proposals.write': { name: 'Propose', summary: 'Create, revise, comment, withdraw' },
   'memory.write': { name: 'Memory', summary: 'Notes kept between runs' },
 }
-const agents = useAgents(), inbox = useInbox(), now = useMinute(), phone = usePhone(), nut = `jk-${useId()}`
+const agents = useAgents(), inbox = useInbox(), now = useMinute(), phone = usePhone()
 const name = ref(''), ops = ref<string[]>([]), asking = ref<{ id: number; what: 'revoke' | 'renew' } | null>(null), choosing = ref(false)
 const showRevoked = ref(false), justRevoked = ref<number[]>([])
 const copied = ref(false), copyNote = ref(''), closing = ref(false), tokenEl = ref<HTMLElement[] | HTMLElement | null>(null), promptEl = ref<HTMLElement[] | HTMLElement | null>(null)
@@ -76,7 +77,7 @@ const doneSecret = (resetForm: boolean) => { if (!copied.value) { closing.value 
     <PartCard name="Agents" :lamp="active.length ? 'ok' : 'off'" note="A person accepts each change" :lines="[`${active.length} CONNECTED`, `${plural(pending, 'proposal')} pending`.toUpperCase()]">
       <div class="ag-gear">
         <RouterLink class="msgbtn" to="/inbox" :data-lit="pending > 0 ? '' : undefined" :aria-label="pending > 0 ? 'Open the Inbox, proposals wait' : 'Open the Inbox'"><span class="msg-cap" aria-hidden="true"><span class="msg-lens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5" /><path d="M5 5h14l2 8v6H3v-6z" /></svg></span></span><span class="gear-name" aria-hidden="true">{{ phone ? 'Inbox' : 'Open the Inbox' }}</span></RouterLink>
-        <RouterLink class="key fdbtn" to="/inbox/memory"><span class="fd" aria-hidden="true"><span class="fd-disk"></span><span class="fd-face"></span></span>Memory</RouterLink>
+        <RouterLink class="key fdbtn" to="/inbox/memory"><Icon name="archive" />Memory</RouterLink>
         <button v-if="revoked.length" type="button" class="key ag-rev" :aria-expanded="!hiddenRevokedCount" @click="toggleRevoked">{{ hiddenRevokedCount ? `Show ${hiddenRevokedCount} revoked` : 'Hide revoked' }}</button>
       </div>
       <p v-if="agents.error" class="bad-text sm ag-full" role="alert">{{ agents.error }}</p>
@@ -87,11 +88,7 @@ const doneSecret = (resetForm: boolean) => { if (!copied.value) { closing.value 
         <div v-if="!c.revoked_at" class="stks" aria-label="Allowed"><span v-for="op in c.operations" :key="op" class="stk">{{ opWords[op]?.name ?? op }}</span></div>
         <div class="line g10 wrap" :data-jack="jack(c)">
           <component :is="c.revoked_at ? 'span' : 'button'" :type="c.revoked_at ? undefined : 'button'" class="jackbtn" :class="{ idle: c.revoked_at }" :aria-hidden="c.revoked_at ? 'true' : undefined" :aria-label="c.revoked_at ? undefined : `Revoke ${c.name}`" :aria-expanded="c.revoked_at ? undefined : asks(c, 'revoke')" @click="!c.revoked_at && (asking = { id: c.id, what: 'revoke' })">
-            <svg class="jack" width="78" height="44" viewBox="0 0 78 44" aria-hidden="true">
-              <defs><radialGradient :id="`${nut}-${c.id}`" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#F4F6F8" /><stop offset=".55" stop-color="#A3AAB4" /><stop offset="1" stop-color="#3F454E" /></radialGradient></defs>
-              <circle cx="60" cy="22" r="15" :fill="`url(#${nut}-${c.id})`" stroke="#0A0C10" stroke-width="1.5" /><circle cx="60" cy="22" r="7" fill="#07090C" />
-              <g class="plug"><path d="M14 22 C 4 22, 2 34, -8 44" fill="none" stroke="#0A0C10" stroke-width="7" stroke-linecap="round" opacity=".45" /><path d="M14 22 C 4 22, 2 34, -8 44" fill="none" stroke="#D9483B" stroke-width="5" stroke-linecap="round" /><rect x="14" y="15" width="22" height="14" rx="3" fill="#2A2F37" stroke="#0A0C10" /><path d="M19 16v12M23 16v12M27 16v12" stroke="rgba(255,255,255,.18)" stroke-width="1.5" /><rect x="36" y="18.5" width="16" height="7" rx="1" fill="#C9CED6" stroke="#0A0C10" /><rect x="52" y="19.5" width="8" height="5" rx="2.5" fill="#E2B84B" stroke="#0A0C10" /></g>
-            </svg>
+            <Icon :name="c.revoked_at ? 'lock' : 'close'" />
             <span v-if="!c.revoked_at" class="gear-name" aria-hidden="true">Revoke</span>
           </component>
           <span v-if="c.revoked_at" class="sub">Unplugged. Its proposals stay in the Inbox.</span>

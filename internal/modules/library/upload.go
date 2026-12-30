@@ -86,6 +86,7 @@ type uploadInputFile struct {
 }
 
 type uploadCreateReq struct {
+	AlbumID *int64            `json:"album_id,omitempty"`
 	Folder  string            `json:"folder"`
 	Archive bool              `json:"archive,omitempty"`
 	Files   []uploadInputFile `json:"files"`
@@ -157,6 +158,7 @@ type uploadPlan struct {
 // uploadManager.mu guards state, timestamps, failure details, and map membership;
 // sess.mu guards staging I/O and manifest fields.
 type uploadSession struct {
+	target                                                 *trackTarget
 	mu                                                     sync.Mutex
 	id, authorID, author, uploadDir, folderName, relFolder string
 	stageBase, stageDir, archiveName                       string

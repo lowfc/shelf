@@ -77,6 +77,8 @@ Set `SHELF_DOWNLOADS_ENABLED=true` and check that earlier download history reapp
 
 ## Album uploads
 
+- **Add tracks.** On desktop and phone, open an album, choose Add tracks and confirm two songs with unrelated album tags. Verify their order, original title and artist, and the unchanged album ID and artwork in Shelf and Navidrome. Repeat with a filename already in the album and check that no files were replaced. Check that the normal Upload action still asks for a new folder.
+
 - **Desktop and phone entry.** With `SHELF_DOWNLOADS_ENABLED=false` and `true`, upload an album folder on desktop using both the Upload picker and drag-and-drop onto Library, and upload audio files and a `.zip` archive on both desktop and phone.
 - **Cover promotion and subfolders.** Upload an album with one root JPEG or PNG named something other than `cover.*` and disc subfolders such as `CD 1` and `CD 2`. Verify the cover promotes to `cover.jpg` or `cover.png`, the disc folders stay intact, and Navidrome shows the album and cover after one scan.
 - **Reverse proxy, cancel, and History.** Upload a large `.zip` archive behind the reverse proxy so `/finish` stays open through extraction without a 413 or proxy timeout. Cancel an in-flight upload and confirm its `.shelf-upload-*` staging folder disappears. Verify finished uploads appear in History, cannot be undone, and match the `Upload` entry in the Sources filter.

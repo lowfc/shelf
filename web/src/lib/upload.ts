@@ -122,9 +122,12 @@ export async function collectDropFiles(dt: DataTransfer): Promise<PickedEntry[]>
   return out
 }
 
-export function prepareSelection(entries: PickedEntry[], coverNames?: string[]): PreparedUpload {
+export function prepareSelection(entries: PickedEntry[], coverNames?: string[], tracksOnly = false): PreparedUpload {
   let defaultFolder = ''
   const fail = (error: string, extra?: Partial<PreparedUpload>): PreparedUpload => ({ ...emptySelection(error), defaultFolder, ...extra })
+  if (tracksOnly && (!entries.length || entries.some(({ path, file }) => path.includes('/') || !file.size || !audioExts.has(extOf(path)) || skipReason([path])))) {
+    return fail('Choose individual audio files. Folders, empty files, images and ZIP archives cannot be added as tracks.')
+  }
   if (!entries.length) return fail('Select at least one audio file or a ZIP archive')
   if (entries.length > maxRawEntries) return fail(`An album upload can inspect at most ${maxRawEntries} entries`)
   if (entries.length === 1 && extOf(entries[0]!.path) === '.zip') {
@@ -167,7 +170,7 @@ export function prepareSelection(entries: PickedEntry[], coverNames?: string[]):
     files.push({ file: item.file, sourcePath: rel, destPath: rel, audio, coverPromoted: false })
   }
 
-  files.sort((a, b) => a.sourcePath.localeCompare(b.sourcePath, undefined, { numeric: true }))
+  if (!tracksOnly) files.sort((a, b) => a.sourcePath.localeCompare(b.sourcePath, undefined, { numeric: true }))
   if (audioCount === 0) return fail('No supported audio files found', { skipped })
   const warnings = hasCue && audioCount === 1 ? ['CUE sheets are not split. Shelf will upload 1 audio track.'] : []
   const patterns = coverNames === undefined ? defaultCoverNames : coverNames

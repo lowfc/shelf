@@ -1,9 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ApiError, del, errorText, get, post, putChunk } from '../api/client'
-import type { LibraryAlbum, LibraryIndex, LibraryPage, UploadCheck, UploadChunkResult, UploadSession } from '../api/types'
+import type { LibraryAlbum, LibraryAlbumDetail, LibraryIndex, LibraryPage, UploadCheck, UploadChunkResult, UploadSession } from '../api/types'
 import { collectDropFiles, emptySelection, type PickedEntry, type PreparedUpload, prepareSelection, validateFolderName } from '../lib/upload'
 import { useLibrary } from './library'
+
+type TrackTarget = Pick<LibraryAlbum, 'id' | 'title' | 'artist' | 'cover_v' | 'tracks' | 'folder'> & { disc: number; next: number }
 
 export type UploadPhase = 'pick' | 'review' | 'uploading' | 'finishing' | 'indexing' | 'done' | 'error'
 
@@ -17,6 +19,7 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve) 
 })
 
 export const useUpload = defineStore('upload', () => {
+  const target = shallowRef<TrackTarget | null>(null)
   const open = ref(false), phase = ref<UploadPhase>('pick'), selection = shallowRef<PreparedUpload | null>(null)
   const folderName = ref(''), coverPreviewUrl = ref(''), checking = ref(false), checkError = ref(''), checkOk = ref(false), canceling = ref(false)
   const session = ref<UploadSession | null>(null), filesDone = ref(0), filesTotal = ref(0), currentFile = ref('')
@@ -32,7 +35,8 @@ export const useUpload = defineStore('upload', () => {
   const uploadDir = computed(() => useLibrary().index?.upload_dir || 'uploads')
   const coverNames = computed(() => useLibrary().index?.cover_names)
   const coverNamesKey = computed(() => (coverNames.value === undefined ? 'default' : `set:${coverNames.value.join('\0')}`))
-  const canStart = computed(() => phase.value === 'review' && !!selection.value && !selection.value.error && folderName.value.trim() !== '' && !checking.value && checkOk.value && !checkError.value)
+  const canStart = computed(() => phase.value === 'review' && !!selection.value && !selection.value.error && !checkError.value &&
+    (!!target.value || (folderName.value.trim() !== '' && !checking.value && checkOk.value)))
 
   const setPreview = (file: File | null) => {
     if (coverPreviewUrl.value && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(coverPreviewUrl.value)
@@ -62,19 +66,33 @@ export const useUpload = defineStore('upload', () => {
     clearTimeout(checkTimer); checkTimer = undefined; checkSeq++; checking.value = checkOk.value = false; checkError.value = ''
   }
   function refreshSelection() {
-    if (!pickedEntries || !selection.value || selection.value.error) return
+    if (target.value || !pickedEntries || !selection.value || selection.value.error) return
     const prevCover = selection.value.coverFile, next = prepareSelection(pickedEntries, coverNames.value)
     if (next.coverFile !== prevCover) setPreview(next.coverFile)
     selection.value = next
   }
   watch(coverNamesKey, () => { if (phase.value === 'review') refreshSelection() }, { flush: 'sync' })
 
+  function beginTracks(album: LibraryAlbumDetail) {
+    if (active.value) return
+    reset()
+    const { id, title, artist, cover_v, folder, tracks } = album
+    const disc = tracks.reduce((last, t) => Math.max(last, t.disc), 1)
+    const onDisc = tracks.filter((t) => Math.max(t.disc, 1) === disc)
+    const next = onDisc.reduce((last, t) => Math.max(last, t.track), onDisc.length) + 1
+    target.value = { id, title, artist, cover_v, folder, tracks: tracks.length, disc, next }
+  }
   function reset() {
+    target.value = null
+    chooseAgain()
+  }
+  function chooseAgain() {
     pickedEntries = null; cancelFolderCheck(); abortCtrl?.abort(); abortCtrl = null; clearRun()
     phase.value = 'pick'; selection.value = null; folderName.value = ''
   }
   const setFolderName = (next: string) => { folderName.value = next; scheduleCheck(false) }
   function scheduleCheck(immediate: boolean) {
+    if (target.value) { cancelFolderCheck(); return }
     clearTimeout(checkTimer); checkSeq++
     const localErr = validateFolderName(folderName.value)
     if (localErr) { checking.value = checkOk.value = false; checkError.value = localErr; return }
@@ -98,7 +116,7 @@ export const useUpload = defineStore('upload', () => {
   function pickEntries(entries: PickedEntry[]) {
     if (active.value) return
     clearRun(); pickedEntries = entries
-    const prepared = prepareSelection(entries, coverNames.value)
+    const prepared = prepareSelection(entries, coverNames.value, !!target.value)
     selection.value = prepared; folderName.value = prepared.defaultFolder
     setPreview(prepared.coverFile); phase.value = 'review'
     if (!prepared.error && folderName.value.trim()) scheduleCheck(true)
@@ -111,6 +129,7 @@ export const useUpload = defineStore('upload', () => {
   }
   async function pickDrop(dt: DataTransfer, openOnResult = false): Promise<boolean> {
     if (active.value) return false
+    if (openOnResult && target.value) reset()
     const seq = ++dropSeq
     try {
       const entries = await collectDropFiles(dt)
@@ -159,7 +178,9 @@ export const useUpload = defineStore('upload', () => {
       if (!sess) {
         filesDone.value = filesTotal.value = bytesSent.value = bytesTotal.value = 0; currentFile.value = ''
         // Leave create un-aborted so canceling mid-request still obtains the session ID to delete it.
-        const p = post<UploadSession>('/api/library/uploads', { folder: folderName.value.trim(), archive: sel.archive, files: sel.rawFiles })
+        const payload = target.value ? { album_id: target.value.id, files: sel.rawFiles }
+          : { folder: folderName.value.trim(), archive: sel.archive, files: sel.rawFiles }
+        const p = post<UploadSession>('/api/library/uploads', payload)
         creating = p
         let created: UploadSession
         try { created = await p } finally { if (creating === p) creating = null }
@@ -167,7 +188,7 @@ export const useUpload = defineStore('upload', () => {
         sess = created; session.value = sess
       }
       while (sess.state === 'finishing') {
-        phase.value = 'finishing'; currentFile.value = sess.archive ? 'Extracting archive' : 'Verifying files'
+        phase.value = 'finishing'; currentFile.value = target.value ? 'Matching album tags' : sess.archive ? 'Extracting archive' : 'Verifying files'
         await sleep(1000, ctrl.signal); if (stale()) return
         const got: UploadSession = await get<UploadSession>(uploadUrl(sess.id), ctrl.signal); if (stale()) return
         sess = got; session.value = sess
@@ -211,7 +232,7 @@ export const useUpload = defineStore('upload', () => {
       }
 
       if (stale()) return
-      phase.value = 'finishing'; currentFile.value = sess.archive ? 'Extracting archive' : 'Verifying files'
+      phase.value = 'finishing'; currentFile.value = target.value ? 'Matching album tags' : sess.archive ? 'Extracting archive' : 'Verifying files'
       const liveBaseline = readLastIndex(useLibrary().index)
       const finished = await post<UploadSession>(uploadUrl(sess.id, '/finish'), undefined, ctrl.signal)
       if (stale()) return
@@ -260,7 +281,9 @@ export const useUpload = defineStore('upload', () => {
             for (let offset = 0; ;) {
               const page = await get<LibraryPage>(`/api/library/albums?folder=${encodeURIComponent(folder)}&limit=500&offset=${offset}`)
               if (stalePoll()) return
-              matched.push(...page.albums.filter((a) => a.folder === folder || a.folder.startsWith(`${folder}/`)))
+              const dest = target.value
+              matched.push(...page.albums.filter((a) => dest ? a.id === dest.id && a.tracks >= dest.tracks + filesTotal.value
+                : a.folder === folder || a.folder.startsWith(`${folder}/`)))
               offset += page.albums.length
               if (!page.albums.length || offset >= page.total) break
             }
@@ -336,7 +359,7 @@ export const useUpload = defineStore('upload', () => {
   }
 
   return {
-    open, phase, selection, folderName, coverPreviewUrl, checking, checkError, checkOk, canceling, session,
+    open, phase, target, beginTracks, chooseAgain, selection, folderName, coverPreviewUrl, checking, checkError, checkOk, canceling, session,
     filesDone, filesTotal, currentFile, bytesSent, bytesTotal, error, albums, indexFailed, reindexing,
     active, uploadDir, canStart, setFolderName, pickEntries, pickDrop, failSelection, start, cancel, reset,
     onIndexEvent, recheck, retryIndex,

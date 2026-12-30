@@ -66,9 +66,15 @@ func (m *Module) createUpload(c *echo.Context) error {
 	if err := json.NewDecoder(c.Request().Body).Decode(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "the body is not JSON")
 	}
-	folderName, errMsg := cleanReleaseFolderName(req.Folder)
-	if errMsg != "" {
-		return refusedErr(errMsg).reply(c)
+	var folderName string
+	if req.AlbumID == nil {
+		var errMsg string
+		folderName, errMsg = cleanReleaseFolderName(req.Folder)
+		if errMsg != "" {
+			return refusedErr(errMsg).reply(c)
+		}
+	} else if *req.AlbumID <= 0 || req.Folder != "" || req.Archive {
+		return refusedErr("Choose an existing album and individual audio files").reply(c)
 	}
 	maxBytes := cmp.Or(m.uploads.maxBytes, uploadMaxTotalBytes)
 	var plan uploadPlan
@@ -92,14 +98,31 @@ func (m *Module) createUpload(c *echo.Context) error {
 	}
 	who, uploadDir := identity.From(ctx), m.resolvedUploadDir()
 	relFolder, uploadsAbs := uploadDir+"/"+folderName, filepath.Join(m.root, uploadDir)
-	if ue := m.checkUploadDestination(ctx, relFolder, "", who.ID); ue.status != 0 {
+	var target *trackTarget
+	if req.AlbumID != nil {
+		if len(plan.skipped) != 0 || slices.ContainsFunc(plan.files, func(f uploadFileJSON) bool {
+			return !f.Audio || f.Size == 0 || !isSingleSegment(f.SourcePath)
+		}) {
+			return refusedErr("Choose only individual, non-empty audio files").reply(c)
+		}
+		t, ue := m.resolveTrackTarget(ctx, *req.AlbumID)
+		if ue.status != 0 {
+			return ue.reply(c)
+		}
+		dest, ue := m.openTrackDestination(t, plan.files)
+		if ue.status != 0 {
+			return ue.reply(c)
+		}
+		_ = dest.Close()
+		target, relFolder, folderName = &t, t.folder, path.Base(t.folder)
+	} else if ue := m.checkUploadDestination(ctx, relFolder, "", who.ID); ue.status != 0 {
 		return ue.reply(c)
 	}
 	spaceDir, needed := uploadsAbs, uint64(plan.totalBytes)
 	if _, err := os.Lstat(uploadsAbs); errors.Is(err, fs.ErrNotExist) {
 		spaceDir = m.root
 	}
-	if req.Archive {
+	if req.Archive || target != nil {
 		needed *= 2
 	}
 	if ue := m.uploads.reserve(nil, relFolder, who.ID, needed, spaceDir); ue.status != 0 {
@@ -145,7 +168,7 @@ func (m *Module) createUpload(c *echo.Context) error {
 	sess := &uploadSession{
 		id: id, authorID: who.ID, author: cmp.Or(who.Name, "Web"), uploadDir: uploadDir,
 		folderName: folderName, relFolder: relFolder, stageBase: stageBase, stageDir: filepath.Join(uploadsAbs, stageBase),
-		archive: req.Archive, archiveName: archiveName, activeIdx: -1, uploadPlan: plan, reservedBytes: needed, state: uploadStateUploading,
+		target: target, archive: req.Archive, archiveName: archiveName, activeIdx: -1, uploadPlan: plan, reservedBytes: needed, state: uploadStateUploading,
 	}
 	if ue := m.uploads.reserve(sess, relFolder, who.ID, needed, uploadsAbs); ue.status != 0 {
 		removeVerifiedStageDir(ur, "", "", stageBase, id, os.Getuid(), m.uploads.beforeStageRemove)
@@ -453,7 +476,13 @@ func (m *Module) uploadResponse(ctx context.Context, sess *uploadSession, st str
 		indexed, indexing = done > sess.publishGen, m.ix.status().Indexing
 	}
 	var albums []albumJSON
-	if indexed {
+	if indexed && sess.target != nil {
+		if row, err := m.store.album(ctx, sess.target.id); err == nil && row.NDID == sess.target.ndID && row.Tracks >= sess.target.tracks+sess.audioFiles {
+			albums = []albumJSON{toJSON(row)}
+		} else {
+			indexed = false
+		}
+	} else if indexed {
 		if rows, err := m.store.albumsUnder(ctx, sess.relFolder); err == nil {
 			albums = make([]albumJSON, len(rows))
 			for i, r := range rows {
@@ -476,6 +505,9 @@ func (m *Module) recordUploadChange(ctx context.Context, sess *uploadSession, ti
 	}
 	cr := changeRow{AuthorID: authorID, Author: cmp.Or(sess.author, "Web"), Kind: KindUpload, Folder: sess.relFolder,
 		Title: title, Artist: artist, State: StateDone, Request: string(req), Conflicts: "[]", CreatedAt: now, FinishedAt: now}
+	if sess.target != nil {
+		cr.AlbumID = sess.target.id
+	}
 	err = m.store.db.Write(ctx, func(tx *sqlx.Tx) error {
 		return tx.GetContext(ctx, &cr.ID, `INSERT INTO library_changes
 			(kind, album_id, folder, title, artist, state, request, conflicts, created_at, finished_at, author_id, author)

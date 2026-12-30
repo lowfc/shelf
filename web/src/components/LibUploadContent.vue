@@ -35,15 +35,30 @@ function onPicked(e: Event) {
   if (input.files?.length) { skippedOpen.value = false; upload.pickEntries(collectInputFiles(input.files)) }
   input.value = ''
 }
-const fileAccept = 'audio/*,.flac,.m4a,.m4b,.mp3,.ogg,.oga,.opus,.wav,.aiff,.aif,.wma,.jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.lrc,.cue,.log,.txt,.zip,application/zip'
+const audioAccept = 'audio/*,.flac,.m4a,.m4b,.mp3,.ogg,.oga,.opus,.wav,.aiff,.aif,.wma'
+const fileAccept = audioAccept + ',.jpg,.jpeg,.png,.gif,.webp,.bmp,.avif,.lrc,.cue,.log,.txt,.zip,application/zip'
 </script>
 
 <template>
   <template v-if="part !== 'footer'">
-    <input v-if="upload.phase === 'pick'" ref="folderInput" class="sr" type="file" tabindex="-1" webkitdirectory multiple aria-label="Choose an album folder" @change="onPicked" />
-    <input v-if="upload.phase === 'pick'" ref="filesInput" class="sr" type="file" tabindex="-1" multiple :accept="fileAccept" aria-label="Choose audio files or a ZIP archive" @change="onPicked" />
+    <input v-if="upload.phase === 'pick' && !upload.target" ref="folderInput" class="sr" type="file" tabindex="-1" webkitdirectory multiple aria-label="Choose an album folder" @change="onPicked" />
+    <input v-if="upload.phase === 'pick'" ref="filesInput" class="sr" type="file" tabindex="-1" multiple :accept="upload.target ? audioAccept : fileAccept" :aria-label="upload.target ? 'Choose audio files' : 'Choose audio files or a ZIP archive'" @change="onPicked" />
     <div class="up-body col g14" :class="{ 'up-drop': dragging }" v-on="dropOn">
-      <div v-if="upload.phase === 'pick'" class="panel col g12">
+      <div v-if="upload.target" class="up-cover">
+        <Cover :url="albumCoverUrl(upload.target.id, upload.target.cover_v)" :size="56" />
+        <div class="two grow">
+          <span class="ttl ell">{{ upload.target.title }}</span>
+          <span class="sub ell">{{ [upload.target.artist, count(upload.target.tracks, 'track')].filter(Boolean).join(' · ') }}</span>
+        </div>
+      </div>
+      <div v-if="upload.target && upload.phase === 'pick'" class="panel col g12">
+        <p class="t2">{{ phone ? 'Choose one or more audio files.' : 'Choose or drop one or more audio files here.' }}</p>
+        <div class="up-pick-keys">
+          <button type="button" class="key sun" @click="filesInput?.click()"><Icon name="upload" size="s" />Choose audio files</button>
+        </div>
+        <p class="t2 sm">Shelf matches the album tags and keeps each song’s title and artist. New tracks start at {{ upload.target.next }} on disc {{ upload.target.disc }}. Existing files stay unchanged.</p>
+      </div>
+      <div v-else-if="upload.phase === 'pick'" class="panel col g12">
         <p class="t2">{{ phone ? 'Choose audio files or a ZIP archive to add an album to Shelf.' : 'Choose or drop an album folder, audio files, or a ZIP archive.' }}</p>
         <div class="up-pick-keys">
           <button v-if="!phone" type="button" class="key sun" @click="folderInput?.click()"><Icon name="upload" size="s" />Choose folder</button>
@@ -54,7 +69,11 @@ const fileAccept = 'audio/*,.flac,.m4a,.m4b,.mp3,.ogg,.oga,.opus,.wav,.aiff,.aif
       <template v-else-if="upload.phase === 'review' && sel">
         <div v-if="sel.error" class="note" role="alert"><span class="led bad"></span><div class="col g4 grow"><span class="bold">Cannot upload this selection</span><span class="bad-text">{{ sel.error }}</span></div></div>
         <template v-else>
-          <div class="col g6">
+          <template v-if="upload.target">
+            <p class="t2 sm">Shelf will match the album tags and number the tracks in the order shown. Existing files stay unchanged.</p>
+            <p v-if="upload.checkError" class="bad-text sm" role="alert">{{ upload.checkError }}</p>
+          </template>
+          <div v-else class="col g6">
             <label for="up-folder" class="px t2 sm">Folder</label>
             <div class="up-path">
               <span class="up-prefix mono">{{ upload.uploadDir }}/</span>
@@ -65,21 +84,22 @@ const fileAccept = 'audio/*,.flac,.m4a,.m4b,.mp3,.ogg,.oga,.opus,.wav,.aiff,.aif
           </div>
           <div class="lib-sum up-sum">
             <div class="lcd"><span class="lcd-big num">{{ sel.archive ? '1' : sel.audioCount }}</span><span class="lcd-l">{{ sel.archive ? 'ZIP' : sel.audioCount === 1 ? 'TRACK' : 'TRACKS' }}</span></div>
-            <div class="lcd"><span class="lcd-big num">{{ sel.archive ? 'AUTO' : sel.coverName ? '1' : '0' }}</span><span class="lcd-l">{{ sel.archive ? 'EXTRACT' : 'COVER' }}</span></div>
+            <div v-if="upload.target" class="lcd"><span class="lcd-big num">{{ upload.target.disc }}</span><span class="lcd-l">DISC</span></div>
+            <div v-else class="lcd"><span class="lcd-big num">{{ sel.archive ? 'AUTO' : sel.coverName ? '1' : '0' }}</span><span class="lcd-l">{{ sel.archive ? 'EXTRACT' : 'COVER' }}</span></div>
             <div class="lcd"><span class="lcd-big num">{{ size(sel.totalBytes) }}</span><span class="lcd-l">SIZE</span></div>
           </div>
-          <div v-if="!sel.archive" class="up-cover">
+          <div v-if="!sel.archive && !upload.target" class="up-cover">
             <template v-if="sel.coverName">
               <Cover :url="upload.coverPreviewUrl" :size="52" />
               <div class="two grow"><span class="ttl sm ell">{{ sel.coverName }}</span><span class="sub ell">{{ promotedFrom ? `Renamed from ${promotedFrom} for Navidrome` : 'Album cover file' }}</span></div>
             </template>
             <p v-else class="t2 sm">No cover file found. Audio files may still hold embedded art.</p>
           </div>
-          <p v-else class="t2 sm">Shelf extracts the ZIP archive during upload, skips system files, renames a single root cover image for Navidrome, and checks audio files before publishing.</p>
+          <p v-else-if="sel.archive" class="t2 sm">Shelf extracts the ZIP archive during upload, skips system files, renames a single root cover image for Navidrome, and checks audio files before publishing.</p>
           <div v-for="w in sel.warnings" :key="w" class="note" role="status"><span class="led warn"></span><span class="t2 sm">{{ w }}</span></div>
           <div class="rows up-files" role="list" aria-label="Files to upload">
-            <div v-for="f in sel.files" :key="f.sourcePath" class="row up-frow" role="listitem">
-              <span class="ell">{{ f.destPath }}<span v-if="f.coverPromoted" class="t2 sm"> (from {{ f.sourcePath }})</span></span>
+            <div v-for="(f, i) in sel.files" :key="f.sourcePath" class="row up-frow" role="listitem">
+              <span class="ell"><span v-if="upload.target" class="num t2">{{ two(upload.target.next + i) }} · </span>{{ f.destPath }}<span v-if="f.coverPromoted" class="t2 sm"> (from {{ f.sourcePath }})</span></span>
               <span class="t2 num sm r">{{ size(f.file.size) }}</span>
             </div>
           </div>
@@ -128,15 +148,15 @@ const fileAccept = 'audio/*,.flac,.m4a,.m4b,.mp3,.ogg,.oga,.opus,.wav,.aiff,.aif
   </template>
   <div v-if="part !== 'body' && upload.phase !== 'pick'" class="up-foot" :class="{ 'lib-save': phone }">
     <template v-if="upload.phase === 'review'">
-      <button type="button" class="key" @click="upload.reset()">Choose again</button>
-      <button v-if="!sel?.error" type="button" class="key sun" :disabled="!upload.canStart" @click="upload.start()">Upload</button>
+      <button type="button" class="key" @click="upload.chooseAgain()">Choose again</button>
+      <button v-if="!sel?.error" type="button" class="key sun" :disabled="!upload.canStart" @click="upload.start()">{{ upload.target && sel ? `Add ${count(sel.audioCount, 'track')}` : 'Upload' }}</button>
     </template>
     <template v-else-if="upload.phase === 'uploading'"><span class="grow"></span><button type="button" class="key" :disabled="upload.canceling" @click="upload.cancel()"><Icon name="stop" size="s" />Cancel</button></template>
-    <span v-else-if="upload.phase === 'finishing'" class="t2 sm grow">{{ sel?.archive ? 'Extracting archive...' : 'Publishing album...' }}</span>
+    <span v-else-if="upload.phase === 'finishing'" class="t2 sm grow">{{ upload.target ? 'Matching album tags...' : sel?.archive ? 'Extracting archive...' : 'Publishing album...' }}</span>
     <span v-else-if="upload.phase === 'indexing'" class="t2 sm grow">Indexing album...</span>
     <template v-else-if="upload.phase === 'error'"><button type="button" class="key" :disabled="upload.canceling" @click="upload.cancel()">Cancel</button><button type="button" class="key sun" :disabled="upload.canceling" @click="upload.start()">Try again</button></template>
     <template v-else-if="upload.phase === 'done'">
-      <button type="button" class="key" @click="upload.reset()">Upload another</button>
+      <button type="button" class="key" @click="upload.chooseAgain()">{{ upload.target ? 'Add more tracks' : 'Upload another' }}</button>
       <button v-if="upload.indexFailed" type="button" class="key sun" :disabled="upload.reindexing" @click="upload.retryIndex()">Try indexing again</button>
       <button v-else-if="upload.albums.length === 1" type="button" class="key sun" @click="emit('openAlbum', upload.albums[0]!)">Open album</button>
     </template>

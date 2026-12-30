@@ -412,6 +412,9 @@ func (m *Module) validateCover(fh *os.File, size int64, ext string, maxBytes int
 }
 
 func (m *Module) publishStagedUpload(ctx context.Context, sess *uploadSession, ur, sr *os.Root, uf *os.File, uploadsAbs string) (string, string, uploadErr) {
+	if sess.target != nil {
+		return m.publishAlbumTracks(ctx, sess, ur, sr, uploadsAbs)
+	}
 	if ue := m.checkUploadDestination(ctx, sess.relFolder, sess.id, sess.authorID); ue.status != 0 {
 		return "", "", ue
 	}

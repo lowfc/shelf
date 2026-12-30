@@ -174,3 +174,51 @@ test('drop read errors surface in Upload review on both .lib-main and .up-body',
   expect(errorBtns.every((b) => b.attributes('disabled') !== undefined)).toBe(true)
   w.unmount()
 })
+
+test.each([1280, 390])('add tracks in the album and refresh its existing row at %i px', async (width) => {
+  const album = mkAlbum()
+  const track = { id: 1, title: 'The original', artist: 'A', path: '07.flac', track: 7, disc: 2, duration: 60, quality: 'FLAC',
+    format: 'flac', size: 64, revision: 'r1', error: '', issues: [], standard: [], extended: [], pictures: [] }
+  const tracks = [track]
+  const calls = stubLib({
+    '/api/library/albums/88': () => ({ ...album, tracks: [...tracks], stale: false }),
+    '/api/library/albums/88/suggestions': { anchor: null, album: [], tracks: [], covers: [], notes: [], unavailable: [], fingerprinting: false },
+    '/api/library/albums': { albums: [album], total: 1, limit: 100, offset: 0 },
+    '/api/library/uploads': mkSession({ state: 'uploading', received_bytes: 0, indexed: false,
+      files: [{ index: 0, source_path: 'song.flac', dest_path: 'song.flac', size: 64, received: 0, audio: true }] }),
+    '/api/library/uploads/s1/files/0': { received: 64, size: 64, complete: true, received_bytes: 64, total_bytes: 64 },
+    '/api/library/uploads/s1/finish': () => {
+      tracks.push({ ...track, id: 2, track: 8, path: 'song.flac', title: 'New song' })
+      return mkSession({ albums: [mkAlbum({ tracks: 2 })] })
+    },
+  })
+  const { w, router, store } = await mountLibrary(width)
+  await router.push('/library/88')
+  await flushPromises()
+  await w.get('.add-tracks').trigger('click')
+  await flushPromises()
+  expect(store.target).toMatchObject({ id: 88, disc: 2, next: 8 })
+  expect(w.get('.up-body').text()).toContain('Clean Album')
+  expect(w.find('[webkitdirectory]').exists()).toBe(false)
+  expect(w.get('input[type="file"][multiple]').attributes('accept')).not.toContain('zip')
+  const pick = (name: string) => store.pickEntries([{ path: name, file: new File([new Uint8Array(64)], name) }])
+  pick('sidecar.zip')
+  await flushPromises()
+  expect(store.canStart).toBe(false)
+  await w.get('.up-foot .key').trigger('click')
+  expect(store.target?.id).toBe(88)
+  pick('song.flac')
+  await flushPromises()
+  expect(w.find('#up-folder').exists()).toBe(false)
+  expect(w.get('.up-frow').text()).toContain('08 · song.flac')
+  expect(w.get('.up-foot .key.sun').text()).toBe('Add 1 track')
+  await w.get('.up-foot .key.sun').trigger('click')
+  await flushPromises()
+  expect(calls.some((c) => c.url.includes('uploads/check'))).toBe(false)
+  const create = calls.find((c) => c.url === '/api/library/uploads')
+  expect(JSON.parse(String(create?.init?.body))).toEqual({ album_id: 88, files: [{ path: 'song.flac', size: 64 }] })
+  expect(store.target).toBeNull()
+  expect(router.currentRoute.value.fullPath).toBe('/library/88')
+  expect(w.text()).toContain('New song')
+  w.unmount()
+})

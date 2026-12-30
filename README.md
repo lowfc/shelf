@@ -1,6 +1,6 @@
 # Music Shelf
 
-Music Shelf manages your Navidrome library. Upload albums, play tracks, edit tags, replace covers and build [smart playlists](docs/smart-playlists.md) in the browser. Shelf runs as one Go binary with an embedded web app and a SQLite database.
+Music Shelf manages your Navidrome library. Upload albums, [add tracks to an existing album](docs/tags.md#adding-tracks-to-an-album), play tracks, edit tags, replace covers and build [smart playlists](docs/smart-playlists.md) in the browser. Shelf runs as one Go binary with an embedded web app and a SQLite database.
 
 ![The tag editor shows a pending change to "Reckoner" by Radiohead beside the album list and player](docs/ui/library-editor.png)
 

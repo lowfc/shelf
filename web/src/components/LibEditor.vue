@@ -141,7 +141,7 @@ defineExpose({ toggleAll: () => (all.value = !all.value) })
             <p v-if="editor.refusedOn(f.field)" class="lf-note refused" role="alert"><span class="led bad" aria-hidden="true"></span><span>Not saved: {{ editor.refusedOn(f.field) }}</span></p>
             <div v-if="best(f)" class="sugs"><LibSug :s="best(f)!" @use="editor.take(best(f)!, !!f.multi)" /></div>
           </div>
-          <div class="lib-h flat ph-trks"><span>Tracks</span></div>
+          <div class="lib-h flat ph-trks"><span>Tracks</span><slot name="trackActions" /></div>
           <LibTracks />
         </template>
         <div v-else-if="all" class="lib-fields">

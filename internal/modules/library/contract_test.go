@@ -765,6 +765,21 @@ func TestNavidromeContract(t *testing.T) {
 		t.Errorf("zip upload album history %+v", h.Changes)
 	}
 
+	// Track uploads must join the same album in a real Navidrome database,
+	// even when the incoming songs carry unrelated or missing tags.
+	guest := makeTaggedFLAC(t, map[string][]string{
+		"ALBUM": {"Old release"}, "ALBUMARTIST": {"Different"}, "ARTIST": {"Guest"},
+		"TITLE": {"Encore"}, "DATE": {"1990"}, "RELEASEDATE": {"1991"},
+		"MUSICBRAINZ_ALBUMID": {"11111111-2222-4333-8444-555555555555"},
+	})
+	addID := r.stageTracks(upAlbum.ID, []string{"02.flac", "03.flac"}, guest, makeTaggedFLAC(t, nil))
+	expectHTTP(t, r.finishUpload(alice, addID), http.StatusOK)
+	reindex()
+	added := check("after adding tracks")["Uploaded Discs"]
+	if added.ID != upAlbum.NavidromeID || ours["Uploaded Discs"].ID != upAlbum.ID || len(nd.album(added.ID).Song) != 4 || uploadScans != 3 {
+		t.Fatalf("tracks split or changed album: %+v, scans=%d", added, uploadScans)
+	}
+
 	// Deleting uploaded albums removes their folders from SHELF_UPLOAD_DIR and
 	// drops their tracks and albums from Navidrome.
 	for _, tc := range []struct {
@@ -772,7 +787,7 @@ func TestNavidromeContract(t *testing.T) {
 		folder string
 		tracks int
 	}{
-		{upAlbum, "uploads/" + upFolder, 2},
+		{upAlbum, "uploads/" + upFolder, 4},
 		{zAlbum, "uploads/" + zipFolder, 1},
 	} {
 		delUp := r.deleteAlbum(tc.album.ID, ConfirmDelete)

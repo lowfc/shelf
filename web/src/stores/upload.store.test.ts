@@ -266,3 +266,42 @@ test('expired 404 fallback waits for walk completion, paginates limit=500, and r
   pick(store, 'Expired/01.flac'); await vi.runAllTimersAsync(); const p2 = store.start(); await vi.runAllTimersAsync(); await p2
   expect(store.indexFailed).toBe(false); expect(store.albums.map((a) => a.id)).toEqual([303, 304])
 })
+
+test('track selection respects the input order, stays pinned and rejects other files', async () => {
+  const s = useUpload()
+  const target = { ...mkAlbum(), stale: false, tracks: [] }
+  s.beginTracks(target)
+  for (const invalid of ['a.zip', 'liner.jpg', 'CD 1/a.flac', '.hidden.mp3', 'notes.txt']) {
+    pick(s, 'one.mp3', invalid)
+    expect(s.canStart).toBe(false)
+    expect(s.selection?.error).toBeTruthy()
+    s.chooseAgain()
+  }
+  pick(s, ['empty.mp3', 0])
+  expect(s.canStart).toBe(false)
+  pick(s, 'Z.mp3', 'A.flac')
+  expect(s.canStart).toBe(true)
+  expect(s.selection?.files.map((f) => f.sourcePath)).toEqual(['Z.mp3', 'A.flac'])
+  expect(s.selection?.rawFiles.map((f) => f.path)).toEqual(['Z.mp3', 'A.flac'])
+  s.phase = 'uploading'
+  s.beginTracks({ ...target, id: 509 })
+  expect(s.target?.id).toBe(target.id)
+  s.reset()
+  expect(s.target).toBeNull()
+  pick(s, 'one.flac')
+  expect(s.canStart).toBe(false)
+})
+
+test('a filename collision in an existing album explains what to change and blocks the same attempt', async () => {
+  stubApi(routes({ [U]: () => new Reply(409, { reason: 'exists', error: '01.flac already exists' }) }))
+  const s = useUpload()
+  s.beginTracks({ ...mkAlbum(), stale: false, tracks: [] })
+  pick(s, '01.flac')
+  await s.start()
+  expect(s.phase).toBe('review')
+  expect(s.checkError).toContain('01.flac')
+  expect(s.canStart).toBe(false)
+  s.chooseAgain()
+  pick(s, '02.flac')
+  expect(s.canStart).toBe(true)
+})

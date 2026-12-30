@@ -238,6 +238,8 @@ Quality labels look like masking tape. The words always name the quality, and th
 
 ## Library
 
+The Tracks header on desktop and phone has an **Add tracks** action. It opens the upload view with the current album cover and credits, an audio picker and a numbered file preview. The destination is fixed. Keep the new album folder and archive controls in the separate Library **Upload** flow.
+
 The Library filter shows separate album counts for Problems and Guide suggestions. Problems replaces the sort control with “Most problems first” and shows each album’s required issue count in the lamp column. The album editor separates issues and guide suggestions on both screen sizes.
 
 See the [Library guide](../../tags.md) for the checks, suggestions and actions each screen supports.

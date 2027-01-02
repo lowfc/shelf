@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"os/exec"
 	"testing"
 
 	"github.com/tikhonp/shelf/internal/modules/library/tagio"
@@ -108,10 +109,22 @@ func TestMoveTrack(t *testing.T) {
 }
 
 func TestMoveLastTrack(t *testing.T) {
+	testMoveLastTrack(t, "Solo.flac", "track-550.flac")
+}
+
+func TestMoveLastTrackMP3(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("needs ffmpeg")
+	}
+	testMoveLastTrack(t, "Solo.mp3", "track.mp3")
+}
+
+func testMoveLastTrack(t *testing.T, name, fixture string) {
+	t.Helper()
 	for _, folder := range []string{"uploads/Target/", "uploads/Source/"} {
 		t.Run(folder, func(t *testing.T) {
 			r := newRig(t)
-			r.add("uploads/Source/Solo.mp3", "track.mp3", map[string][]string{"ALBUM": {"Solo"}, "ARTIST": {"Artist"}})
+			r.add("uploads/Source/"+name, fixture, map[string][]string{"ALBUM": {"Solo"}, "ARTIST": {"Artist"}})
 			r.write("uploads/Source/cover.jpg", jpegOf(t, 32, 32))
 			r.add(folder+"Other.flac", "track.flac", map[string][]string{"ALBUM": {"Other"}, "ALBUMARTIST": {"Other artist"}})
 			r.walk()
@@ -125,7 +138,7 @@ func TestMoveLastTrack(t *testing.T) {
 			}
 			file, err := r.m.store.fileByID(bg, tr.ID)
 			mustOK(t, err)
-			if file.Path != folder+"Solo.mp3" {
+			if file.Path != folder+name {
 				t.Fatalf("incorrect path: %s", file.Path)
 			}
 			_, err = os.Stat(r.m.abs("uploads/Source/cover.jpg"))

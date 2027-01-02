@@ -45,6 +45,8 @@ See [deployment](docs/deployment.md) for container images, standalone builds and
 
 ## Development
 
+Install FFmpeg to run all audio checks. If `ffmpeg` is missing, `make check` skips the tests that need it. GitHub Actions installs it automatically.
+
 ```sh
 make dev          # Run the development stack on port 8080
 make check        # Check Go formatting, run vet and test with the race detector

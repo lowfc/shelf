@@ -752,11 +752,12 @@ func (s store) saves(ctx context.Context, before int64, limit int, album int64) 
 	// The index can regroup a Save's files. Link only an unambiguous current album.
 	// The range from folder/ to folder0 includes descendants and uses the folder index.
 	q := `SELECT ` + changeCols + `, coalesce(CASE kind
-		WHEN 'upload' THEN (
-			SELECT min(a.id) FROM library_albums a
+		WHEN 'upload' THEN CASE WHEN json_valid(request) AND json_type(request, '$.move') = 'object'
+            THEN (SELECT id FROM library_albums WHERE id = library_changes.album_id)
+            ELSE (SELECT min(a.id) FROM library_albums a
 			WHERE a.folder = library_changes.folder OR
 				(a.folder >= library_changes.folder || '/' AND a.folder < library_changes.folder || '0')
-			HAVING min(a.id) = max(a.id))
+			HAVING min(a.id) = max(a.id)) END
 		WHEN 'save' THEN coalesce((
 			SELECT CASE
 				WHEN min(lf.album_id) = max(lf.album_id) THEN min(lf.album_id)
@@ -779,7 +780,9 @@ func (s store) saves(ctx context.Context, before int64, limit int, album int64) 
 			UNION
 			SELECT c.id FROM library_changes c JOIN library_albums a ON a.id = ?
 			WHERE c.kind = 'upload' AND c.parent IS NULL
-				AND (a.folder = c.folder OR substr(a.folder, 1, length(c.folder) + 1) = c.folder || '/')
+				AND CASE WHEN json_valid(c.request) AND json_type(c.request, '$.move') = 'object'
+				THEN a.id = json_extract(c.request, '$.move.source_album_id')
+				ELSE (a.folder = c.folder OR substr(a.folder, 1, length(c.folder) + 1) = c.folder || '/') END
 		)`
 		args = append(args, album, album, album, album, album)
 	}

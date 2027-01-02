@@ -196,6 +196,8 @@ func albumUploadEdits(ref, song tagio.View, in tagio.File, disc, track int) []ta
 }
 
 func (m *Module) publishAlbumTracks(ctx context.Context, sess *uploadSession, ur, sr *os.Root, uploadsAbs string) (string, string, uploadErr) {
+	m.ix.media.RLock()
+	defer m.ix.media.RUnlock()
 	t := *sess.target
 	current, ue := m.resolveTrackTarget(ctx, t.id)
 	if ue.status != 0 {
@@ -232,7 +234,7 @@ func (m *Module) publishAlbumTracks(ctx context.Context, sess *uploadSession, ur
 	if ref.AlbumID() != t.ndID {
 		return "", "", errAlbumChanged
 	}
-	if ue := m.skipMatchingAudio(ctx, sess); ue.status != 0 {
+	if ue := m.skipMatchingAudio(ctx, t, sess.stageDir, &sess.uploadPlan); ue.status != 0 {
 		return "", "", ue
 	}
 	for len(sess.files) > 0 {
@@ -329,13 +331,17 @@ func (m *Module) prepareAlbumTracks(ctx context.Context, sess *uploadSession, sr
 		}
 		rel := path.Join(t.dir(), f.DestPath)
 		view := rules.View(out, rel)
-		if releaseFolder(rel) != t.folder || view.AlbumID() != t.ndID || view.Album() != ref.Album() || view.AlbumArtist() != ref.AlbumArtist() ||
-			view.Disc() != t.disc || view.Track() != t.last+i+1 {
+		if !matchesTrackTarget(view, ref, *t, t.last+i+1) {
 			return refusedErr(fmt.Sprintf("%s would not join this album under the current Navidrome rules", f.SourcePath))
 		}
 		f.statInfo = info
 	}
 	return uploadErr{}
+}
+
+func matchesTrackTarget(v, ref tagio.View, t trackTarget, number int) bool {
+	return releaseFolder(v.Path) == t.folder && v.AlbumID() == t.ndID && v.Album() == ref.Album() &&
+		v.AlbumArtist() == ref.AlbumArtist() && v.Disc() == t.disc && v.Track() == number
 }
 
 // Link into the pinned destination without overwriting even a racing writer.

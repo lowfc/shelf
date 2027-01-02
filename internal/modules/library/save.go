@@ -724,6 +724,8 @@ func (m *Module) write(ctx context.Context, r *jobs.Run) error {
 }
 
 func (m *Module) writeChange(ctx context.Context, c changeRow, log *jobs.Logger) error {
+	m.ix.media.RLock()
+	defer m.ix.media.RUnlock()
 	var sc storedChange
 	if err := json.Unmarshal([]byte(c.Request), &sc); err != nil {
 		return jobs.Permanent(err)
@@ -891,6 +893,10 @@ func boolInt(b bool) int {
 
 func (m *Module) triggerScan(ctx context.Context) {
 	m.Kick()
+	m.scanNavidrome(ctx)
+}
+
+func (m *Module) scanNavidrome(ctx context.Context) {
 	if scan := m.scanner(); scan != nil {
 		if err := scan(ctx); err != nil {
 			m.log.Warn("library: ask Navidrome to scan", "error", err)

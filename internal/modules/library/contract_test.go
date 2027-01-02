@@ -578,7 +578,8 @@ func TestNavidromeContract(t *testing.T) {
 	// scan marked them missing, so the album leaves Navidrome too.
 	r.m.DeleteWait = 200 * time.Millisecond
 	r.m.SetNavidrome(Navidrome{
-		ScanNow: func(context.Context) error { nd.scan(); return nil },
+		ScanNow:  func(context.Context) error { nd.scan(); return nil },
+		ScanMove: func(context.Context) error { nd.scan(); return nil },
 		RemoveMissing: func(ctx context.Context, folder string) (int, bool, error) {
 			got, err := client.RemoveMissing(ctx, folder)
 			return got.Removed, got.Purges, err
@@ -817,6 +818,59 @@ func TestNavidromeContract(t *testing.T) {
 	}
 	if list := r.albums("?source=upload"); list.Total != 0 {
 		t.Errorf("source=upload after delete %+v", list)
+	}
+
+	// Exercise a path change as well as a tag change. The two recordings
+	// with the same filename must both be playable in the destination.
+	r.add("moves/From/01.flac", "track-550.flac", map[string][]string{
+		"ALBUM": {"Move Source"}, "ARTIST": {"Soloist"}, "ALBUMARTIST": {"Band"},
+		"TITLE": {"Coda"}, "TRACKNUMBER": {"1"}, "DATE": {"2020"},
+	})
+	r.add("moves/From/02.flac", "track-660.flac", map[string][]string{
+		"ALBUM": {"Move Source"}, "ARTIST": {"Band"}, "ALBUMARTIST": {"Band"},
+		"TITLE": {"Overture"}, "TRACKNUMBER": {"2"}, "DATE": {"2020"},
+	})
+	r.add("moves/To/CD 2/01.flac", "track.flac", map[string][]string{
+		"ALBUM": {"Move Target"}, "ARTIST": {"Quartet"}, "ALBUMARTIST": {"Quartet"},
+		"TITLE": {"Prelude"}, "TRACKNUMBER": {"3"}, "DISCNUMBER": {"2"}, "DATE": {"2025"},
+	})
+	reindex()
+	beforeMove := check("before moving a track")
+	from, to := ours["Move Source"].ID, ours["Move Target"].ID
+	moving := r.open(from).Tracks[0]
+	originalID := nd.album(beforeMove["Move Source"].ID).Song[0].ID
+	nd.call("star", url.Values{"id": {originalID}}, nil)
+	nd.call("setRating", url.Values{"id": {originalID}, "rating": {"4"}}, nil)
+	var list struct{ Playlist struct{ ID string } }
+	nd.call("createPlaylist", url.Values{"name": {"Moved songs"}, "songId": {originalID}}, &list)
+	move := r.post(moveURL(moving.ID), moveRequest{SourceAlbumID: from, AlbumID: to, Revision: moving.Revision})
+	expectHTTP(t, move, http.StatusOK)
+	if result := decode[moveResult](t, move); !result.Indexed || result.Number != 4 || result.Disc != 2 {
+		t.Fatalf("unexpected move result: %+v", result)
+	}
+	reindex()
+	afterMove := check("after moving a track")
+	for _, title := range []string{"Move Source", "Move Target"} {
+		if afterMove[title].ID != beforeMove[title].ID {
+			t.Errorf("move changed the ID of %s", title)
+		}
+	}
+	remaining, received := nd.album(afterMove["Move Source"].ID).Song, nd.album(afterMove["Move Target"].ID).Song
+	if len(remaining) != 1 || remaining[0].Title != "Overture" || len(received) != 2 || received[1].Title != "Coda" {
+		t.Fatalf("wrong tracks after move: %+v, %+v", remaining, received)
+	}
+	var movedList struct {
+		Playlist struct {
+			Entry []struct {
+				ID         string
+				UserRating int
+			}
+		}
+	}
+	nd.call("getPlaylist", url.Values{"id": {list.Playlist.ID}}, &movedList)
+	songs := movedList.Playlist.Entry
+	if received[1].ID != originalID || received[1].Starred == "" || len(songs) != 1 || songs[0].ID != originalID || songs[0].UserRating != 4 {
+		t.Fatalf("move lost the Navidrome identity, favorite, playlist or rating of %s: %+v %+v", originalID, received[1], songs)
 	}
 
 	if _, err := os.Stat(p1); err != nil {

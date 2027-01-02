@@ -5,10 +5,10 @@ import { runTitle } from './bulk'
 import { count, size } from './format'
 
 export const stateWord = (c: LibraryChange) =>
-  c.undone ? tr('Undone') : c.state === 'partial' ? tr('Partial') : c.state === 'failed' ? tr('Failed') : c.kind === 'delete' ? (c.state === 'done' ? tr('Deleted') : tr('Deleting')) : c.kind === 'upload' ? tr('Uploaded') : (c.state === 'done' ? tr('Saved') : tr('Saving'))
+  c.undone ? tr('Undone') : c.state === 'partial' ? tr('Partial') : c.state === 'failed' ? tr('Failed') : c.kind === 'delete' ? (c.state === 'done' ? tr('Deleted') : tr('Deleting')) : c.uploaded?.move ? tr('Moved') : c.kind === 'upload' ? tr('Uploaded') : (c.state === 'done' ? tr('Saved') : tr('Saving'))
 export const stateClass = (c: LibraryChange) => (c.undone ? 'canceled' : c.state === 'done' || c.state === 'partial' || c.state === 'failed' ? c.state : 'run')
 export const reversible = (c: LibraryChange) => c.kind !== 'delete' && c.kind !== 'upload' && (c.state === 'done' || c.state === 'partial')
-export const changeTitle = (c: LibraryChange) => (c.run ? runTitle(c.run.fixes) : c.kind === 'delete' ? actionName('Delete') : c.kind === 'upload' ? actionName('Upload') : c.tags === 0 && c.cover ? tr('Save: cover') : actionName('Save'))
+export const changeTitle = (c: LibraryChange) => (c.run ? runTitle(c.run.fixes) : c.kind === 'delete' ? actionName('Delete') : c.uploaded?.move ? tr('Moved “{0}” to “{1}”', c.uploaded.move.title, c.title) : c.kind === 'upload' ? actionName('Upload') : c.tags === 0 && c.cover ? tr('Save: cover') : actionName('Save'))
 export const changeTags = (c: LibraryChange) => (c.kind === 'delete' || c.kind === 'upload' ? '' : c.tags > 0 && c.cover ? tr('{0} · Cover', c.tags) : c.cover ? tr('Cover') : String(c.tags))
 export const changeTagWords = (c: LibraryChange) => (c.kind === 'delete' || c.kind === 'upload' ? '' : c.cover ? changeTags(c) : count(c.tags, 'tag'))
 export const keyWord = (c: LibraryChange) => `${c.undone ? tr('Redo') : tr('Undo')}${c.run ? tr(' run') : ''}`
@@ -16,6 +16,7 @@ export const runNote = (c: LibraryChange) => !c.run ? '' : tr('{0} the run on {1
 export const undoSlot = (c: LibraryChange) => c.kind !== 'delete' && c.kind !== 'upload' && c.state !== 'failed'
 
 export function slotWords(c: LibraryChange, files: ChangeFile[] = []): string {
+  if (c.uploaded?.move) return tr('Moved').toUpperCase()
   const tracks = files.filter((f) => f.kind === 'audio').length
   if (c.state === 'queued' || c.state === 'writing') return (tracks > 0 ? tr('Saving {0}', count(tracks, 'file')) : tr('Saving')).toUpperCase()
   if (c.run) return tr('Run on {0}', count(c.run.albums, 'album')).toUpperCase()
@@ -63,6 +64,7 @@ export function deletedLines(c: LibraryChange): DeletedLine[] {
 
 export function uploadedLines(c: LibraryChange): DeletedLine[] {
   const u = c.uploaded; if (!u) return []
+  if (u.move) return [{ label: tr('Track'), value: u.move.title }, { label: tr('From'), value: u.move.from }, { label: tr('To'), value: u.move.to }]
   const filePart = u.files === u.audio_files ? count(u.audio_files, 'track') : `${count(u.audio_files, 'track')}, ${count(u.files, 'file')}`
   const lines: DeletedLine[] = [{ label: tr('Folder'), value: c.folder }, { label: tr('Files'), value: `${filePart}, ${size(u.bytes)}` }]
   if (u.archive) lines.push({ label: tr('Archive'), value: u.archive })

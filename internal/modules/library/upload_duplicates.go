@@ -59,11 +59,11 @@ type audioCandidate struct {
 
 // Narrow comparisons by format and duration. Hash only buckets with a possible
 // match, once per file. Tags, cover art and filenames do not affect AudioHash.
-func (m *Module) skipMatchingAudio(ctx context.Context, sess *uploadSession) uploadErr {
-	if len(sess.files) == 0 {
+func (m *Module) skipMatchingAudio(ctx context.Context, target trackTarget, dir string, plan *uploadPlan) uploadErr {
+	if len(plan.files) == 0 {
 		return uploadErr{}
 	}
-	existing, err := m.store.albumFiles(ctx, sess.target.id)
+	existing, err := m.store.albumFiles(ctx, target.id)
 	if err != nil {
 		return errAlbumChanged
 	}
@@ -73,14 +73,14 @@ func (m *Module) skipMatchingAudio(ctx context.Context, sess *uploadSession) upl
 	}
 	groups := make(map[key][]audioCandidate)
 	for _, f := range existing {
-		if f.Error != "" || f.Facts.AlbumID != sess.target.ndID || releaseFolder(f.Path) != sess.target.folder {
+		if f.Error != "" || f.Facts.AlbumID != target.ndID || releaseFolder(f.Path) != target.folder {
 			return errAlbumChanged
 		}
 		k := key{tagio.FormatOf(f.Path), f.Facts.LengthMS}
 		groups[k] = append(groups[k], audioCandidate{path: f.Path, existing: f})
 	}
-	for _, f := range sess.files {
-		abs := filepath.Join(sess.stageDir, f.DestPath)
+	for _, f := range plan.files {
+		abs := filepath.Join(dir, f.DestPath)
 		if info, err := os.Lstat(abs); err != nil || f.statInfo == nil || !os.SameFile(info, f.statInfo) || !singleLink(info) {
 			return errUploadStageChanged
 		}
@@ -98,7 +98,7 @@ func (m *Module) skipMatchingAudio(ctx context.Context, sess *uploadSession) upl
 		}
 		seen := make(map[string]string)
 		for _, c := range candidates {
-			abs := filepath.Join(sess.stageDir, c.path)
+			abs := filepath.Join(dir, c.path)
 			if f := c.existing; f != nil {
 				fh, st, err := openNoFollowUnder(m.root, f.Path)
 				if err != nil {
@@ -123,6 +123,6 @@ func (m *Module) skipMatchingAudio(ctx context.Context, sess *uploadSession) upl
 			}
 		}
 	}
-	sess.skipTracks(reasons)
+	plan.skipTracks(reasons)
 	return uploadErr{}
 }

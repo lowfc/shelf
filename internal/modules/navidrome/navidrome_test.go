@@ -55,7 +55,8 @@ type fakeNavidrome struct {
 	refuse bool
 	// scanFor, when set, keeps a started scan running for that many status
 	// reads.
-	scanFor int
+	scanFor     int
+	nextScanFor int
 }
 
 func newFake(t *testing.T) *fakeNavidrome {
@@ -94,6 +95,9 @@ func (f *fakeNavidrome) serve(w http.ResponseWriter, r *http.Request) {
 	case "startScan":
 		f.starts++
 		f.scanning = true
+		if f.nextScanFor > 0 {
+			f.scanFor, f.nextScanFor = f.nextScanFor, 0
+		}
 	case "getScanStatus":
 		f.statuses++
 		if f.scanning && f.scanFor > 0 {
@@ -958,4 +962,37 @@ func TestConfigAndRemoveMissing(t *testing.T) {
 			t.Fatalf("final logins=%d want 3", gotLogins)
 		}
 	})
+}
+
+func TestScanMoveWaitsForANewScan(t *testing.T) {
+	r := newRig(t)
+	// Completing a scan already in flight is not proof of seeing the move.
+	r.fake.get(func(f *fakeNavidrome) { f.scanning = true; f.scanFor, f.nextScanFor = 2, 2 })
+	ctx, cancel := context.WithTimeout(bg, 2*time.Second)
+	defer cancel()
+	if err := r.nav.ScanMove(ctx); err != nil {
+		t.Fatal(err)
+	}
+	r.fake.get(func(f *fakeNavidrome) {
+		if f.starts != 1 || f.scanning || f.scanFor != 0 || f.statuses < 4 {
+			t.Fatalf("starts=%d scanning=%t statuses=%d", f.starts, f.scanning, f.statuses)
+		}
+	})
+}
+
+func TestScanMoveFailsClosed(t *testing.T) {
+	if err := New().ScanMove(bg); !errors.Is(err, ErrOff) {
+		t.Fatalf("disabled: %v", err)
+	}
+	r := newRig(t)
+	r.fake.get(func(f *fakeNavidrome) { f.down = true })
+	if err := r.nav.ScanMove(bg); err == nil {
+		t.Fatal("unavailable server succeeded")
+	}
+	r.fake.get(func(f *fakeNavidrome) { f.down = false })
+	ctx, cancel := context.WithTimeout(bg, 100*time.Millisecond)
+	defer cancel()
+	if err := r.nav.ScanMove(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("unconfirmed scan: %v", err)
+	}
 }

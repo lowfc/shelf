@@ -1714,3 +1714,128 @@ test('an album cover issue always opens the album dialog even while editing one 
     expect(w.get('.art-options').text()).toContain('No cover')
   } finally { w.unmount() }
 })
+
+const amber = row({ id: 8, title: 'Amber', artist: 'Duo', folder: 'folk/Amber', tracks: 1 })
+const movePath = '/api/library/tracks/2/move'
+const moveList = { albums: [row(), amber], total: 2, limit: 40, offset: 0 }
+
+test('a move selects a different album, posts one revision, then opens and selects the moved track', async () => {
+  const { w, router, calls } = await at('/library/7?q=Blue', {
+    '/api/library/albums': moveList,
+    '/api/library/albums/8': detail({ id: 8, title: 'Amber', tracks: [track(3), track(2)] }),
+    '/api/library/albums/8/suggestions': suggestions,
+    [movePath]: { track_id: 2, album_id: 8, disc: 1, track: 2, indexed: true },
+  })
+  expect(w.findAll('.move-track')).toHaveLength(2)
+  await w.findAll('.g-lt .lib-open')[2]!.trigger('click')
+  expect(w.find('.g-lt.cur .move-track').text()).toBe('Move to album')
+  await w.find('.g-lt.cur .move-track').trigger('click')
+  await flushPromises()
+  const modal = w.get('[role=dialog]')
+  expect(modal.get('#move-song').text()).toContain('Song 2')
+  expect(modal.findAll('.option')).toHaveLength(1)
+  expect(modal.get('.option').text()).toContain('folk/Amber')
+  expect(button(w, 'Move').attributes('disabled')).toBeDefined()
+  expect(calls.find((c) => c.url.includes('limit=40'))?.url).not.toContain('q=')
+  await modal.get('.option input').setValue()
+  expect(calls.some((c) => c.url === movePath)).toBe(false)
+  await button(w, 'Move').trigger('click')
+  await flushPromises()
+  const sent = calls.filter((c) => c.url === movePath)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]!.init?.method).toBe('POST')
+  expect(JSON.parse(sent[0]!.init?.body as string)).toEqual({ source_album_id: 7, album_id: 8, revision: 'r2' })
+  expect(w.find('[role=dialog]').exists()).toBe(false)
+  expect(router.currentRoute.value.fullPath).toBe('/library/8?q=Blue')
+  expect(w.get('.g-lt.cur .lib-open').text()).toBe('Song 2')
+  expect(useEditor().selected?.id).toBe(2)
+  w.unmount()
+})
+
+test('move search paginates without the current album, ignores late results and cancels without writing', async () => {
+  let release!: (v: unknown) => void
+  const old = new Promise((resolve) => { release = resolve })
+  const { w, calls } = await at('/library/7', {
+    '/api/library/albums': (url: string) => {
+      if (url.includes('q=now')) return { ...moveList, albums: [amber], total: 1 }
+      if (url.includes('q=old')) return old
+      if (url.includes('offset=1')) return { ...moveList, albums: [amber], offset: 1 }
+      return { ...moveList, albums: [row()] }
+    },
+  })
+  await w.get('.move-track').trigger('click')
+  await flushPromises()
+  await button(w, 'Show more albums').trigger('click')
+  await flushPromises()
+  expect(w.get('.option').text()).toContain('Amber')
+  await w.get('.option input').setValue()
+  const search = w.get('[role=dialog] input[type=search]')
+  await search.setValue('old')
+  await search.trigger('keydown', { key: 'Enter' })
+  await search.setValue('now')
+  await search.trigger('keydown', { key: 'Enter' })
+  await flushPromises()
+  release({ ...moveList, albums: [row({ id: 9, title: 'Late' })] })
+  await flushPromises()
+  expect(w.findAll('.option')).toHaveLength(1)
+  expect(w.get('.option').text()).toContain('Amber')
+  expect(button(w, 'Move').attributes('disabled')).toBeDefined()
+  await button(w, 'Cancel').trigger('click')
+  expect(w.find('[role=dialog]').exists()).toBe(false)
+  expect(calls.some((c) => c.url.endsWith('/move'))).toBe(false)
+  w.unmount()
+})
+
+test('a duplicate leaves the current album open with a localized explanation', async () => {
+  await setLocale('ru')
+  const { w, router } = await at('/library/7', {
+    '/api/library/albums': moveList, '/api/library/albums/7': detail({ tracks: [track(2)] }),
+    [movePath]: new Reply(409, { reason: 'duplicate', error: 'Already there' }),
+  })
+  try {
+    await button(w, 'Переместить в альбом').trigger('click')
+    await flushPromises()
+    expect(w.get('[role=dialog]').text()).toContain('Это последний трек.')
+    await w.get('.option input').setValue()
+    await button(w, 'Переместить').trigger('click')
+    await flushPromises()
+    expect(w.get('[role=dialog] [role=alert]').text()).toContain('Исходный трек остался на месте.')
+    expect(button(w, 'Переместить').attributes('disabled')).toBeDefined()
+    expect(router.currentRoute.value.path).toBe('/library/7')
+  } finally { w.unmount(); await setLocale('en') }
+})
+
+test('a move respects unsaved edits on either side', async () => {
+  const { w } = await at('/library/7', { '/api/library/albums': moveList })
+  await w.get('#lf-album').setValue('Draft')
+  expect(w.get('.move-track').attributes('disabled')).toBeDefined()
+  useEditor().held[8] = useEditor().held[7]!
+  await button(w, 'Revert Album').trigger('click')
+  await w.get('.move-track').trigger('click')
+  await flushPromises()
+  expect(w.get('.option input').attributes('disabled')).toBeDefined()
+  expect(w.get('.option').text()).toContain('This album has unsaved changes')
+  w.unmount()
+})
+
+test('a slow move blocks a second click and escape, then reports a pending index without retrying', async () => {
+  let finish!: (v: unknown) => void
+  const { w, calls } = await at('/library/7', {
+    '/api/library/albums': moveList,
+    [movePath]: () => new Promise((resolve) => { finish = resolve }),
+  })
+  await w.findAll('.move-track')[1]!.trigger('click')
+  await flushPromises()
+  await w.get('.option input').setValue()
+  const move = button(w, 'Move')
+  await move.trigger('click')
+  await move.trigger('click')
+  await key('Escape')
+  expect(w.find('[role=dialog]').exists()).toBe(true)
+  expect(button(w, 'Cancel').attributes('disabled')).toBeDefined()
+  finish({ track_id: 2, album_id: 8, indexed: false })
+  await flushPromises()
+  expect(w.get('[role=dialog]').text()).toContain('The track has moved.')
+  expect(calls.filter((c) => c.url === movePath)).toHaveLength(1)
+  w.unmount()
+})

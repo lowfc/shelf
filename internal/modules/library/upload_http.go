@@ -501,20 +501,28 @@ func (m *Module) uploadResponse(ctx context.Context, sess *uploadSession, st str
 }
 
 func (m *Module) recordUploadChange(ctx context.Context, sess *uploadSession, title, artist string) (changeRow, error) {
-	req, err := json.Marshal(storedUpload{len(sess.files), sess.audioFiles, sess.totalBytes, len(sess.skipped), sess.archiveName, sess.coverPromoted})
+	var albumID int64
+	if sess.target != nil {
+		albumID = sess.target.id
+	}
+	return m.recordAddition(ctx, identity.Author{ID: sess.authorID, Name: sess.author}, albumID, sess.relFolder, title, artist, storedUpload{
+		Files: len(sess.files), AudioFiles: sess.audioFiles, Bytes: sess.totalBytes, Skipped: len(sess.skipped),
+		Archive: sess.archiveName, CoverPromoted: sess.coverPromoted,
+	})
+}
+
+func (m *Module) recordAddition(ctx context.Context, by identity.Author, albumID int64, folder, title, artist string, addition storedUpload) (changeRow, error) {
+	req, err := json.Marshal(addition)
 	if err != nil {
 		return changeRow{}, err
 	}
 	now := db.At(m.uploads.now())
 	var authorID *string
-	if sess.authorID != "" {
-		authorID = &sess.authorID
+	if by.ID != "" {
+		authorID = &by.ID
 	}
-	cr := changeRow{AuthorID: authorID, Author: cmp.Or(sess.author, "Web"), Kind: KindUpload, Folder: sess.relFolder,
+	cr := changeRow{AuthorID: authorID, Author: cmp.Or(by.Name, "Web"), Kind: KindUpload, AlbumID: albumID, Folder: folder,
 		Title: title, Artist: artist, State: StateDone, Request: string(req), Conflicts: "[]", CreatedAt: now, FinishedAt: now}
-	if sess.target != nil {
-		cr.AlbumID = sess.target.id
-	}
 	err = m.store.db.Write(ctx, func(tx *sqlx.Tx) error {
 		return tx.GetContext(ctx, &cr.ID, `INSERT INTO library_changes
 			(kind, album_id, folder, title, artist, state, request, conflicts, created_at, finished_at, author_id, author)

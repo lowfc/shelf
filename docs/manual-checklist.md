@@ -85,6 +85,8 @@ Set `SHELF_DOWNLOADS_ENABLED=true` and check that earlier download history reapp
 
 ## Album uploads
 
+- **Move to album.** In a scratch library, star and rate a song in Navidrome and add it to a playlist. On desktop and phone, open the move dialog, search for a different album and cancel. Check that the library stays unchanged. Confirm a move to an album with multiple discs. Check the final track number and album in both apps, the selected row, the history paths, the song's ID, rating, star and playlist entry. Test a duplicate, a different recording with the same name, a separate lyrics file and the last song in an album. Verify that staged edits block a move and both folder covers stay intact. Try both languages.
+
 - **Add tracks.** On desktop and phone, open an album, choose Add tracks and confirm two songs with unrelated album tags. Verify their order, original title and artist, and the unchanged album ID and artwork in Shelf and Navidrome. Check that the normal Upload action still asks for a new folder.
 
 - **Repeated tracks.** Mix a filename already on disk, a renamed copy with different tags, a repeated selection and two new tracks. Only the two additions should take numbers. Check the names and reasons in the results. Try **Add more tracks**, then **Done**. Repeat the same selection and verify zero additions, no scan and no new entry in History.

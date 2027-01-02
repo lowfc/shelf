@@ -195,6 +195,47 @@ func (m *Module) ScanNow(ctx context.Context, by string) (int64, error) {
 	return e.ID, nil
 }
 
+// ScanMove waits for a new scan of the unchanged recording at its new path.
+// If the album tags change in the same scan, Navidrome can assign a new
+// song ID and leave stars and playlists pointing at the old one.
+func (m *Module) ScanMove(ctx context.Context) error {
+	if !m.Enabled() {
+		return ErrOff
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(min(250*time.Millisecond, m.PollEvery))
+	defer ticker.Stop()
+	var before time.Time
+	started := false
+	for {
+		st, err := m.lib.ScanStatus(ctx)
+		if err != nil {
+			return err
+		}
+		if !st.Scanning {
+			if started && !st.LastScan.Equal(before) {
+				m.publish(st)
+				return nil
+			}
+			if !started {
+				if err := m.lib.StartScan(ctx); err != nil {
+					return err
+				}
+				before, started = st.LastScan, true
+				st.Scanning = true
+				m.publish(st)
+				m.follow()
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}
+
 type scanPayload struct {
 	Failures int `json:"failures,omitempty"`
 }

@@ -55,6 +55,9 @@ export interface LibraryAlbum {
   duration: number; size: number; added_at: string; navidrome_id: string; has_mbid: boolean; lamp: boolean
   issues: LibraryIssue[]; source: LibrarySource; cover_v?: string
 }
+export interface TrackMove {
+  album_id: number; track_id: number; disc: number; track: number; indexed: boolean; change_id?: number
+}
 export interface LibraryPage { albums: LibraryAlbum[]; total: number; limit: number; offset: number }
 export interface LibraryCount { name: string; albums: number }
 export interface LibraryGenres { genres: LibraryCount[]; separators?: string[]; ready: boolean }
@@ -87,6 +90,7 @@ export interface DeletedFolder {
   navidrome: '' | 'waiting' | 'removed' | 'purges' | 'none' | 'failed' | 'off'; navidrome_tracks: number
 }
 export interface UploadedFolder {
+  move?: { source_album_id: number; title: string; from: string; to: string }
   files: number; audio_files: number; bytes: number; skipped: number; archive?: string; cover_promoted?: string
 }
 export interface LibraryChange {

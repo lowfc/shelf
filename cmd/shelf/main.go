@@ -60,6 +60,7 @@ func modules(cfg *config.Config) []module.Module {
 		lib.SetConfig(navidromeConfig(nav))
 		lib.SetScanner(func(ctx context.Context) error { return nav.RequestScanFor(ctx, "library") })
 		lib.SetNavidrome(library.Navidrome{
+			ScanMove: nav.ScanMove,
 			ScanNow: func(ctx context.Context) error {
 				_, err := nav.ScanNow(ctx, "library")
 				return err

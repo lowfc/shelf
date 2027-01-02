@@ -4,8 +4,9 @@ Open **Library** to browse the albums in your music folder. Select an album to p
 
 - [Upload an album](#uploading) as a folder, a set of files or a single ZIP archive.
 - [Edit tags](#the-editor) for the whole album or select a track first. Review [suggestions](#suggestions) and [checks](#checks), then choose **Save**. Reloading the page discards unsaved edits.
+- [Move a track](#moving-a-track) from one album to another.
 - [Replace a cover](#covers) with the next Save or save it separately.
-- Open [History](#history) to undo or redo a Save. Uploads and [deletions](#deleting) have no undo.
+- Open [History](#history) to undo or redo a Save. Uploads, moves and [deletions](#deleting) have no undo.
 - On desktop, select several albums to [run fixes](#bulk-runs) or measure [ReplayGain](#replaygain).
 - Open [Playlists](smart-playlists.md) to edit Navidrome smart playlists.
 
@@ -148,6 +149,17 @@ If some tracks already exist, Shelf adds the others in the chosen order. The res
 - Shelf copies the album, album artist credits, edition, compilation flag, dates, disc information, release identifiers and other shared release fields. It clears stale release fields and track totals. The song keeps its own title, performers, recording ID and embedded artwork. Missing titles use the filename stem. Missing artists use the album artist.
 - The server stages files that pass the name check under `SHELF_UPLOAD_DIR` and reserves space for the files and their tagged copies. It checks audio integrity and reads the new tags back. Each file must match both the release folder and the album ID computed with the current Navidrome rules at its final path. A changed reference, an unsupported tag combination, an ignored file or an unsafe destination stops the upload.
 - The album folder must be writable and support hard links from the staging folder on the same filesystem. Shelf adds files without replacing existing names. If a link fails, Shelf rolls back links it created for this selection. Existing songs and cover files stay untouched. Each successful addition creates an upload entry in History.
+
+### Moving a track
+
+In an album's track list, press the arrow beside a song or select its title to see **Move to album**. Search by album or artist. Check the year and folder if several releases have the same title. Select a destination and press **Move**. Shelf opens that album and selects the moved track. Save or discard pending edits to either album first.
+
+- The destination uses the release tags, grouping checks and disc numbering described under [Adding tracks](#adding-tracks-to-an-album). Existing songs keep their numbers. The track keeps its own title, performers and embedded artwork. Both folder covers stay in place.
+- Matching audio in the destination stops the move and leaves the original in place. A different recording with the same filename gets a free name such as `01 (2).flac`. A separate `.lrc` file follows its song. A shared lyrics file, a symbolic link or a multiply linked source file can prevent a safe move.
+- Both folders must be writable and on the same filesystem. Shelf prepares a copy in the source directory, checks its audio and pictures, then verifies the destination album ID, disc and track number with the current Navidrome rules. When the path stays the same, Shelf only replaces the verified file.
+- With Navidrome configured, Shelf lets it recognize a path change before replacing the tags. A second scan picks up the new album. This helps keep the song's ID, favorites, ratings and playlists. If Navidrome cannot match the recording, those associations can still change. Without Navidrome, the file moves locally.
+- If the intermediate scan fails, Shelf attempts to restore the original paths without overwriting any newer files. If a concurrent change prevents recovery, inspect both folders before retrying. An interrupted process can leave the original in the new folder with its old tags.
+- Moving the last track removes the empty album from the index. Its directory, cover and unrelated files stay on disk. A successful move appears in History with both file paths. History has no undo for moves.
 
 ## Deleting
 
@@ -414,7 +426,7 @@ Run `make check` for Go tests and `make web-check` for browser component tests. 
 
 ## History authors
 
-Library saves, undo, redo, album uploads, album deletion, and bulk runs record the requesting author. Run children inherit their head's author. History shows that name beside the existing album or run text. Undo records its own author and preserves the original save's author. Account deletion does not erase names. Older records show Unknown. Web requests without an account show Anonymous. See [accounts and authors](auth.md).
+Library saves, undo, redo, track moves, album uploads, album deletion and bulk runs record the requesting author. Run children inherit their head's author. History shows that name beside the existing album or run text. Undo records its own author and preserves the original save's author. Account deletion does not erase names. Older records show Unknown. Web requests without an account show Anonymous. See [accounts and authors](auth.md).
 
 ## Agent proposals
 

@@ -101,3 +101,15 @@ test('the phone\'s slot holds a Save or a run, never a delete or a failed Save, 
   expect(slotWords(ch({ state: 'queued' }))).toBe('SAVING')
   expect(slotWords(ch({ state: 'writing' }), files)).toBe('SAVING 2 FILES')
 })
+
+test('track moves show the song, album and both paths without offering undo', () => {
+  const c = {
+    kind: 'upload', state: 'done', title: 'Summer',
+    uploaded: { files: 1, audio_files: 1, bytes: 42, skipped: 0, move: { source_album_id: 1, title: 'June', from: 'A/01.mp3', to: 'B/01.mp3' } },
+  } as LibraryChange
+  expect(stateWord(c)).toBe('Moved')
+  expect(changeTitle(c)).toBe('Moved “June” to “Summer”')
+  expect(undoSlot(c)).toBe(false)
+  expect(reversible(c)).toBe(false)
+  expect(uploadedLines(c)).toEqual([{ label: 'Track', value: 'June' }, { label: 'From', value: 'A/01.mp3' }, { label: 'To', value: 'B/01.mp3' }])
+})

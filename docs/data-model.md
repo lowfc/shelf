@@ -74,8 +74,9 @@ A walk rebuilds `library_files` and `library_albums` from the music folder. File
 
 ### Changes and history
 
-`library_changes` records saves, undos, redos, uploads and deletions. A walk cannot rebuild this history. [The upload migration](../internal/modules/library/migrations/00014_uploads.sql) defines the current table. [The change journal](../internal/modules/library/migrations/00002_changes.sql) records the affected files in `library_change_files`.
+`library_changes` records saves, undos, redos, moves, uploads and deletions. A walk cannot rebuild this history. [The upload migration](../internal/modules/library/migrations/00014_uploads.sql) defines the current table. [The change journal](../internal/modules/library/migrations/00002_changes.sql) records the affected files in `library_change_files`.
 
+- A successful move reuses the `upload` kind with a `move` object in `request`. It holds `source_album_id`, the track title and the relative paths `from` and `to`. The row's album ID and folder identify the destination. Both album histories can find this entry. Moves have no undo. The immediate walk carries the existing `library_files.id` and first-seen date to the new path.
 - An upload records the folder, file counts, total size, archive name and any cover promotion. Uploads and deletions have no undo.
 - A delete is a change with no files. Its `request` holds `{"files", "bytes", "albums", "forgot", "navidrome", "navidrome_tracks"}`, which the job updates as it runs.
 - A change moves from `queued` to `writing` when its journal begins, then to `done`, `partial` or `failed` by how many of its files were replaced. A graceful stop before any file is renamed resets `writing` back to `queued` and removes its `library_change_files` rows so the interrupted job resumes on restart. A change the checks stopped goes from `queued` to `failed` and has no files.

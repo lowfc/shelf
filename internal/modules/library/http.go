@@ -32,6 +32,7 @@ func (m *Module) routes(api *echo.Group) {
 	api.GET("/library/albums/:id", m.get)
 	api.GET("/library/tracks/:id/audio", m.audio)
 	api.GET("/library/tracks/:id/cover", m.trackCover)
+	api.POST("/library/tracks/:id/move", m.moveTrack)
 	api.POST("/library/albums/:id/save", m.save)
 	api.POST("/library/albums/:id/delete", m.deleteAlbum)
 	api.GET("/library/changes/:id", m.getChange)

@@ -72,12 +72,13 @@ var (
 
 // storedUpload is persisted in library_changes.request for kind='upload'.
 type storedUpload struct {
-	Files         int    `json:"files"`
-	AudioFiles    int    `json:"audio_files"`
-	Bytes         int64  `json:"bytes"`
-	Skipped       int    `json:"skipped"`
-	Archive       string `json:"archive,omitempty"`
-	CoverPromoted string `json:"cover_promoted,omitempty"`
+	Move          *storedMove `json:"move,omitempty"`
+	Files         int         `json:"files"`
+	AudioFiles    int         `json:"audio_files"`
+	Bytes         int64       `json:"bytes"`
+	Skipped       int         `json:"skipped"`
+	Archive       string      `json:"archive,omitempty"`
+	CoverPromoted string      `json:"cover_promoted,omitempty"`
 }
 
 type uploadInputFile struct {

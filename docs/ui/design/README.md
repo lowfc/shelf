@@ -238,6 +238,8 @@ Quality labels are small rounded badges. The words always name the quality, and 
 
 ## Library
 
+Each song has a **Move to album** arrow. The selected row shows the full label. Its dialog identifies the song and lists other albums with cover, artist, year, track count and folder. Search is independent of Library filters. Only the explicit **Move** button commits the selection. Keep the dialog open on a duplicate or error. On success, open the destination and focus the moved song. When the last track leaves, warn that the old album will disappear.
+
 Choose **Add tracks** in the desktop Tracks header or beside the current track selection above the phone editor. The upload view shows the album cover and credits, an audio picker and a numbered preview. The destination is fixed. When any files are skipped, keep the results open with totals and reasons until the user chooses **Done** or **Add more tracks**. Keep the new album folder and archive controls in Library **Upload**.
 
 The Library filter shows separate album counts for Problems and Guide suggestions. Problems replaces the sort control with “Most problems first” and shows each album’s required issue count in the lamp column. The album editor separates issues and guide suggestions on both screen sizes.

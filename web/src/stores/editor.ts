@@ -57,6 +57,7 @@ export const useEditor = defineStore('editor', () => {
   const tracks = computed(() => album.value?.tracks ?? []), readable = computed(() => tracks.value.filter((t) => !t.error))
   const selected = computed(() => tracks.value.find((t) => t.id === trackId.value) ?? null)
   const scope = computed<LibraryTrack[]>(() => (selected.value ? [selected.value] : readable.value))
+  const stagedFor = (id: number) => stagedCount(held.value[id] ?? empty())
   const staged = computed(() => stagedCount(here.value))
   const kept = computed(() => Object.values(held.value).reduce((n, h) => n + stagedCount(h), 0))
   const coverUrl = computed(() => (album.value ? albumCoverUrl(album.value.id, album.value.cover_v, coverRev.value) : ''))
@@ -206,7 +207,7 @@ export const useEditor = defineStore('editor', () => {
 
   return {
     album, loading, error, trackId, cursor, noteOn, suggestions, suggestError, saving, deleting, gone, outcome, asks, askKey,
-    held, stage, cover, trackCovers, tracks, readable, selected, scope, staged, kept, coverUrl, artworkUrl,
+    held, stage, cover, trackCovers, tracks, readable, selected, scope, staged, stagedFor, kept, coverUrl, artworkUrl,
     open, close, reload, loadSuggestions, suggestionsChanged, edit, drop, add, take, refusedOn, stageCover, discard, fixable, applyFix,
     save, saveCoverAlone, remove, ask, confirmAsks, cancelAsks, applyChange, recheck, follow, afterReverse,
   }

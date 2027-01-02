@@ -156,9 +156,9 @@ func (s store) saveFiles(ctx context.Context, changed []*file, gone []int64) err
 					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 					f.Path, f.Size, f.ModNS, f.Revision, f.Rules, f.Version, cut(f.Error, 1000), db.At(f.FirstSeen), string(facts))
 			} else {
-				_, err = tx.ExecContext(ctx, `UPDATE library_files SET size = ?, mtime_ns = ?, revision = ?, rules = ?, version = ?,
+				_, err = tx.ExecContext(ctx, `UPDATE library_files SET path = ?, size = ?, mtime_ns = ?, revision = ?, rules = ?, version = ?,
 					error = ?, facts = ? WHERE id = ?`,
-					f.Size, f.ModNS, f.Revision, f.Rules, f.Version, cut(f.Error, 1000), string(facts), f.ID)
+					f.Path, f.Size, f.ModNS, f.Revision, f.Rules, f.Version, cut(f.Error, 1000), string(facts), f.ID)
 			}
 			if err != nil {
 				return fmt.Errorf("library: save %s: %w", f.Path, err)

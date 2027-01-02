@@ -10,7 +10,8 @@ import { useEditor } from '../stores/editor'
 import { usePlayer } from '../stores/player'
 import Icon from './Icon.vue'
 
-const props = withDefaults(defineProps<{ part?: 'tracks' | 'player' | 'both' }>(), { part: 'tracks' })
+const props = withDefaults(defineProps<{ part?: 'tracks' | 'player' | 'both'; moveReason?: string }>(), { part: 'tracks' })
+defineEmits<{ move: [track: LibraryTrack] }>()
 const phone = usePhone(), editor = useEditor(), player = usePlayer()
 const audio = ref<HTMLAudioElement>(), time = ref(0), length = ref(0), transcoded = ref(false)
 
@@ -54,6 +55,12 @@ defineExpose({ skip })
       <span class="t3 num sm r">{{ t.track || '' }}</span>
       <button type="button" class="lib-open ttl" :disabled="!!t.error" @click="editor.trackId = t.id"><span class="ell">{{ t.title || t.path.split('/').pop() }}</span></button>
       <span class="t2 num sm r">{{ duration(t.duration) }}</span>
+      <button type="button" class="key move-track" :class="{ sm: !phone, flat: editor.trackId !== t.id, icon: editor.trackId !== t.id }"
+        :disabled="!!(t.error || moveReason)" :aria-label="tr('Move to album')" :aria-description="t.title"
+        :title="t.error || moveReason || tr('Move to album')" aria-haspopup="dialog" @click="$emit('move', t)">
+        <Icon name="move" /><span v-if="editor.trackId === t.id">{{ tr('Move to album') }}</span>
+      </button>
+      <span v-if="editor.trackId === t.id && moveReason" class="move-note">{{ moveReason }}</span>
       <span v-if="editor.stage[t.id] || editor.trackCovers[t.id]" class="led stg" role="img" :aria-label="tr('Staged')"></span>
       <span v-else-if="t.error" class="led bad" role="img" :aria-label="t.error" :title="t.error"></span>
       <span v-else-if="t.issues.some((i) => !isGuide(i.kind))" class="led iss" role="img" :aria-label="tr('Has issues')"></span>
@@ -73,6 +80,13 @@ defineExpose({ skip })
 </template>
 
 <style scoped>
+.rs .g-lt:not(.all) { grid-template-columns: 34px 20px minmax(0, 1fr) 40px 10px 34px; padding-inline: 5px; column-gap: 5px; }
+.rs .move-note { grid-column: 1 / -1; grid-row: 3; color: var(--text-2); font-size: 13px; padding: 2px 6px 6px; }
+.rs .move-track { grid-column: -2 / -1; grid-row: 1; }
+.rs .cur .move-track { grid-column: 1 / -1; grid-row: 2; justify-self: end; margin: 2px 2px 5px; }
+@media (max-width: 719px) {
+  .rs .g-lt:not(.all) { grid-template-columns: 44px 20px minmax(0, 1fr) 40px 10px 44px; }
+}
 .rs .g-lt.all { grid-template-columns: 24px minmax(0, 1fr) max-content; padding-right: 20px; }
 .rs .end { margin-left: auto; flex: none; }
 </style>

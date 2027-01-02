@@ -6,6 +6,8 @@ export function serverMessage(text: string): string {
   if (locale.value === 'en' || !text) return text
   if (text.startsWith("the image can't be read: ")) return tr("the image can't be read")
   if (text.startsWith('a cover is JPEG or PNG, not ')) return tr('Use a JPEG or PNG image.')
+  const ignoredAudio = /^Audio file (.+) is ignored by \.ndignore$/.exec(text)
+  if (ignoredAudio) return tr('Audio file {0} is ignored by .ndignore', ignoredAudio[1])
   const source = /^(.+) doesn't answer, so its suggestions are missing\.$/.exec(text)
   if (source) return tr("{0} doesn't answer, so its suggestions are missing.", source[1])
   const shared = /^(\d+) other albums share this folder, and Navidrome shows the folder's cover for them too, so this changes their covers\.$/.exec(text)

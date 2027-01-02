@@ -5,7 +5,7 @@ import LocaleSwitch from './LocaleSwitch.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { errorText, get } from '../api/client'
-import type { LibraryIssue, Suggestion } from '../api/types'
+import type { LibraryIssue, LibraryTrack, Suggestion } from '../api/types'
 import { usePhone } from '../lib/async'
 import { count } from '../lib/format'
 import { issueNote, scopeNote } from '../lib/notes'
@@ -26,8 +26,8 @@ import LibTip from './LibTip.vue'
 import LibTracks from './LibTracks.vue'
 import Modal from './Modal.vue'
 
-defineProps<{ view?: 'album' | 'issues' }>()
-defineEmits<{ close: []; cover: []; history: [] }>()
+defineProps<{ view?: 'album' | 'issues'; moveReason?: string }>()
+defineEmits<{ close: []; cover: []; history: []; move: [track: LibraryTrack] }>()
 const phone = usePhone(), editor = useEditor(), downloads = useDownloads(), help = useHelp(), library = useLibrary(), route = useRoute(), router = useRouter()
 const albumQuery = (extra: Record<string, string> = {}) => libraryQuery(route.query, library.appliedQuery, extra)
 const all = ref(false), long = ref<TagRow | null>(null), longText = ref(''), longOffers = ref<Suggestion[]>([]), longErr = ref('')
@@ -145,7 +145,7 @@ defineExpose({ toggleAll: () => (all.value = !all.value) })
             <div v-if="best(f)" class="sugs"><LibSug :s="best(f)!" @use="editor.take(best(f)!, !!f.multi)" /></div>
           </div>
           <div class="lib-h flat ph-trks"><span>{{ tr('Tracks') }}</span></div>
-          <LibTracks />
+          <LibTracks :move-reason="moveReason" @move="$emit('move', $event)" />
         </template>
         <div v-else-if="all" class="lib-fields">
           <div class="lib-h"><span>{{ tr('Standard') }}</span><span class="low">{{ known ? tr('Navidrome reads these') : tr('Couldn\'t load the keys Navidrome reads') }}</span></div>

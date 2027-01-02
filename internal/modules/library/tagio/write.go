@@ -266,11 +266,42 @@ func checkOwnership(st os.FileInfo, wantUID int, keepsGroup func(int) bool) (int
 	return gid, nil
 }
 
+// StageMove verifies tags, embedded pictures and audio exactly as Write does.
+// The caller checks the resulting album at the final path and consumes the
+// temporary file with a rename on success.
+// Two folders can hold the same release, so even unchanged tags need a copy.
+func (w *Writer) StageMove(ctx context.Context, fc FileChange, publish func(tmp string, out File) error) error {
+	p, _, err := w.planFile(fc, true)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if p.tmp != "" {
+			_ = os.Remove(p.tmp)
+		}
+	}()
+	if err := w.stage(ctx, &p); err != nil {
+		return err
+	}
+	if err := w.restat(p); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := publish(p.tmp, p.after); err != nil {
+		return err
+	}
+	p.tmp = ""
+	globalFileCache.invalidate(fc.Path)
+	return nil
+}
+
 func (w *Writer) plan(ch Change) ([]plan, error) {
 	var out []plan
 	seen := map[string]bool{}
 	for _, fc := range ch.Files {
-		p, changed, err := w.planFile(fc)
+		p, changed, err := w.planFile(fc, false)
 		if err == nil && seen[fc.Path] {
 			err = fmt.Errorf("%w: the file is listed twice", ErrRefused)
 		}
@@ -285,7 +316,7 @@ func (w *Writer) plan(ch Change) ([]plan, error) {
 	return out, nil
 }
 
-func (w *Writer) planFile(fc FileChange) (plan, bool, error) {
+func (w *Writer) planFile(fc FileChange, forceCopy bool) (plan, bool, error) {
 	var p plan
 	if !filepath.IsAbs(fc.Path) {
 		return p, false, fmt.Errorf("%w: the path isn't absolute", ErrRefused)
@@ -320,7 +351,7 @@ func (w *Writer) planFile(fc FileChange) (plan, bool, error) {
 	if p.cover, p.wantPics, err = planCover(f, fc.Cover); err != nil {
 		return p, false, err
 	}
-	if len(p.ops) == 0 && p.cover == nil {
+	if !forceCopy && len(p.ops) == 0 && p.cover == nil {
 		return p, false, nil
 	}
 	if p.gid, err = checkOwnership(st, w.UID, w.keepsGroup); err != nil {

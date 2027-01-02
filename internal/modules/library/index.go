@@ -124,6 +124,9 @@ type index struct {
 		Warn(string, ...any)
 	}
 
+	// A move changes two directories together. Keep walks, tag writes,
+	// deletes and track uploads out of that interval.
+	media       sync.RWMutex
 	mu          sync.Mutex
 	state       Status
 	genresReady bool
@@ -256,6 +259,12 @@ type entry struct {
 }
 
 func (ix *index) walk(ctx context.Context) error {
+	ix.media.RLock()
+	defer ix.media.RUnlock()
+	return ix.walkLocked(ctx)
+}
+
+func (ix *index) walkLocked(ctx context.Context) error {
 	resolvedUpload := resolveUploadDir(ix.root, ix.uploadDir)
 	ix.set(func(s *Status) { s.Indexing, s.Read, s.Error, s.UploadDir = true, 0, "", resolvedUpload })
 	err := ix.run(ctx, resolvedUpload)

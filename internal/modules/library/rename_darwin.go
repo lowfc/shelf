@@ -10,6 +10,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+func renameExclusive(from int, oldName string, to int, newName string) error {
+	return unix.RenameatxNp(from, oldName, to, newName, unix.RENAME_EXCL)
+}
+
 // renameNoReplaceDirAt atomically renames oldName to newName in parent using RENAME_EXCL.
 func renameNoReplaceDirAt(parent *os.File, oldName, newName string) error {
 	if parent == nil || !isSingleSegment(oldName) || !isSingleSegment(newName) {
@@ -21,7 +25,7 @@ func renameNoReplaceDirAt(parent *os.File, oldName, newName string) error {
 	}
 	var renameErr error
 	if err := rc.Control(func(fd uintptr) {
-		renameErr = unix.RenameatxNp(int(fd), oldName, int(fd), newName, unix.RENAME_EXCL)
+		renameErr = renameExclusive(int(fd), oldName, int(fd), newName)
 		if renameErr == nil {
 			_ = unix.Fsync(int(fd))
 		}

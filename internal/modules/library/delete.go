@@ -39,6 +39,7 @@ const (
 var errDeleting = errors.New("a delete of this folder hasn't finished")
 
 type Navidrome struct {
+	ScanMove      func(ctx context.Context) error
 	ScanNow       func(ctx context.Context) error
 	RemoveMissing func(ctx context.Context, folder string) (removed int, purges bool, err error)
 }
@@ -116,6 +117,10 @@ func (m *Module) survey(rel string) (folderSurvey, error) {
 }
 
 func (m *Module) deleteAlbum(c *echo.Context) error {
+	if !m.ix.media.TryRLock() {
+		return errMoving.reply(c)
+	}
+	defer m.ix.media.RUnlock()
 	id, err := idParam(c, "album")
 	if err != nil {
 		return err
@@ -216,6 +221,8 @@ func (s store) albumsUnder(ctx context.Context, folder string) ([]albumRow, erro
 }
 
 func (m *Module) deleteStep(ctx context.Context, r *jobs.Run) error {
+	m.ix.media.RLock()
+	defer m.ix.media.RUnlock()
 	m.startupCleanup(ctx)
 	var p deletePayload
 	if err := r.Payload(&p); err != nil {

@@ -1,7 +1,8 @@
-# <branch>-<sha7>, as CI sets it
-APP_VERSION := $(shell b=$$(git rev-parse --abbrev-ref HEAD 2>/dev/null) && c=$$(git rev-parse --short=7 HEAD 2>/dev/null) && echo "$$b-$$c" || echo dev)
-IMAGE ?= ghcr.io/tikhonp/shelf
-WRAPPER_IMAGE ?= ghcr.io/tikhonp/shelf-wrapper
+# Use an exact release tag when available, otherwise match the CI branch build.
+APP_VERSION := $(shell git describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null || \
+	(b=$$(git rev-parse --abbrev-ref HEAD 2>/dev/null) && c=$$(git rev-parse --short=7 HEAD 2>/dev/null) && echo "$$b-$$c" || echo dev))
+IMAGE ?= ghcr.io/lowfc/shelf
+WRAPPER_IMAGE ?= ghcr.io/lowfc/shelf-wrapper
 
 .PHONY: check test lint web-check contract dev manage build-image build-wrapper-image icons
 

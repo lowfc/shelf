@@ -15,7 +15,7 @@
 
 services:
   shelf:
-    image: ghcr.io/tikhonp/shelf:latest
+    image: ghcr.io/lowfc/shelf:v1.0.0
     container_name: shelf
     restart: unless-stopped
     read_only: true
@@ -80,7 +80,7 @@ services:
 
   # Optional: required only for Apple Music downloads (linux/amd64 only).
   # shelf-wrapper:
-  #   image: ghcr.io/tikhonp/shelf-wrapper:latest
+  #   image: ghcr.io/lowfc/shelf-wrapper:v1.0.0
   #   container_name: shelf-wrapper
   #   restart: unless-stopped
   #   privileged: true

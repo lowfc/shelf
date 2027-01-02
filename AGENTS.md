@@ -41,8 +41,8 @@ make manage ARGS="download https://fake.test/album/album-1"   # with SHELF_DOWNL
 make manage ARGS="import-qobuz-db /path/to/qobuz_dl.db"   # import legacy qobuz-dl history, with SHELF_DOWNLOADS_ENABLED=true
 make manage ARGS="tags /music/qobuz/Album/01.flac"   # one file's tags as Navidrome reads them
 make contract     # shelf's writes against a scratch Navidrome, in Linux containers
-make build-image  # ghcr.io/tikhonp/shelf:local
-make build-wrapper-image  # ghcr.io/tikhonp/shelf-wrapper:local, amd64 under emulation on arm64
+make build-image  # ghcr.io/lowfc/shelf:local
+make build-wrapper-image  # ghcr.io/lowfc/shelf-wrapper:local, amd64 under emulation on arm64
 SHELF_DATA_DIR=./data go run ./cmd/shelf serve   # run locally without Docker
 npm --prefix web run dev   # Vite on :5173, with /api sent to :8080
 ```

@@ -1,17 +1,17 @@
 # Deployment
 
-Follow the [quick start](../README.md#quick-start) to run Shelf beside Navidrome. You can also [build a standalone binary](#running-the-standalone-binary).
+Follow the [quick start](../README.en.md#quick-start) to run Shelf beside Navidrome. You can also [build a standalone binary](#running-the-standalone-binary).
 
 ## Images and packages
 
 | Image | Platforms | Process user |
 | --- | --- | --- |
-| `ghcr.io/tikhonp/shelf` | `linux/amd64`, `linux/arm64` | `10001:10001` |
-| `ghcr.io/tikhonp/shelf-wrapper` | `linux/amd64` | `root`, privileged |
+| `ghcr.io/lowfc/shelf` | `linux/amd64`, `linux/arm64` | `10001:10001` |
+| `ghcr.io/lowfc/shelf-wrapper` | `linux/amd64` | `root`, privileged |
 
 Only Apple Music downloads need the wrapper. Use the same version tag for both images because they share a control API.
 
-The [release workflow](../.github/workflows/ci.yaml) publishes images tagged with the branch name and commit hash on pushes to `main`. A version tag such as `v1.3.0` publishes that tag and creates a [GitHub release](https://github.com/tikhonp/shelf/releases). The highest stable release in each series sets its minor and major tags. The highest stable release overall sets `:latest`.
+The [release workflow](../.github/workflows/ci.yaml) publishes images tagged with the branch name and commit hash on pushes to `main`. Version tags starting with `v1.0.0` publish matching image tags and create a [GitHub release](https://github.com/lowfc/shelf/releases). The highest stable release in each series sets its minor and major tags. The highest stable release overall sets `:latest`.
 
 ### Running the standalone binary
 

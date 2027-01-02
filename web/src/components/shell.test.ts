@@ -1154,7 +1154,7 @@ test('Status separates setup from replacing a failing token', async () => {
     const link = wrapper.get(`section[aria-label="${name}"] a`)
     expect(link.text()).toBe(`Set up ${name}`)
     const file = name === 'Qobuz' ? 'sources/qobuz' : 'deployment'
-    expect(link.attributes('href')).toBe(`https://github.com/tikhonp/shelf/blob/main/docs/${file}.md#${section}`)
+    expect(link.attributes('href')).toBe(`https://github.com/lowfc/shelf/blob/main/docs/${file}.md#${section}`)
     expect(link.attributes('target')).toBe('_blank')
     expect(link.attributes('rel')).toBe('noreferrer')
   }

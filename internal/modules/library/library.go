@@ -172,7 +172,7 @@ func (m *Module) Init(d module.Deps) error {
 }
 
 func userAgent(public *url.URL) string {
-	contact := "https://github.com/tikhonp/shelf"
+	contact := "https://github.com/lowfc/shelf"
 	if public != nil {
 		contact = public.String()
 	}

@@ -1,45 +1,56 @@
 # Music Shelf
 
-Music Shelf manages your Navidrome library. Upload albums, [add tracks to an existing album](docs/tags.md#adding-tracks-to-an-album), play tracks, edit tags, replace covers and build [smart playlists](docs/smart-playlists.md) in the browser. Shelf runs as one Go binary with an embedded web app and a SQLite database.
+**Русский** · [English](README.en.md)
 
-![The tag editor shows a pending change to "Reckoner" by Radiohead beside the album list and player](docs/ui/library-editor.png)
+Music Shelf помогает управлять медиатекой Navidrome прямо в браузере. Загружайте альбомы, слушайте треки, редактируйте теги, меняйте обложки и создавайте [умные плейлисты](docs/smart-playlists.md). Веб-интерфейс встроен в один исполняемый файл на Go. Для хранения данных Shelf использует SQLite.
 
-The [Library](docs/tags.md) works with downloads off. You can check tags against Navidrome's rules, review suggestions, measure ReplayGain across albums and undo tag changes. Shelf asks Navidrome to scan after writes when connected.
+![Русский интерфейс Music Shelf. В списке альбомов выбран Blue Hour, в редакторе открыт трек Northbound. Справа находятся плеер и список треков с кнопками «Добавить треки» и «Переместить в альбом».](docs/ui/library-editor.png)
 
-## Quick start
+[Медиатека](docs/tags.md) работает и с отключёнными загрузками из музыкальных сервисов. В ней можно проверить теги по правилам Navidrome, просмотреть предложенные исправления, рассчитать ReplayGain для целых альбомов и отменить правки тегов. После записи изменений Shelf запрашивает сканирование медиатеки в подключённом Navidrome.
 
-1. Copy [compose.example.yaml](compose.example.yaml) to `compose.yaml` in a separate deployment directory. The repository's [compose.yaml](compose.yaml) runs the development stack.
-2. Replace `/path/to/music` with the folder Navidrome reads. Give Shelf [write access](docs/deployment.md#music-folder-permissions). The container uses user and group IDs `10001:10001` by default.
-3. Set `SHELF_NAVIDROME_URL` in the Compose file. Put `SHELF_NAVIDROME_USER` and `SHELF_NAVIDROME_PASSWORD` in a nearby `.env` file. Shelf uses a Navidrome administrator account to read tag settings and request scans.
-4. Set `SHELF_PUBLIC_URL` to the HTTPS address of your [reverse proxy](docs/deployment.md#reverse-proxy). For a local trial on the loopback address, set `SHELF_AUTH_PROVIDER: none` and `SHELF_PUBLIC_URL: ""` in the Compose file.
-5. Create the data directory and start Shelf. If you changed the container user, use the same IDs here.
+**Что нового в [форке](https://github.com/lowfc/shelf) проекта [tikhonp/shelf](https://github.com/tikhonp/shelf)**
+
+- **[Добавить треки](docs/tags.md#adding-tracks-to-an-album).** Откройте альбом и выберите один или несколько файлов. Shelf скопирует общие теги альбома и продолжит нумерацию на последнем диске. Если имя файла уже занято или в альбоме есть копия тех же аудиоданных, Shelf пропустит этот файл и добавит остальные. В отчёте будет видна причина каждого пропуска.
+- **[Переместить в альбом](docs/tags.md#moving-a-track).** Найдите нужный альбом по названию или исполнителю. Shelf обновит теги альбома и номер трека, сохранив название песни, исполнителей и встроенную обложку. Если у трека есть отдельный файл с текстом песни (`.lrc`), Shelf перенесёт и его.
+- **[Обложки альбомов и треков](docs/tags.md#covers).** Выберите JPEG или PNG на диске, вставьте изображение из буфера обмена или перетащите его в окно браузера. Перед сохранением можно проверить обложку в предпросмотре.
+- **Интерфейс на двух языках.** Обновили светлую и тёмную темы для компьютера и телефона. По умолчанию выбран английский язык. Чтобы перейти на русский, нажмите **RU** рядом с кнопкой **?** в шапке. Браузер запомнит выбор.
+
+## Быстрый старт
+
+В примере Docker Compose используется образ `ghcr.io/lowfc/shelf:v1.0.0` для `linux/amd64` и `linux/arm64`.
+
+1. Скопируйте [compose.example.yaml](compose.example.yaml) в отдельный каталог под именем `compose.yaml`. Файл [compose.yaml](compose.yaml) в корне репозитория запускает окружение для разработки.
+2. Замените `/path/to/music` на путь к папке с музыкой, которую читает Navidrome. Дайте Shelf [права на запись](docs/deployment.md#music-folder-permissions). По умолчанию контейнер работает с UID и GID `10001:10001`.
+3. В `compose.yaml` укажите доступный из контейнера адрес Navidrome в `SHELF_NAVIDROME_URL`. В файле `.env` рядом с `compose.yaml` задайте `SHELF_NAVIDROME_USER` и `SHELF_NAVIDROME_PASSWORD`. Чтобы читать настройки тегов и запускать сканирование, Shelf нужна учётная запись администратора Navidrome.
+4. В `SHELF_PUBLIC_URL` укажите внешний HTTPS-адрес Shelf за [обратным прокси](docs/deployment.md#reverse-proxy). Для локальной проверки без авторизации оставьте порт привязанным к `127.0.0.1` и задайте в `compose.yaml` значения `SHELF_AUTH_PROVIDER: none` и `SHELF_PUBLIC_URL: ""`.
+5. Создайте каталог данных и запустите Shelf. Если вы изменили UID или GID контейнера, подставьте те же значения в команду `install`.
 
 ```sh
 sudo install -d -o 10001 -g 10001 -m 755 ./data
 docker compose up -d
 ```
 
-The example enables [accounts](docs/auth.md) and disables browser registration. Create your first account with the command below, replacing `Alice` with your username. Skip this step for the local trial and open [localhost](http://127.0.0.1:8080).
+В примере включён [вход по учётной записи](docs/auth.md), а регистрация в браузере отключена. Создайте первого пользователя Shelf, заменив `Alice` на свой логин. Если вы выбрали локальную проверку без авторизации, пропустите эту команду и откройте [Shelf на этом компьютере](http://127.0.0.1:8080).
 
 ```sh
 docker exec -it shelf shelf manage users add Alice
 ```
 
-## Optional tools
+## Дополнительные возможности
 
-- Set `SHELF_DOWNLOADS_ENABLED=true` to search [Qobuz](docs/sources/qobuz.md) or [Apple Music](docs/sources/apple-music.md), download music and use the [Telegram bot](docs/telegram.md). Each release folder includes a [provenance file](docs/provenance.md).
-- Set `SHELF_AGENT_ENABLED=true` to connect [external agents](docs/agents.md). Review their tag and artwork proposals in the Inbox.
+- Задайте `SHELF_DOWNLOADS_ENABLED=true`, чтобы искать и скачивать музыку из [Qobuz](docs/sources/qobuz.md) и [Apple Music](docs/sources/apple-music.md), а также пользоваться [Telegram-ботом](docs/telegram.md). В папку каждого скачанного релиза Shelf добавляет [файл со сведениями об источнике](docs/provenance.md).
+- Задайте `SHELF_AGENT_ENABLED=true` для подключения [внешних агентов](docs/agents.md). Предложенные ими изменения тегов и обложек можно проверить в разделе «Входящие».
 
-See [deployment](docs/deployment.md) for container images, standalone builds and backups. The [configuration reference](docs/architecture.md#configuration) lists the settings in [.env.example](.env.example).
+В [руководстве по развёртыванию](docs/deployment.md) описаны образы контейнеров, сборка без Docker и резервное копирование. [Справочник по настройкам](docs/architecture.md#configuration) поясняет параметры из [.env.example](.env.example).
 
-## Development
+## Разработка
 
 ```sh
-make dev          # Run the development stack on port 8080
-make check        # Check Go formatting, run vet and test with the race detector
-make lint         # Run the Go linter and vulnerability checks in Docker
-make web-check    # Install dependencies, check types, run tests and build the web app
-make contract     # Test library writes and playlists against scratch Navidrome instances
+make dev          # Запустить окружение для разработки на порту 8080
+make check        # Проверить форматирование Go, запустить vet и тесты с детектором гонок
+make lint         # Запустить линтер Go и проверку уязвимостей в Docker
+make web-check    # Установить зависимости, проверить типы, запустить тесты и собрать веб-интерфейс
+make contract     # Проверить запись в медиатеку и плейлисты на тестовых экземплярах Navidrome
 ```
 
-[Documentation](docs/README.md) · [Releases](https://github.com/tikhonp/shelf/releases) · [AGPL-3.0 license](LICENSE.md)
+[Документация](docs/README.md) · [Релизы](https://github.com/lowfc/shelf/releases) · [Лицензия AGPL-3.0](LICENSE.md)

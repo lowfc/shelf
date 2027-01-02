@@ -1,12 +1,12 @@
 # Music Shelf documentation
 
-Start with the [quick start](../README.md#quick-start) or follow the [deployment guide](deployment.md) for permissions, reverse proxy settings and backups.
+Start with the [quick start](../README.en.md#quick-start) or follow the [deployment guide](deployment.md) for permissions, reverse proxy settings and backups.
 
 ## Use Shelf
 
 | Task | Guide |
 | --- | --- |
-| Upload albums, edit tags and covers, check albums or undo changes | [Library](tags.md) |
+| Upload albums, add or move tracks, edit tags and covers, check albums or undo changes | [Library](tags.md) |
 | Create, import and edit Navidrome playlists | [Smart playlists](smart-playlists.md) |
 | Set up accounts and passkeys | [Accounts](auth.md) |
 | Connect an agent and review its proposals | [Agents and Inbox](agents.md) |
